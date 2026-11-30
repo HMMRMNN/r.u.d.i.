@@ -1,0 +1,313 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#ffffff" />
+  <title>Wetterlage &amp; Fronten</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Work+Sans:wght@200;300;400;500;600;700&family=Roboto+Mono:wght@400;500;700&display=swap"
+    rel="stylesheet"
+  />
+
+  <style>
+    /* Gleiches Design-System wie weather.html. Das Display kann nur reines
+       Schwarz/Weiß (harter Schwellwert in der Screenshot-Pipeline), deshalb
+       werden die farbigen DWD-Karten unten im Browser selbst in 1-Bit
+       umgerechnet, statt sie der Pipeline zu überlassen. */
+    :root { --black:#000000; --white:#ffffff; --line: var(--black); --line-soft: var(--black); }
+    * { box-sizing: border-box; }
+    html, body { width:100%; height:100%; margin:0; overflow:hidden; background:var(--white); color:var(--black); }
+    body {
+      display: grid; place-items: center; font-family: "Work Sans", Arial, Helvetica, sans-serif;
+      -webkit-font-smoothing: none; text-rendering: optimizeSpeed;
+    }
+    .mono { font-family: "Roboto Mono", ui-monospace, Menlo, monospace; }
+
+    .frame { position: relative; width: 800px; height: 480px; overflow: hidden; background: var(--white); border: 1px solid var(--black); }
+    .canvas { position: absolute; top: 30px; left: 34px; right: 34px; bottom: 40px; display: flex; flex-direction: column; }
+
+    .masthead { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 14px; }
+    .mast-left { font-size: 9.5px; letter-spacing: 0.18em; text-transform: uppercase; font-weight: 700; }
+    .mast-right { font-size: 9.5px; letter-spacing: 0.1em; text-transform: uppercase; }
+
+    .maps { display: flex; gap: 20px; flex: 1; min-height: 0; }
+    .map-panel { flex: 1; min-width: 0; border: 1px solid var(--line); display: flex; flex-direction: column; }
+    .map-head {
+      display: flex; justify-content: space-between; align-items: baseline; gap: 8px;
+      padding: 6px 10px; border-bottom: 1px solid var(--line);
+      font-size: 9.5px; letter-spacing: 0.12em; text-transform: uppercase;
+    }
+    .map-head b { font-weight: 700; }
+    .map-body { position: relative; flex: 1; min-height: 0; }
+    .map-body canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+    .map-msg { position: absolute; inset: 0; display: grid; place-items: center; font-size: 11px; }
+
+    .trend { margin-top: 12px; border: 1px solid var(--line); padding: 7px 10px; font-size: 12px; white-space: nowrap; overflow: hidden; }
+    .trend-main { font-weight: 600; }
+
+    .footer {
+      position: absolute; left: 34px; right: 34px; bottom: 14px;
+      display: flex; align-items: center; justify-content: space-between; gap: 14px;
+      font-size: 8.5px; letter-spacing: 0.08em; text-transform: uppercase; line-height: 1;
+    }
+  </style>
+</head>
+
+<body>
+  <main class="frame">
+    <div class="canvas">
+      <div class="masthead">
+        <span class="mast-left">R.U.D.I. &middot; Wetterlage &amp; Fronten</span>
+        <span class="mast-right mono" id="dateLabel"></span>
+      </div>
+
+      <div class="maps">
+        <section class="map-panel">
+          <div class="map-head mono"><b>Jetzt &middot; Analyse</b><span id="anaLabel">&nbsp;</span></div>
+          <div class="map-body"><canvas id="anaMap"></canvas><div class="map-msg mono" id="anaMsg">L&auml;dt&hellip;</div></div>
+        </section>
+        <section class="map-panel">
+          <div class="map-head mono"><b>Prognose &middot; +36 h</b><span id="fcLabel">&nbsp;</span></div>
+          <div class="map-body"><canvas id="fcMap"></canvas><div class="map-msg mono" id="fcMsg">L&auml;dt&hellip;</div></div>
+        </section>
+      </div>
+
+      <div class="trend mono">
+        <span class="trend-main" id="trendMain">Luftdruck Grassau &hellip;</span>
+      </div>
+    </div>
+    <footer class="footer mono">
+      <span>Karten &copy; DWD</span>
+      <span>&#9650; Kaltfront &middot; &#9679; Warmfront &middot; &#9650;&#9679; Okklusion &middot; H Hoch &middot; T Tief</span>
+      <span id="updatedAt">Updating</span>
+    </footer>
+  </main>
+
+  <script>
+    "use strict";
+
+    const LOCATION = { lat: 47.7756, lon: 12.4550 };
+    const WEATHER_API = "https://api.open-meteo.com/v1/forecast";
+    const DWD_BASE = "https://www.dwd.de/DWD/wetter/wv_spez/hobbymet/wetterkarten";
+    const REFRESH_INTERVAL_MS = 30 * 60 * 1000;
+    const TZ = "Europe/Berlin";
+
+    // Ausschnitte (in Pixeln der jeweiligen Originalkarte): Mitteleuropa mit
+    // genug Atlantik im Westen, damit man sieht, was heranzieht (bei uns
+    // kommt das Wetter meist von Westen).
+    const MAPS = [
+      {
+        id: "ana",
+        // Bodenanalyse mit Fronten (handgezeichnet, ~4389x3114 px). Hat keine
+        // Küstenlinien, nur graue Land- und blaugraue Meeresflächen -- die
+        // Küste wird unten aus der Land/Meer-Grenze berechnet.
+        url: `${DWD_BASE}/bwk_bodendruck_na_ana.png`,
+        crop: { x: 1355, y: 693, w: 2100, h: 1720 },
+        kind: "analysis",
+        minBlob: 40,
+      },
+      {
+        id: "fc",
+        // ICON-Prognose Bodendruck/Fronten/Wetter, Lauf 00 UTC + 36 h (800x653 px).
+        url: `${DWD_BASE}/ico_tkboden_na_036.png`,
+        crop: { x: 230, y: 100, w: 500, h: 410 },
+        kind: "forecast",
+        minBlob: 30,
+      },
+    ];
+
+    function fmtTime(date) {
+      return date.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit", timeZone: TZ });
+    }
+    function fmtDayTime(date) {
+      const day = date.toLocaleDateString("de-DE", { weekday: "short", timeZone: TZ }).replace(".", "");
+      return `${day} ${fmtTime(date)}`;
+    }
+
+    // Klassifiziert ein Pixel der DWD-Karte als "Tinte" (schwarz) oder
+    // Hintergrund (weiß). Dunkle Pixel = Isobaren, Küsten/Grenzen,
+    // Beschriftung, H/T. Kräftiges Rot/Blau/Violett = Kalt-/Warmfront bzw.
+    // Okklusion (DWD: #ff0000, #0000ff, #ee82ee). Alles andere (graue Land-
+    // und Meeresflächen der Analyse, pastellige Temperaturflächen der
+    // Prognose) wird weiß. Grüne Niederschlagssymbole der Prognose fliegen
+    // raus, sonst übersäen sie die Karte mit schwarzen Punkten.
+    function isInk(r, g, b) {
+      if (g > r + 30 && g > b + 30) return false;
+      if (0.299 * r + 0.587 * g + 0.114 * b < 70) return true;
+      const red = r > 170 && g < 90 && b < 90;
+      const blue = b > 160 && r < 70 && g < 90;
+      const violet = r > 200 && b > 200 && g < 160 && r - g > 70;
+      return red || blue || violet;
+    }
+
+    // Analysekarte: Meer ist blaugrau (~#8592a3), Land neutralgrau.
+    function isSea(r, g, b) { return b - r > 15 && b > 120 && Math.max(r, g, b) - Math.min(r, g, b) < 60; }
+    function isLand(r, g, b) { return Math.abs(r - b) < 12 && Math.abs(r - g) < 12 && r > 120; }
+
+    // Entfernt zusammenhängende Tinte-Flecken unter minSize Pixeln
+    // (Stationswerte der Analyse, einzelne Wettersymbole), behält lange
+    // Linien (Isobaren, Fronten samt Symbolen, Küsten) und die fetten H/T.
+    function dropSmallBlobs(ink, W, H, minSize) {
+      const seen = new Uint8Array(W * H);
+      const stack = new Int32Array(W * H);
+      const blob = [];
+      for (let start = 0; start < ink.length; start++) {
+        if (!ink[start] || seen[start]) continue;
+        let top = 0;
+        stack[top++] = start;
+        seen[start] = 1;
+        blob.length = 0;
+        while (top) {
+          const p = stack[--top];
+          blob.push(p);
+          const x = p % W, y = (p - x) / W;
+          for (let dy = -1; dy <= 1; dy++) {
+            const ny = y + dy;
+            if (ny < 0 || ny >= H) continue;
+            for (let dx = -1; dx <= 1; dx++) {
+              const nx = x + dx;
+              if (nx < 0 || nx >= W) continue;
+              const q = ny * W + nx;
+              if (ink[q] && !seen[q]) { seen[q] = 1; stack[top++] = q; }
+            }
+          }
+        }
+        if (blob.length < minSize) for (const p of blob) ink[p] = 0;
+      }
+    }
+
+    async function loadMap(cfg) {
+      const msg = document.getElementById(`${cfg.id}Msg`);
+      const label = document.getElementById(`${cfg.id}Label`);
+      const canvasEl = document.getElementById(`${cfg.id}Map`);
+
+      const response = await fetch(`${cfg.url}?t=${Date.now()}`, { cache: "no-store" });
+      if (!response.ok) throw new Error(`DWD HTTP ${response.status}`);
+      const lastModified = response.headers.get("Last-Modified");
+      const bitmap = await createImageBitmap(await response.blob());
+
+      // Interne Auflösung = doppelte CSS-Größe (die Pipeline rendert mit
+      // device_scale_factor 2 und skaliert danach selbst herunter).
+      const rect = canvasEl.getBoundingClientRect();
+      const W = Math.round(rect.width * 2), H = Math.round(rect.height * 2);
+      canvasEl.width = W;
+      canvasEl.height = H;
+      const ctx = canvasEl.getContext("2d", { willReadFrequently: true });
+
+      // Ausschnitt seitenverhältnistreu einpassen ("cover").
+      let { x, y, w, h } = cfg.crop;
+      const target = W / H, source = w / h;
+      if (source > target) { const nw = h * target; x += (w - nw) / 2; w = nw; }
+      else { const nh = w / target; y += (h - nh) / 2; h = nh; }
+
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = "high";
+      ctx.drawImage(bitmap, x, y, w, h, 0, 0, W, H);
+
+      const img = ctx.getImageData(0, 0, W, H);
+      const d = img.data;
+      const ink = new Uint8Array(W * H);
+      for (let p = 0, i = 0; p < ink.length; p++, i += 4) ink[p] = isInk(d[i], d[i + 1], d[i + 2]) ? 1 : 0;
+
+      if (cfg.kind === "analysis") {
+        const sea = new Uint8Array(W * H);
+        for (let p = 0, i = 0; p < sea.length; p++, i += 4) sea[p] = isSea(d[i], d[i + 1], d[i + 2]) ? 1 : 0;
+        // Abstand 2 statt 1: das Herunterskalieren erzeugt an der Küste
+        // einen Mischfarben-Saum, der weder als Land noch als Meer zählt.
+        for (let y = 2; y < H - 2; y++) {
+          for (let x = 2; x < W - 2; x++) {
+            const p = y * W + x, i = p * 4;
+            if (!isLand(d[i], d[i + 1], d[i + 2])) continue;
+            if (sea[p - 2] || sea[p + 2] || sea[p - 2 * W] || sea[p + 2 * W]) ink[p] = 1;
+          }
+        }
+      }
+
+      dropSmallBlobs(ink, W, H, cfg.minBlob);
+
+      for (let p = 0, i = 0; p < ink.length; p++, i += 4) {
+        const v = ink[p] ? 0 : 255;
+        d[i] = d[i + 1] = d[i + 2] = v;
+        d[i + 3] = 255;
+      }
+      ctx.putImageData(img, 0, 0);
+      msg?.remove();
+
+      if (lastModified) {
+        const lm = new Date(lastModified);
+        if (cfg.kind === "analysis") {
+          label.textContent = `Stand ${fmtTime(lm)}`;
+        } else {
+          // ico_..._036 ist laut DWD der 00-UTC-Lauf + 36 h.
+          const run = new Date(Date.UTC(lm.getUTCFullYear(), lm.getUTCMonth(), lm.getUTCDate()));
+          label.textContent = `Gültig ${fmtDayTime(new Date(run.getTime() + 36 * 3600 * 1000))}`;
+        }
+      }
+    }
+
+    function describeTrend(delta) {
+      if (delta <= -6) return "fällt stark – Tief zieht heran";
+      if (delta <= -2) return "fällt – Tiefdruckeinfluss nimmt zu";
+      if (delta < 2) return "stabil";
+      if (delta < 6) return "steigt – Hochdruckeinfluss nimmt zu";
+      return "steigt stark – Hoch setzt sich durch";
+    }
+
+    async function loadTrend() {
+      const params = new URLSearchParams({
+        latitude: String(LOCATION.lat),
+        longitude: String(LOCATION.lon),
+        hourly: "pressure_msl",
+        timezone: TZ,
+        forecast_days: "3",
+      });
+      const response = await fetch(`${WEATHER_API}?${params}`, { headers: { Accept: "application/json" }, cache: "no-store" });
+      if (!response.ok) throw new Error(`Weather HTTP ${response.status}`);
+      const { hourly } = await response.json();
+
+      const nowKey = new Date().toLocaleString("sv-SE", { timeZone: TZ }).slice(0, 13).replace(" ", "T");
+      let idx = hourly.time.findIndex((t) => t.startsWith(nowKey));
+      if (idx < 0) idx = 0;
+      const now = hourly.pressure_msl[idx];
+      const in24 = hourly.pressure_msl[Math.min(idx + 24, hourly.pressure_msl.length - 1)];
+      const delta = in24 - now;
+      const sign = delta > 0 ? "+" : delta < 0 ? "−" : "±";
+      document.getElementById("trendMain").textContent =
+        `Luftdruck Grassau ${Math.round(now)} hPa · in 24 h ${sign}${Math.abs(delta).toFixed(0)} hPa · ${describeTrend(delta)}`;
+    }
+
+    async function refresh() {
+      // Fertig-Signal für den Screenshot-Workflow (update-screenshot.yml
+      // wartet, solange data-loading="1" gesetzt ist).
+      document.body.dataset.loading = "1";
+      const now = new Date();
+      const dayName = now.toLocaleDateString("de-DE", { weekday: "long", timeZone: TZ }).toUpperCase();
+      const fullDate = now.toLocaleDateString("de-DE", { day: "2-digit", month: "long", year: "numeric", timeZone: TZ });
+      document.getElementById("dateLabel").textContent = `${dayName} · ${fullDate}`;
+
+      const results = await Promise.allSettled([...MAPS.map(loadMap), loadTrend()]);
+      results.forEach((r, i) => {
+        if (r.status === "fulfilled") return;
+        console.error(r.reason);
+        if (i < MAPS.length) {
+          const msg = document.getElementById(`${MAPS[i].id}Msg`);
+          if (msg) msg.textContent = "Karte nicht verfügbar";
+        } else {
+          document.getElementById("trendMain").textContent = "Luftdruckdaten nicht verfügbar";
+        }
+      });
+
+      const ok = results.some((r) => r.status === "fulfilled");
+      document.getElementById("updatedAt").textContent = ok ? `Updated ${fmtTime(new Date())}` : "Update failed";
+      delete document.body.dataset.loading;
+    }
+
+    refresh();
+    setInterval(refresh, REFRESH_INTERVAL_MS);
+  </script>
+</body>
+</html>

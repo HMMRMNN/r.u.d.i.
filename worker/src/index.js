@@ -3433,6 +3433,7 @@ const DEFAULT_CHANNELS = [
   // Sitzung ergänzt.
   { name: "Chiemsee", file: "chiemsee.html", category: "R.U.D.I." },
   { name: "Wetterwarnung", file: "warnings.html", category: "R.U.D.I." },
+  { name: "Wetterlage & Fronten", file: "wetterlage.html", category: "R.U.D.I." },
 ];
 
 /* =========================================================
