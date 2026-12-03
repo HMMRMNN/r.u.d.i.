@@ -143,6 +143,19 @@ jobs:
                   except Exception:
                       pass
 
+                  # Generisches Fertig-Signal: Seiten, die länger laden (z.B.
+                  # wetterlage.html mit mehreren MB DWD-Karten plus Pixel-
+                  # Umrechnung im Browser), setzen <body data-loading="1">
+                  # und entfernen es, sobald alles gezeichnet ist. Seiten
+                  # ohne das Attribut bestehen den Check sofort.
+                  try:
+                      page.wait_for_function(
+                          "() => document.body && document.body.dataset.loading !== '1'",
+                          timeout=25000,
+                      )
+                  except Exception:
+                      pass
+
                   try:
                       page.wait_for_function(
                           """() => {
