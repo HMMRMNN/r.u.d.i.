@@ -120,6 +120,11 @@ export default {
         case "/warnings/traunstein":
           return await handleWeatherWarnings(request, env);
 
+        // Aktuelles Bild der Fotowebcam Staffn-Alm, mit CORS-Header
+        // durchgereicht (siehe handleWebcamStaffn).
+        case "/webcam/staffn":
+          return await handleWebcamStaffn(request);
+
         // Additiv (auf Nutzerwunsch): DHV-Wettertext für die Nordalpen
         // (Gleitschirm/Drachen-Flugwetter, 2x täglich aktualisiert) --
         // reiner Textbericht, kein JSON, daher Auslesen der HTML-Seite.
@@ -383,6 +388,27 @@ const HOLFUY_STATIONS = [
    ========================================================= */
 
 const AVIRADAR_API = "https://aviradar-api.marvinradar.workers.dev";
+
+// terra-hd.com sendet keinen CORS-Header, webcam-staffn.html muss die
+// Pixel aber im Browser lesen, um das Foto fürs E-Ink-Display zu rastern.
+// Feste Ziel-URL, damit das kein offener Proxy ist.
+const WEBCAM_STAFFN_URL = "https://terra-hd.com/staffn/img/current/1200.jpg";
+
+async function handleWebcamStaffn(request) {
+  const upstream = await fetch(WEBCAM_STAFFN_URL, { headers: { Accept: "image/jpeg,image/*" } });
+  if (!upstream.ok) {
+    return jsonResponse({ error: `Webcam HTTP ${upstream.status}` }, 502, request);
+  }
+
+  const headers = {
+    "Content-Type": upstream.headers.get("Content-Type") || "image/jpeg",
+    "Cache-Control": "no-store",
+    ...corsHeaders(request),
+  };
+  const lastModified = upstream.headers.get("Last-Modified");
+  if (lastModified) headers["Last-Modified"] = lastModified;
+  return new Response(upstream.body, { status: 200, headers });
+}
 
 const SILHOUETTE_TYPE_PATTERN = /^[A-Z0-9]{1,8}$/;
 
@@ -3434,6 +3460,7 @@ const DEFAULT_CHANNELS = [
   { name: "Chiemsee", file: "chiemsee.html", category: "R.U.D.I." },
   { name: "Wetterwarnung", file: "warnings.html", category: "R.U.D.I." },
   { name: "Wetterlage & Fronten", file: "wetterlage.html", category: "R.U.D.I." },
+  { name: "Webcam Staffn-Alm", file: "webcam-staffn.html", category: "R.U.D.I." },
 ];
 
 /* =========================================================
