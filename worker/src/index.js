@@ -403,7 +403,13 @@ const WEBCAM_URLS = {
 };
 
 async function handleWebcam(request, slug) {
-  const upstream = await fetch(WEBCAM_URLS[slug], { headers: { Accept: "image/jpeg,image/*" } });
+  // terra-hd schickt kein Cache-Control, Cloudflare hat das Bild deshalb
+  // an manchen Standorten stundenlang zwischengespeichert. Der Zeitstempel
+  // als Query und cacheTtl 0 erzwingen jedes Mal das aktuelle Bild.
+  const upstream = await fetch(`${WEBCAM_URLS[slug]}?t=${Date.now()}`, {
+    headers: { Accept: "image/jpeg,image/*" },
+    cf: { cacheTtl: 0, cacheEverything: false },
+  });
   if (!upstream.ok) {
     return jsonResponse({ error: `Webcam HTTP ${upstream.status}` }, 502, request);
   }
