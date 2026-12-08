@@ -120,10 +120,13 @@ export default {
         case "/warnings/traunstein":
           return await handleWeatherWarnings(request, env);
 
-        // Aktuelles Bild der Fotowebcam Staffn-Alm, mit CORS-Header
-        // durchgereicht (siehe handleWebcamStaffn).
+        // Aktuelles Bild der terra-hd-Fotowebcams (Staffn-Alm,
+        // Zeppelinhöhe, Reifinger See), mit CORS-Header durchgereicht
+        // (siehe handleWebcam).
         case "/webcam/staffn":
-          return await handleWebcamStaffn(request);
+        case "/webcam/grassau-zeppelin":
+        case "/webcam/grassau-reifinger-see":
+          return await handleWebcam(request, pathname.slice("/webcam/".length));
 
         // Additiv (auf Nutzerwunsch): DHV-Wettertext für die Nordalpen
         // (Gleitschirm/Drachen-Flugwetter, 2x täglich aktualisiert) --
@@ -390,12 +393,17 @@ const HOLFUY_STATIONS = [
 const AVIRADAR_API = "https://aviradar-api.marvinradar.workers.dev";
 
 // terra-hd.com sendet keinen CORS-Header, webcam-staffn.html muss die
-// Pixel aber im Browser lesen, um das Foto fürs E-Ink-Display zu rastern.
-// Feste Ziel-URL, damit das kein offener Proxy ist.
-const WEBCAM_STAFFN_URL = "https://terra-hd.com/staffn/img/current/1200.jpg";
+// Pixel aber im Browser lesen, um das Foto fürs E-Ink-Display zu rastern,
+// und desktop.html braucht den Last-Modified-Header für den Zeitstempel.
+// Feste Liste von Ziel-URLs, damit das kein offener Proxy ist.
+const WEBCAM_URLS = {
+  staffn: "https://terra-hd.com/staffn/img/current/1200.jpg",
+  "grassau-zeppelin": "https://terra-hd.com/grassau-zeppelin/img/current/1200.jpg",
+  "grassau-reifinger-see": "https://terra-hd.com/grassau-reifinger-see/img/current/1200.jpg",
+};
 
-async function handleWebcamStaffn(request) {
-  const upstream = await fetch(WEBCAM_STAFFN_URL, { headers: { Accept: "image/jpeg,image/*" } });
+async function handleWebcam(request, slug) {
+  const upstream = await fetch(WEBCAM_URLS[slug], { headers: { Accept: "image/jpeg,image/*" } });
   if (!upstream.ok) {
     return jsonResponse({ error: `Webcam HTTP ${upstream.status}` }, 502, request);
   }
