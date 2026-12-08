@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#ffffff" />
+  <title>Webcam Staffn-Alm</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Work+Sans:wght@200;300;400;500;600;700&family=Roboto+Mono:wght@400;500;700&display=swap"
+    rel="stylesheet"
+  />
+
+  <style>
+    /* Gleiches Design-System wie weather.html. Die Screenshot-Pipeline
+       macht aus allem hartes Schwarz/Weiß, ein Foto würde dabei fast
+       komplett schwarz. Deshalb wird das Bild hier vorher per Dithering
+       in ein Punktmuster umgerechnet, das den Schwellwert übersteht. */
+    :root { --black:#000000; --white:#ffffff; --line: var(--black); }
+    * { box-sizing: border-box; }
+    html, body { width:100%; height:100%; margin:0; overflow:hidden; background:var(--white); color:var(--black); }
+    body {
+      display: grid; place-items: center; font-family: "Work Sans", Arial, Helvetica, sans-serif;
+      -webkit-font-smoothing: none; text-rendering: optimizeSpeed;
+    }
+    .mono { font-family: "Roboto Mono", ui-monospace, Menlo, monospace; }
+
+    .frame { position: relative; width: 800px; height: 480px; overflow: hidden; background: var(--white); border: 1px solid var(--black); }
+    .canvas { position: absolute; top: 30px; left: 34px; right: 34px; bottom: 40px; display: flex; flex-direction: column; }
+
+    .masthead { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 12px; }
+    .mast-left { font-size: 9.5px; letter-spacing: 0.18em; text-transform: uppercase; font-weight: 700; }
+    .mast-right { font-size: 9.5px; letter-spacing: 0.1em; text-transform: uppercase; }
+
+    .photo { position: relative; flex: 1; min-height: 0; border: 1px solid var(--line); overflow: hidden; }
+    /* 1 Canvas-Pixel = 1 CSS-Pixel, "pixelated" hält das Punktmuster beim
+       2x-Screenshot als scharfe 2x2-Blöcke, die das Herunterskalieren der
+       Pipeline unbeschadet überstehen. */
+    .photo canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; image-rendering: pixelated; }
+    .photo-msg { position: absolute; inset: 0; display: grid; place-items: center; font-size: 12px; background: var(--white); }
+    .photo-msg[hidden] { display: none; }
+
+    .footer {
+      position: absolute; left: 34px; right: 34px; bottom: 14px;
+      display: flex; align-items: center; justify-content: space-between; gap: 14px;
+      font-size: 8.5px; letter-spacing: 0.08em; text-transform: uppercase; line-height: 1;
+    }
+  </style>
+</head>
+
+<body>
+  <main class="frame">
+    <div class="canvas">
+      <div class="masthead">
+        <span class="mast-left">R.U.D.I. &middot; Webcam Staffn-Alm</span>
+        <span class="mast-right mono" id="dateLabel"></span>
+      </div>
+      <div class="photo" id="photo">
+        <canvas id="photoCanvas"></canvas>
+        <div class="photo-msg mono" id="photoMsg">L&auml;dt&hellip;</div>
+      </div>
+    </div>
+    <footer class="footer mono">
+      <span>Achental &middot; Hochgern &middot; Hochfelln &middot; terra-hd.com</span>
+      <span id="stand">&nbsp;</span>
+    </footer>
+  </main>
+
+  <script>
+    "use strict";
+
+    // Über den Worker, weil terra-hd.com keinen CORS-Header sendet und das
+    // Canvas die Pixel sonst nicht lesen darf.
+    const IMG_URL = "https://rudi.marvinradar.workers.dev/webcam/staffn";
+    const REFRESH_INTERVAL_MS = 15 * 60 * 1000;
+    const TZ = "Europe/Berlin";
+
+    const canvasEl = document.getElementById("photoCanvas");
+    const msgEl = document.getElementById("photoMsg");
+    const standEl = document.getElementById("stand");
+
+    function fmtTime(date) {
+      return date.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit", timeZone: TZ });
+    }
+
+    // Floyd-Steinberg auf Graustufen. Leichte Aufhellung der Mitten und
+    // etwas mehr Kontrast, sonst wirken Wald und Berge im Punktmuster zu
+    // dunkel und flach.
+    function ditherToCanvas(bitmap) {
+      const rect = canvasEl.getBoundingClientRect();
+      const W = Math.round(rect.width), H = Math.round(rect.height);
+      canvasEl.width = W;
+      canvasEl.height = H;
+      const ctx = canvasEl.getContext("2d", { willReadFrequently: true });
+
+      const scale = Math.max(W / bitmap.width, H / bitmap.height);
+      const sw = W / scale, sh = H / scale;
+      ctx.imageSmoothingQuality = "high";
+      ctx.drawImage(bitmap, (bitmap.width - sw) / 2, (bitmap.height - sh) / 2, sw, sh, 0, 0, W, H);
+
+      const img = ctx.getImageData(0, 0, W, H);
+      const d = img.data;
+      const g = new Float32Array(W * H);
+      for (let p = 0, i = 0; p < g.length; p++, i += 4) {
+        let v = (0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]) / 255;
+        v = Math.pow(v, 0.8);
+        v = Math.min(1, Math.max(0, (v - 0.5) * 1.25 + 0.5));
+        g[p] = v * 255;
+      }
+
+      for (let y = 0; y < H; y++) {
+        for (let x = 0; x < W; x++) {
+          const p = y * W + x;
+          const next = g[p] < 128 ? 0 : 255;
+          const err = g[p] - next;
+          g[p] = next;
+          if (x + 1 < W) g[p + 1] += err * 7 / 16;
+          if (y + 1 < H) {
+            if (x > 0) g[p + W - 1] += err * 3 / 16;
+            g[p + W] += err * 5 / 16;
+            if (x + 1 < W) g[p + W + 1] += err / 16;
+          }
+        }
+      }
+
+      for (let p = 0, i = 0; p < g.length; p++, i += 4) {
+        d[i] = d[i + 1] = d[i + 2] = g[p];
+        d[i + 3] = 255;
+      }
+      ctx.putImageData(img, 0, 0);
+    }
+
+    async function refresh() {
+      // Fertig-Signal für den Screenshot-Workflow (update-screenshot.yml).
+      document.body.dataset.loading = "1";
+
+      const now = new Date();
+      const dayName = now.toLocaleDateString("de-DE", { weekday: "long", timeZone: TZ }).toUpperCase();
+      const fullDate = now.toLocaleDateString("de-DE", { day: "2-digit", month: "long", year: "numeric", timeZone: TZ });
+      document.getElementById("dateLabel").textContent = `${dayName} · ${fullDate}`;
+
+      try {
+        const response = await fetch(`${IMG_URL}?t=${Date.now()}`, { cache: "no-store" });
+        if (!response.ok) throw new Error(`Webcam HTTP ${response.status}`);
+        const lastModified = response.headers.get("Last-Modified");
+        ditherToCanvas(await createImageBitmap(await response.blob()));
+        msgEl.hidden = true;
+        standEl.textContent = lastModified ? `Bild ${fmtTime(new Date(lastModified))}` : `Updated ${fmtTime(now)}`;
+      } catch (error) {
+        console.error(error);
+        msgEl.hidden = false;
+        msgEl.textContent = "Webcam-Bild nicht verfügbar";
+        standEl.textContent = "Update failed";
+      } finally {
+        delete document.body.dataset.loading;
+      }
+    }
+
+    refresh();
+    setInterval(refresh, REFRESH_INTERVAL_MS);
+  </script>
+</body>
+</html>
