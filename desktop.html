@@ -52,6 +52,7 @@
     --pad: 1.7rem;
     --gutter: 1rem;
     --mono: "Geist Mono", ui-monospace, Menlo, monospace;
+    --maxw: 1560px;
     color-scheme: light;
   }
   * { box-sizing: border-box; }
@@ -72,11 +73,12 @@
 
   /* ---- Kopfzeile: 12-Spalten-Raster mit Marke, Ort/Uhrzeit, Navigation
      in drei Spalten und dem automatischen Seitenwechsel rechts ---- */
-  .site-header { padding: var(--pad) var(--pad) 2.4rem; }
+  .site-header { padding: 1.4rem var(--pad) 1.6rem; max-width: calc(var(--maxw) + 2 * var(--pad)); margin: 0 auto; }
   .hs-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: var(--gutter); align-items: start; }
-  .brand { grid-column: span 2; display: flex; gap: .8rem; align-items: center; }
-  .brand svg { width: 3.4rem; height: auto; display: block; }
-  .brand-name { font-size: 1.6rem; font-weight: 600; letter-spacing: -.025em; line-height: 1; }
+  .brand { grid-column: span 2; display: flex; flex-direction: column; gap: .7rem; }
+  .brand-row { display: flex; gap: .7rem; align-items: center; }
+  .brand svg { width: 2.8rem; height: auto; display: block; }
+  .brand-name { font-size: 1.35rem; font-weight: 600; letter-spacing: -.025em; line-height: 1; }
   .head-col { grid-column: span 2; display: flex; flex-direction: column; }
   .head-col.right { align-items: flex-end; text-align: right; }
   .head-col .tiny { display: block; margin-bottom: .35em; }
@@ -101,49 +103,49 @@
   .rotation-progress-fill { height: 100%; width: 0%; background: var(--ink); animation: rotFill 120s linear forwards; animation-play-state: paused; }
   @keyframes rotFill { from { width: 0%; } to { width: 100%; } }
 
-  .main { padding: 0 var(--pad) 4.5rem; }
+  .main { padding: 0 var(--pad) 3rem; max-width: calc(var(--maxw) + 2 * var(--pad)); margin: 0 auto; }
   .page { display: none; }
   .page.active { display: block; }
 
   /* ---- Seitenkopf wie die Einträge bei H&S: Haarlinie, gesperrter
      Titel mit Nummer, Überschrift fett/leicht, Beschreibung als
      Mono-Versalien, Stand rechtsbündig ---- */
-  .page-head { border-top: 1px solid var(--line); padding-top: 1.1rem; margin-bottom: 2.6rem; }
-  .entry-title { display: flex; justify-content: space-between; margin-bottom: 1.8rem; }
+  .page-head { border-top: 1px solid var(--line); padding-top: .9rem; margin-bottom: 1.6rem; }
+  .entry-title { display: flex; justify-content: space-between; margin-bottom: 1.1rem; }
   .intro { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: var(--gutter); align-items: start; }
   .intro .c4 { grid-column: span 4; }
   .intro .c5 { grid-column: span 5; }
   .intro .push { grid-column: 10 / -1; text-align: right; }
   .intro p { margin: 0; }
-  .t-head { font-size: 2.2rem; line-height: 1; letter-spacing: -.03em; font-weight: 600; margin: 0; }
-  .t-sub { font-size: 2.2rem; line-height: 1.05; letter-spacing: -.03em; font-weight: 300; margin: 0; }
+  .t-head { font-size: 1.75rem; line-height: 1; letter-spacing: -.03em; font-weight: 600; margin: 0; }
+  .t-sub { font-size: 1.75rem; line-height: 1.05; letter-spacing: -.03em; font-weight: 300; margin: 0; }
   .intro strong { font-weight: 600; }
 
   .grid { display: grid; gap: var(--gutter); }
   /* Text- und Tabellen-Panels: nur eine Haarlinie oben, wie die
      Leistungen-Liste bei H&S. Kennzahlen, Karten, Diagramme und Bilder
      sind dagegen Kacheln (siehe .tile weiter unten). */
-  .panel { background: transparent; border-top: 1px solid var(--line); padding: .9rem 0 1.6rem; }
+  .panel { background: transparent; border-top: 1px solid var(--line); padding: .8rem 0 1.2rem; }
   .panel-label { font-family: var(--mono); font-size: .6875rem; letter-spacing: .05em; color: var(--ink); margin: 0 0 .9rem; text-transform: uppercase; }
 
 
   .overview-grid { grid-template-columns: repeat(4, 1fr); }
   /* Kennzahl-Kachel: Wert oben, Beschriftung unten wie die Tags auf
      den H&S-Bildkacheln. Die Akzent-Kachel ist schwarz. */
-  .stat-card { display: flex; flex-direction: column; gap: 6px; min-height: 9.5rem; }
-  .stat-card .panel-label { order: 10; margin: auto 0 0; padding-top: 1rem; }
-  .stat-value { font-size: 2.6rem; font-weight: 600; letter-spacing: -.035em; line-height: 1; color: var(--ink); }
+  .stat-card { display: flex; flex-direction: column; gap: 6px; min-height: 7.5rem; }
+  .stat-card .panel-label { order: 10; margin: auto 0 0; padding-top: .8rem; }
+  .stat-value { font-size: 2.1rem; font-weight: 600; letter-spacing: -.035em; line-height: 1; color: var(--ink); }
   .stat-unit { font-size: 1.1rem; font-weight: 300; color: inherit; }
   .stat-meta { font-family: var(--mono); font-size: 11px; letter-spacing: .04em; text-transform: uppercase; color: var(--ink); }
   .stat-card.accent { background: var(--ink); color: var(--accent-ink); }
   .stat-card.accent .stat-value, .stat-card.accent .panel-label, .stat-card.accent .stat-meta { color: var(--accent-ink); }
 
-  .empty-note { font-family: var(--mono); font-size: 12px; letter-spacing: .04em; text-transform: uppercase; color: var(--ink-soft); padding: 10px 0; }
+  .empty-note { font-family: var(--mono); font-size: 13px; letter-spacing: .04em; text-transform: uppercase; color: var(--ink-soft); padding: 10px 0; }
 
   .radar-layout { display: grid; grid-template-columns: 620px 1fr; gap: 20px; align-items: start; }
   .radar-map-wrap { display: flex; flex-direction: column; }
   .radar-map-wrap svg { width: 100%; height: auto; flex: 1; min-height: 0; display: block; }
-  .radar-legend { display: flex; gap: 16px; margin-top: 12px; font-size: 12px; color: var(--ink-soft); flex-wrap: wrap; }
+  .radar-legend { display: flex; gap: 16px; margin-top: 12px; font-size: 13px; color: var(--ink-soft); flex-wrap: wrap; }
   .radar-legend span { display: inline-flex; align-items: center; gap: 6px; }
   .legend-swatch { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
 
@@ -183,7 +185,7 @@
     transition: background-color .15s, box-shadow .15s;
   }
   .flight-chip:hover { background: var(--panel-hover); }
-  .flight-chip.active { box-shadow: 0 0 0 1.5px var(--ink) inset; }
+  .flight-chip.active { box-shadow: 0 0 0 1px var(--ink) inset; }
   .flight-chip.active .flight-chip-id { color: var(--accent); }
   .flight-chip-thumb {
     width: 36px; height: 36px; border-radius: .4rem; background: var(--bg); flex-shrink: 0;
@@ -191,12 +193,12 @@
   }
   .flight-chip-thumb img { max-width: 32px; max-height: 32px; object-fit: contain; }
   .flight-chip-body { min-width: 0; }
-  .flight-chip-id { font-family: var(--mono); font-weight: 700; font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .flight-chip-meta { font-size: 10.5px; color: var(--ink-soft); font-family: var(--mono); margin-top: 2px; white-space: nowrap; }
+  .flight-chip-id { font-family: var(--mono); font-weight: 700; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .flight-chip-meta { font-size: 11px; color: var(--ink-soft); font-family: var(--mono); margin-top: 2px; white-space: nowrap; }
 
   .flight-select-row { display: flex; gap: 10px; margin-bottom: 14px; }
   .toggle-btn {
-    font-family: var(--mono); font-size: 11.5px; letter-spacing: .05em; text-transform: uppercase; padding: 6px 14px; border-radius: 999px;
+    font-family: var(--mono); font-size: 11px; letter-spacing: .05em; text-transform: uppercase; padding: 6px 14px; border-radius: 999px;
     border: 1px solid var(--line); background: var(--bg); color: var(--ink); cursor: pointer;
   }
   .toggle-btn.active { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
@@ -206,14 +208,14 @@
     font-family: var(--mono); font-size: .5625rem; letter-spacing: .02em; font-weight: 400;
     color: var(--ink); text-align: left; padding: 0 10px 8px; border-bottom: 1px solid var(--line);
   }
-  .flight-table td { padding: 10px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+  .flight-table td { padding: 8px 10px; border-bottom: 1px solid var(--line-soft); vertical-align: middle; font-size: 13px; }
   
   .flight-row:hover td { background: var(--panel-hover); }
   .flight-thumb-cell { width: 52px; }
   .flight-thumb { width: 44px; height: 44px; border-radius: .5rem; display: flex; align-items: center; justify-content: center; overflow: hidden; background: var(--panel); }
   .flight-thumb img { max-width: 40px; max-height: 40px; object-fit: contain; }
-  .flight-id { font-family: var(--mono); font-weight: 700; font-size: 14px; }
-  .flight-meta { font-size: 12px; color: var(--ink-soft); margin-top: 2px; }
+  .flight-id { font-family: var(--mono); font-weight: 700; font-size: 15px; }
+  .flight-meta { font-size: 13px; color: var(--ink-soft); margin-top: 2px; }
   .flight-side-panel { display: flex; flex-direction: column; height: 640px; }
   .flight-star { color: var(--accent); font-size: 15px; }
   .flight-idx-cell { font-family: var(--mono); font-size: 11px; color: var(--ink-soft); font-weight: 700; width: 22px; }
@@ -239,11 +241,11 @@
   }
   .wrapped-hero-eyebrow {
     padding: 20px 24px 0; font-family: var(--mono);
-    font-size: 10.5px; letter-spacing: 0.06em; text-transform: uppercase; font-weight: 500; color: var(--ink-soft);
+    font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; font-weight: 500; color: var(--ink-soft);
   }
   .wrapped-hero-body { padding: 8px 24px 26px; color: var(--ink); }
-  .wrapped-hero-number { font-size: 96px; font-weight: 600; line-height: 0.9; letter-spacing: -0.03em; margin: 6px 0 0; color: var(--ink); }
-  .wrapped-hero-caption { font-size: 14px; margin-top: 10px; font-weight: 500; color: var(--ink-soft); }
+  .wrapped-hero-number { font-size: 72px; font-weight: 600; line-height: 0.9; letter-spacing: -0.03em; margin: 6px 0 0; color: var(--ink); }
+  .wrapped-hero-caption { font-size: 15px; margin-top: 10px; font-weight: 500; color: var(--ink-soft); }
 
   .wrapped-dotchart { display: flex; align-items: flex-end; gap: 10px; padding: 20px 24px 6px; }
   .wrapped-dotchart-col { display: flex; flex-direction: column; align-items: center; gap: 6px; flex: 1; }
@@ -255,59 +257,60 @@
      beim "Everesting Times"-Vorbild (Durchschnitt vs. Weltrekord). */
   .sw-bars { display: flex; flex-direction: column; gap: 10px; margin-top: 16px; }
   .sw-bar-row { display: flex; align-items: center; gap: 14px; }
-  .sw-bar-label { width: 92px; flex-shrink: 0; font-family: var(--mono); font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--ink-soft); }
-  .sw-bar-track { flex: 1; height: 46px; background: var(--panel); border-radius: 999px; overflow: hidden; position: relative; }
+  .sw-bar-label { width: 92px; flex-shrink: 0; font-family: var(--mono); font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--ink-soft); }
+  .sw-bar-track { flex: 1; height: 36px; background: var(--panel); border-radius: 999px; overflow: hidden; position: relative; }
   .sw-bar-fill { height: 100%; display: flex; align-items: center; justify-content: flex-end; padding: 0 16px; border-radius: 999px; min-width: fit-content; white-space: nowrap; }
-  .sw-bar-value { font-size: 19px; font-weight: 600; }
-  .sw-bar-unit { font-size: 12px; font-weight: 700; opacity: 0.8; margin-left: 3px; }
+  .sw-bar-value { font-size: 18px; font-weight: 600; }
+  .sw-bar-unit { font-size: 13px; font-weight: 700; opacity: 0.8; margin-left: 3px; }
   .dhv-headliner { background: var(--panel); border-radius: var(--radius); padding: 22px 26px; }
-  .dhv-headliner-eyebrow { font-family: var(--mono); font-size: 10px; color: var(--ink-soft); margin: 0 0 6px; text-transform: uppercase; letter-spacing: 0.06em; }
+  .dhv-headliner-eyebrow { font-family: var(--mono); font-size: 11px; color: var(--ink-soft); margin: 0 0 6px; text-transform: uppercase; letter-spacing: 0.06em; }
   .dhv-headliner-title { font-size: 22px; font-weight: 600; letter-spacing: -.02em; margin: 0; color: var(--ink); }
   .dhv-headliner-desc { font-size: 13px; color: var(--ink-soft); margin: 8px 0 0; max-width: 640px; line-height: 1.5; }
   .dhv-headliner-meta { display: flex; gap: 20px; margin-top: 14px; flex-wrap: wrap; }
-  .dhv-headliner-meta div { font-size: 12px; }
+  .dhv-headliner-meta div { font-size: 13px; }
   .dhv-headliner-meta span { display: block; font-family: var(--mono); font-size: 9px; color: var(--ink-soft); text-transform: uppercase; margin-bottom: 2px; }
   .dhv-strip { display: flex; gap: 10px; margin-top: 18px; overflow-x: auto; padding-bottom: 2px; }
   .dhv-strip-day { flex: 0 0 130px; background: var(--bg); border-radius: .75rem; padding: 10px 12px; }
-  .dhv-strip-date { font-family: var(--mono); font-size: 10px; color: var(--accent); font-weight: 700; }
-  .dhv-strip-headline { font-size: 12px; font-weight: 700; margin: 4px 0 6px; line-height: 1.3; }
-  .dhv-strip-line { font-size: 10px; color: var(--ink-soft); line-height: 1.4; }
-  .dhv-day-card { border-bottom: 1px solid var(--line); padding: 12px 0; }
+  .dhv-strip-date { font-family: var(--mono); font-size: 11px; color: var(--accent); font-weight: 700; }
+  .dhv-strip-headline { font-size: 13px; font-weight: 700; margin: 4px 0 6px; line-height: 1.3; }
+  .dhv-strip-line { font-size: 11px; color: var(--ink-soft); line-height: 1.4; }
+  .dhv-day-card { border-bottom: 1px solid var(--line-soft); padding: 12px 0; }
+  .dhv-day-card:last-of-type { border-bottom: none; }
   .dhv-day-card:last-child { border-bottom: none; }
   .dhv-day-title { font-size: 13px; font-weight: 700; }
-  .dhv-day-desc { font-size: 12px; color: var(--ink-soft); margin: 4px 0 6px; line-height: 1.5; }
+  .dhv-day-desc { font-size: 13px; color: var(--ink-soft); margin: 4px 0 6px; line-height: 1.5; }
   .pg-grid { display: grid; grid-template-columns: 160px repeat(10, 1fr); gap: 4px; align-items: center; }
-  .pg-spot-name { font-size: 12px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-right: 8px; }
+  .pg-spot-name { font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-right: 8px; }
   .pg-day-head { font-family: var(--mono); font-size: 9px; color: var(--ink-soft); text-align: left; }
   .pg-cell { position: relative; height: 48px; border-radius: .4rem; background: var(--panel); overflow: hidden; display: flex; flex-direction: column-reverse; }
   .pg-cell-fly { width: 100%; }
   .pg-cell-xc { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--accent); }
-  .pg-cell-val { position: absolute; top: 2px; left: 4px; text-align: left; font-family: var(--mono); font-size: 8px; padding: 0 2px; border-radius: 3px; background: rgba(255,255,255,.8); color: var(--ink); }
+  .pg-cell-val { position: absolute; top: 2px; left: 4px; text-align: left; font-family: var(--mono); font-size: 9px; padding: 0 2px; border-radius: 3px; background: rgba(255,255,255,.8); color: var(--ink); }
   .pg-legend { display: flex; gap: 16px; margin-top: 10px; font-size: 11px; color: var(--ink-soft); }
   .pg-legend span { display: inline-flex; align-items: center; gap: 6px; }
   .ride-card { padding: 14px 0; border-bottom: 1px solid var(--line); }
   .ride-card:last-child { border-bottom: none; }
   .ride-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
-  .ride-name { font-size: 14px; font-weight: 700; }
+  .ride-name { font-size: 15px; font-weight: 700; }
   .ride-distance { font-size: 28px; font-weight: 600; line-height: 1; letter-spacing: -0.01em; }
-  .ride-distance-unit { font-size: 14px; font-weight: 600; color: var(--ink-soft); margin-left: 2px; }
-  .ride-subname { font-size: 11.5px; color: var(--ink-soft); margin-top: 3px; }
+  .ride-distance-unit { font-size: 15px; font-weight: 600; color: var(--ink-soft); margin-left: 2px; }
+  .ride-subname { font-size: 11px; color: var(--ink-soft); margin-top: 3px; }
   .ride-date { font-family: var(--mono); font-size: 11px; color: var(--ink-soft); white-space: nowrap; padding-top: 4px; }
-  .ride-metrics { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; margin-top: 10px; max-width: 620px; }
+  .ride-metrics { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 8px; margin-top: 10px; }
   .ride-metric { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; background: var(--panel); border-radius: .6rem; }
-  .ride-metric span { font-family: var(--mono); font-size: 8.5px; color: var(--ink-soft); text-transform: uppercase; letter-spacing: 0.04em; }
+  .ride-metric span { font-family: var(--mono); font-size: 9px; color: var(--ink-soft); text-transform: uppercase; letter-spacing: 0.04em; }
   .ride-metric b { font-size: 13px; font-weight: 700; }
-  .kv-row { display: flex; justify-content: space-between; padding: 5px 0; border-bottom: 1px solid var(--line-soft); font-size: 12px; }
+  .kv-row { display: flex; justify-content: space-between; padding: 5px 0; border-bottom: 1px solid var(--line-soft); font-size: 13px; }
   .kv-row:last-child { border-bottom: none; }
   .kv-row span:first-child { color: var(--ink-soft); }
   .kv-row span:last-child { font-weight: 700; }
   .report-text {
-    white-space: pre-line; font-size: 12.5px; line-height: 1.6; color: var(--ink);
+    white-space: pre-line; font-size: 13px; line-height: 1.6; color: var(--ink);
     max-height: 420px; overflow-y: auto; padding-right: 6px;
   }
   .report-text::-webkit-scrollbar { width: 8px; }
   .report-text::-webkit-scrollbar-thumb { background: var(--line); border-radius: 0; }
-  .report-meta { font-family: var(--mono); font-size: 10px; color: var(--ink-soft); margin: 10px 0 0; border-top: 1px solid var(--line-soft); padding-top: 8px; }
+  .report-meta { font-family: var(--mono); font-size: 11px; color: var(--ink-soft); margin: 10px 0 0; border-top: 1px solid var(--line-soft); padding-top: 8px; }
   .flight-detail-slot { flex: 0 0 auto; }
   .flight-detail-slot:empty { display: none; }
   .flight-table-wrap { flex: 1; overflow-y: auto; min-height: 0; }
@@ -319,7 +322,7 @@
   }
   .flight-detail-close {
     margin-left: auto; background: none; border: 1px solid var(--line); color: var(--ink);
-    border-radius: 999px; width: 26px; height: 26px; cursor: pointer; font-size: 14px; line-height: 1; flex-shrink: 0;
+    border-radius: 999px; width: 26px; height: 26px; cursor: pointer; font-size: 15px; line-height: 1; flex-shrink: 0;
   }
   .flight-detail-close:hover { border-color: var(--accent); color: var(--accent); }
   .fd-header { display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; border-bottom: 1px solid var(--line); }
@@ -328,16 +331,16 @@
   .fd-photo { width: 100%; aspect-ratio: 16/10; border-radius: .5rem; background: var(--panel); display: flex; align-items: center; justify-content: center; overflow: hidden; }
   .fd-photo img { width: 100%; height: 100%; object-fit: cover; }
   .fd-route { display: flex; align-items: center; gap: 8px; margin-top: 14px; }
-  .fd-route-city { font-size: 11.5px; font-weight: 700; text-transform: uppercase; max-width: 90px; }
+  .fd-route-city { font-size: 11px; font-weight: 700; text-transform: uppercase; max-width: 90px; }
   .fd-route-city.dest { text-align: right; }
   .fd-route-line { flex: 1; height: 1px; background-image: repeating-linear-gradient(to right, var(--ink-soft) 0 4px, transparent 4px 8px); position: relative; }
-  .fd-route-line .fd-plane-dot { position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%) rotate(90deg); font-size: 12px; color: var(--accent); background: var(--panel); }
+  .fd-route-line .fd-plane-dot { position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%) rotate(90deg); font-size: 13px; color: var(--accent); background: var(--panel); }
   .fd-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; margin-top: 14px; }
-  .fd-stat-label { font-family: var(--mono); font-size: 9.5px; color: var(--ink-soft); text-transform: uppercase; letter-spacing: 0.05em; }
-  .fd-stat-value { font-size: 12.5px; font-weight: 600; margin-top: 2px; }
+  .fd-stat-label { font-family: var(--mono); font-size: 9px; color: var(--ink-soft); text-transform: uppercase; letter-spacing: 0.05em; }
+  .fd-stat-value { font-size: 13px; font-weight: 600; margin-top: 2px; }
   .military-card { position: relative; display: flex; flex-direction: column; }
   .military-photo {
-    width: 100%; aspect-ratio: 16/10; border-radius: .75rem; overflow: hidden;
+    width: 100%; height: 110px; border-radius: .75rem; overflow: hidden;
     background: var(--panel);
     display: flex; align-items: center; justify-content: center;
   }
@@ -351,19 +354,19 @@
 
   /* Wetter */
   .weather-hero { display: flex; align-items: center; gap: 32px; flex-wrap: wrap; }
-  .weather-temp-big { font-size: 72px; font-weight: 600; letter-spacing: -.04em; line-height: 1; }
+  .weather-temp-big { font-size: 56px; font-weight: 600; letter-spacing: -.04em; line-height: 1; }
   .weather-desc { font-size: 15px; color: var(--ink-soft); margin-top: 6px; }
   .weather-hero-cond { font-size: 15px; font-weight: 700; margin-top: 2px; }
   .weather-mini-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px 24px; }
-  .weather-mini span { display: block; font-family: var(--mono); font-size: 9.5px; color: var(--ink-soft); text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 3px; }
+  .weather-mini span { display: block; font-family: var(--mono); font-size: 9px; color: var(--ink-soft); text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 3px; }
   .weather-mini b { font-size: 15px; font-weight: 700; }
   .outlook-strip { display: flex; gap: 12px; margin-top: 0; flex-wrap: wrap; }
   .outlook-day-card { flex: 1; min-width: 96px; background: var(--panel); border-radius: var(--radius); padding: 14px 12px; text-align: left; }
-  .outlook-day-name { font-family: var(--mono); font-size: 10px; color: var(--ink-soft); text-transform: uppercase; }
-  .outlook-day-temp { font-size: 20px; font-weight: 700; margin-top: 8px; }
+  .outlook-day-name { font-family: var(--mono); font-size: 11px; color: var(--ink-soft); text-transform: uppercase; }
+  .outlook-day-temp { font-size: 18px; font-weight: 700; margin-top: 8px; }
   .outlook-day-temp-min { font-size: 13px; color: var(--ink-soft); }
-  .outlook-day-cond { font-size: 9.5px; color: var(--ink-soft); margin-top: 6px; line-height: 1.3; min-height: 2.4em; }
-  .outlook-day-precip { font-family: var(--mono); font-size: 9.5px; color: var(--sky); margin-top: 6px; }
+  .outlook-day-cond { font-size: 9px; color: var(--ink-soft); margin-top: 6px; line-height: 1.3; min-height: 2.4em; }
+  .outlook-day-precip { font-family: var(--mono); font-size: 9px; color: var(--sky); margin-top: 6px; }
 
   .hourly-scroll { overflow-x: auto; }
   .hourly-chart-wrap svg { display: block; }
@@ -375,9 +378,9 @@
 
   .aq-badge-row { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
   .aq-badge { flex: 1; min-width: 90px; padding: 10px 12px; border-radius: .75rem; background: var(--panel); }
-  .aq-badge .val { font-size: 20px; font-weight: 600; }
+  .aq-badge .val { font-size: 18px; font-weight: 600; }
   .aq-badge .lbl { font-family: var(--mono); font-size: 9px; color: var(--ink-soft); text-transform: uppercase; letter-spacing: 0.04em; margin-top: 2px; }
-  .pollen-row { display: flex; align-items: center; gap: 10px; padding: 5px 0; border-bottom: 1px solid var(--line-soft); font-size: 12px; }
+  .pollen-row { display: flex; align-items: center; gap: 10px; padding: 5px 0; border-bottom: 1px solid var(--line-soft); font-size: 13px; }
   .pollen-row:last-child { border-bottom: none; }
   .pollen-name { width: 92px; flex-shrink: 0; color: var(--ink-soft); }
   .pollen-bar-wrap { flex: 1; height: 8px; background: var(--panel); border-radius: 999px; overflow: hidden; }
@@ -389,45 +392,45 @@
   .activity-list { margin: 0; padding: 0; list-style: none; }
   .activity-list li { display: flex; gap: 10px; align-items: baseline; padding: 7px 0; border-bottom: 1px solid var(--line-soft); font-size: 13px; }
   .activity-list li:last-child { border-bottom: none; }
-  .activity-list li .num { font-family: var(--mono); font-size: 10px; color: var(--ink-soft); width: 14px; flex-shrink: 0; }
+  .activity-list li .num { font-family: var(--mono); font-size: 11px; color: var(--ink-soft); width: 14px; flex-shrink: 0; }
   .meal-card { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
   .meal { border-radius: .75rem; padding: 10px 12px; background: var(--panel); }
-  .meal .name { font-size: 12.5px; font-weight: 700; line-height: 1.3; }
-  .meal .desc { font-size: 10.5px; margin-top: 5px; color: var(--ink-soft); line-height: 1.4; }
+  .meal .name { font-size: 13px; font-weight: 700; line-height: 1.3; }
+  .meal .desc { font-size: 11px; margin-top: 5px; color: var(--ink-soft); line-height: 1.4; }
   .clothing-box { margin-top: 14px; padding: 10px 12px; border-radius: .75rem; background: var(--panel); display: flex; justify-content: space-between; gap: 10px; font-family: var(--mono); font-size: 11px; flex-wrap: wrap; }
 
   /* Chiemsee chart */
-  .chart-wrap svg { width: 100%; height: 140px; display: block; }
+  .chart-wrap svg { width: 100%; height: auto; display: block; }
   .rating-badge { margin-top: 10px; padding: 8px 12px; border-radius: .75rem; background: var(--panel); display: flex; align-items: center; gap: 8px; }
   .rating-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); flex-shrink: 0; }
   .rating-dot.low { background: var(--brick); }
   .rating-dot.medium { background: var(--sky); }
   .outlook-bar-row { display: flex; align-items: center; gap: 10px; padding: 4px 0; }
-  .outlook-bar-day { font-size: 12px; font-weight: 700; width: 40px; }
+  .outlook-bar-day { font-size: 13px; font-weight: 700; width: 40px; }
   .outlook-bar-wrap { flex: 1; height: 8px; background: var(--panel); border-radius: 999px; overflow: hidden; }
   .outlook-bar-fill { height: 100%; background: var(--accent); }
-  .outlook-bar-val { font-family: var(--mono); font-size: 12px; width: 60px; text-align: right; }
+  .outlook-bar-val { font-family: var(--mono); font-size: 13px; width: 60px; text-align: right; }
 
   /* Warnings */
   .warning-card { border-radius: var(--radius); padding: 16px 18px; margin-bottom: 12px; background: var(--panel); }
   .warning-card.active { background: var(--brick-soft); }
-  .warning-card.severe { box-shadow: 0 0 0 1.5px var(--coral) inset; }
-  .warning-event { font-size: 16px; font-weight: 600; margin: 0; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .warning-card.severe { box-shadow: 0 0 0 1px var(--coral) inset; }
+  .warning-event { font-size: 18px; font-weight: 600; margin: 0; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
   .warning-severity { font-family: var(--mono); font-size: 9px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; padding: 2px 8px; border-radius: 999px; background: var(--brick); color: #fff; }
   .warning-headline { font-size: 13px; color: var(--ink-soft); margin: 6px 0 0; }
-  .warning-desc { font-size: 12.5px; color: var(--ink); margin: 8px 0 0; line-height: 1.5; }
-  .warning-time { font-family: var(--mono); font-size: 10px; margin: 8px 0 0; color: var(--ink-soft); }
+  .warning-desc { font-size: 13px; color: var(--ink); margin: 8px 0 0; line-height: 1.5; }
+  .warning-time { font-family: var(--mono); font-size: 11px; margin: 8px 0 0; color: var(--ink-soft); }
   .calm-state { display: flex; align-items: center; gap: 14px; padding: 20px; }
   .calm-dot {
     width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0;
     background: var(--forest);
     animation: pulse-glow 2s ease-in-out infinite;
   }
-  .calm-status { font-size: 14px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; margin: 0 0 2px; color: var(--ink); }
+  .calm-status { font-size: 15px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; margin: 0 0 2px; color: var(--ink); }
 
   /* Schnee */
   .avalanche-badge { display: inline-flex; align-items: center; gap: 10px; padding: 10px 16px; border-radius: .75rem; font-weight: 600; font-size: 22px; }
-  .avalanche-badge .lvl-desc { font-size: 12px; font-weight: 500; font-family: "Geist", sans-serif; opacity: 0.85; }
+  .avalanche-badge .lvl-desc { font-size: 13px; font-weight: 500; font-family: "Geist", sans-serif; opacity: 0.85; }
   .avalanche-1 { background: var(--forest-soft); color: var(--forest); }
   .avalanche-2 { background: #fbf0d6; color: var(--gold); }
   .avalanche-3 { background: var(--brick-soft); color: var(--coral); }
@@ -437,16 +440,16 @@
   /* Pizza / Training bars */
   .bignum-row { display: flex; gap: 24px; flex-wrap: wrap; }
   .bignum { min-width: 140px; }
-  .bignum-value { font-size: 34px; font-weight: 600; letter-spacing: -.03em; }
+  .bignum-value { font-size: 32px; font-weight: 600; letter-spacing: -.03em; }
   .bignum-unit { font-size: 15px; color: var(--ink-soft); font-weight: 600; }
-  .bignum-label { font-family: var(--mono); font-size: 10.5px; color: var(--ink-soft); text-transform: uppercase; letter-spacing: 0.05em; margin: 0 0 4px; }
+  .bignum-label { font-family: var(--mono); font-size: 11px; color: var(--ink-soft); text-transform: uppercase; letter-spacing: 0.05em; margin: 0 0 4px; }
   .progress-wrap { height: 10px; background: var(--bg); border-radius: 999px; overflow: hidden; margin-top: 14px; }
   .progress-fill { height: 100%; background: var(--accent); }
 
   .pizza-visual-row { display: flex; align-items: center; gap: 32px; flex-wrap: wrap; margin-bottom: 22px; }
   .pizza-pies { display: flex; gap: 14px; flex-wrap: wrap; align-items: center; }
   .pizza-pies svg { display: block; }
-  .pizza-count-note { font-family: var(--mono); font-size: 12px; color: var(--ink-soft); }
+  .pizza-count-note { font-family: var(--mono); font-size: 13px; color: var(--ink-soft); }
   .pizza-progress-wrap { flex: 1; min-width: 220px; }
   .pizza-progress-label { display: flex; justify-content: space-between; font-family: var(--mono); font-size: 11px; color: var(--ink-soft); margin-bottom: 6px; }
 
@@ -458,8 +461,8 @@
   .fb-photo.small { width: 44px; height: 30px; }
   .fb-chip { cursor: default; align-items: flex-start; }
   .fb-chip.airborne { box-shadow: 4px 0 0 var(--brick) inset; }
-  .fb-chip-route { font-size: 12px; color: var(--ink); margin-top: 4px; }
-  .fb-pill { font-family: var(--mono); font-size: 9.5px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-soft); }
+  .fb-chip-route { font-size: 13px; color: var(--ink); margin-top: 4px; }
+  .fb-pill { font-family: var(--mono); font-size: 9px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-soft); }
   .fb-pill.airborne { color: var(--brick); }
   .fb-aircraft-cell { display: flex; gap: 10px; align-items: center; }
 
@@ -469,7 +472,7 @@
   .map-steps { display: flex; gap: 6px; }
   .map-steps .toggle-btn { padding: 4px 10px; font-size: 11px; }
   .dwd-map { width: 100%; height: auto; display: block; border-radius: .75rem; background: var(--panel); min-height: 120px; }
-  .webcam-panel { padding: 0; overflow: hidden; }
+  .webcam-panel { padding: 0; overflow: hidden; width: min(100%, calc((100vh - 320px) * 16 / 9)); min-width: 640px; }
   .webcam-img { width: 100%; height: auto; display: block; aspect-ratio: 16 / 9; object-fit: cover; background: var(--panel); }
 
   .footer-note { margin-top: 40px; font-family: var(--mono); font-size: 11px; letter-spacing: .05em; text-transform: uppercase; color: var(--ink); border-top: 1px solid var(--line); padding-top: 16px; }
@@ -477,7 +480,7 @@
   /* ---- Kacheln: hellgrau und gerundet wie die Bildkacheln bei H&S ---- */
   .stat-card, .live-map-shell, .webcam-panel, .radar-map-wrap,
   #weatherHourlyPanel, #pressureTrendPanel, #weatherSunPanel, #chiemseeWaterPanel, #pizzaPanel {
-    background: var(--panel); border-top: 0; border-radius: var(--radius); padding: 1.2rem 1.3rem; overflow: hidden;
+    background: var(--panel); border-top: 0; border-radius: var(--radius); padding: 1rem 1.1rem; overflow: hidden;
   }
   .live-map-shell, .webcam-panel { padding: 0; }
   #trainingOverview > .panel { border-top: 0; padding: 0; }
@@ -496,13 +499,15 @@
   <header class="site-header">
     <div class="hs-grid">
       <div class="brand">
+        <div class="brand-row">
         <svg viewBox="0 0 56 26" aria-hidden="true">
           <rect x="0" y="0" width="26" height="26" rx="5" fill="#000"/><circle cx="13" cy="13" r="7.5" fill="#fff"/>
           <rect x="30" y="0" width="26" height="26" rx="5" fill="#000"/><path d="M36 20 L43 5 L50 20 L43 16.5 Z" fill="#fff"/>
         </svg>
         <span class="brand-name">R.U.D.I.</span>
+        </div>
+        <div class="caption"><span>Grassau</span> <span id="headClock">–</span></div>
       </div>
-      <div class="head-col caption"><span>Grassau</span><span id="headClock">–</span></div>
       <nav class="head-col">
         <span class="tiny">Start · Luftfahrt</span>
         <button class="nav-item active" data-page="overview">Übersicht</button>
@@ -514,13 +519,16 @@
         <span class="tiny">Wetter &amp; Natur</span>
         <button class="nav-item" data-page="weather">Wetter</button>
         <button class="nav-item" data-page="wetterlage">Wetterlage &amp; Fronten</button>
-        <button class="nav-item" data-page="webcam">Webcam Staffn-Alm</button>
-        <button class="nav-item" data-page="webcamZeppelin">Webcam Zeppelinhöhe</button>
-        <button class="nav-item" data-page="webcamReifinger">Webcam Reifinger See</button>
         <button class="nav-item" data-page="chiemsee">Chiemsee</button>
         <button class="nav-item" data-page="paragliding">Gleitschirm</button>
         <button class="nav-item" data-page="snow">Schneebericht</button>
         <button class="nav-item" data-page="warnings">Wetterwarnung</button>
+      </nav>
+      <nav class="head-col">
+        <span class="tiny">Webcams</span>
+        <button class="nav-item" data-page="webcam">Webcam Staffn-Alm</button>
+        <button class="nav-item" data-page="webcamZeppelin">Webcam Zeppelinhöhe</button>
+        <button class="nav-item" data-page="webcamReifinger">Webcam Reifinger See</button>
       </nav>
       <nav class="head-col">
         <span class="tiny">Familie</span>
@@ -747,7 +755,7 @@
       <!-- ======================= WEBCAM STAFFN-ALM ======================= -->
       <section class="page" id="page-webcam">
         <div class="page-head">
-          <div class="entry-title"><span class="spaced">Webcam Staffn-Alm</span><span class="caption">07</span></div>
+          <div class="entry-title"><span class="spaced">Webcam Staffn-Alm</span><span class="caption">11</span></div>
           <div class="intro">
             <div class="c4"><h1 class="t-head">Webcam Staffn-Alm</h1><p class="t-sub">terra-hd Fotowebcam</p></div>
             <div class="c5 caption"><p>Blick von der Staffn-Alm ins Achental mit Marquartstein, Hochgern und Hochfelln. Neues Bild alle 15 Minuten.</p></div>
@@ -763,7 +771,7 @@
       <!-- ======================= WEBCAM ZEPPELINHÖHE ======================= -->
       <section class="page" id="page-webcamZeppelin">
         <div class="page-head">
-          <div class="entry-title"><span class="spaced">Webcam Zeppelinhöhe</span><span class="caption">08</span></div>
+          <div class="entry-title"><span class="spaced">Webcam Zeppelinhöhe</span><span class="caption">12</span></div>
           <div class="intro">
             <div class="c4"><h1 class="t-head">Webcam Zeppelinhöhe</h1><p class="t-sub">terra-hd Fotowebcam</p></div>
             <div class="c5 caption"><p>Blick von der Zeppelinhöhe über Grassau im Achental, im Hintergrund das Bergener Moos.</p></div>
@@ -779,7 +787,7 @@
       <!-- ======================= WEBCAM REIFINGER SEE ======================= -->
       <section class="page" id="page-webcamReifinger">
         <div class="page-head">
-          <div class="entry-title"><span class="spaced">Webcam Reifinger See</span><span class="caption">09</span></div>
+          <div class="entry-title"><span class="spaced">Webcam Reifinger See</span><span class="caption">13</span></div>
           <div class="intro">
             <div class="c4"><h1 class="t-head">Webcam Reifinger See</h1><p class="t-sub">terra-hd Fotowebcam</p></div>
             <div class="c5 caption"><p>Blick über den Reifinger See nach Südosten ins Achental, im Hintergrund der Schnappen.</p></div>
@@ -795,7 +803,7 @@
       <!-- ======================= CHIEMSEE ======================= -->
       <section class="page" id="page-chiemsee">
         <div class="page-head">
-          <div class="entry-title"><span class="spaced">Chiemsee</span><span class="caption">10</span></div>
+          <div class="entry-title"><span class="spaced">Chiemsee</span><span class="caption">07</span></div>
           <div class="intro">
             <div class="c4"><h1 class="t-head">Chiemsee</h1><p class="t-sub">GKD Bayern · Open-Meteo</p></div>
             <div class="c5 caption"><p>Wassertemperatur, Bade-Bedingungen und der Wind auf dem See.</p></div>
@@ -814,7 +822,7 @@
       <!-- ======================= GLEITSCHIRM ======================= -->
       <section class="page" id="page-paragliding">
         <div class="page-head">
-          <div class="entry-title"><span class="spaced">Gleitschirm</span><span class="caption">11</span></div>
+          <div class="entry-title"><span class="spaced">Gleitschirm</span><span class="caption">08</span></div>
           <div class="intro">
             <div class="c4"><h1 class="t-head">Gleitschirm &amp; Segelflug</h1><p class="t-sub">Paraglidable · Holfuy · Open-Meteo · DHV · DWD</p></div>
             <div class="c5 caption"><p>Flugbedingungen, Thermik und der Wochenend-Ausblick für die Hochplatte.</p></div>
@@ -822,7 +830,7 @@
           </div>
         </div>
 
-        <div class="grid overview-grid" id="paraglidingStats">
+        <div class="grid overview-grid" id="paraglidingStats" style="grid-template-columns: repeat(6, 1fr);">
           <div class="panel stat-card"><p class="panel-label">Flugbedingungen</p><div class="empty-note">Lädt…</div></div>
           <div class="panel stat-card"><p class="panel-label">Thermikhöhe</p><div class="empty-note">Lädt…</div></div>
           <div class="panel stat-card"><p class="panel-label">Wind Grassau</p><div class="empty-note">Lädt…</div></div>
@@ -862,7 +870,7 @@
       <!-- ======================= SCHNEE ======================= -->
       <section class="page" id="page-snow">
         <div class="page-head">
-          <div class="entry-title"><span class="spaced">Schneebericht</span><span class="caption">12</span></div>
+          <div class="entry-title"><span class="spaced">Schneebericht</span><span class="caption">09</span></div>
           <div class="intro">
             <div class="c4"><h1 class="t-head">Schneebericht</h1><p class="t-sub">Open-Meteo · Lawinenwarndienst Bayern</p></div>
             <div class="c5 caption"><p>Schneehöhen im Chiemgau, Lawinenwarnstufe und die Vorhersage fürs Tal.</p></div>
@@ -890,7 +898,7 @@
       <!-- ======================= WARNUNGEN ======================= -->
       <section class="page" id="page-warnings">
         <div class="page-head">
-          <div class="entry-title"><span class="spaced">Wetterwarnung</span><span class="caption">13</span></div>
+          <div class="entry-title"><span class="spaced">Wetterwarnung</span><span class="caption">10</span></div>
           <div class="intro">
             <div class="c4"><h1 class="t-head">Wetterwarnung</h1><p class="t-sub">DWD · Landkreis Traunstein</p></div>
             <div class="c5 caption"><p>Amtliche DWD-Warnungen für den Landkreis Traunstein.</p></div>
@@ -1130,7 +1138,7 @@
         const p = project(t.lat, t.lon, center, scale);
         if (Math.sqrt(p.x ** 2 + p.y ** 2) > maxR) return;
         layer += `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="2" fill="#9a9a9a"/>`;
-        layer += `<text x="${(p.x + 5).toFixed(1)}" y="${(p.y + 3).toFixed(1)}" font-size="8" fill="#9a9a9a" font-family="Geist Mono, monospace">${escapeHtml(t.name)}</text>`;
+        layer += `<text x="${(p.x + 5).toFixed(1)}" y="${(p.y + 3).toFixed(1)}" font-size="10" fill="#8a8a8a" font-family="Geist Mono, monospace">${escapeHtml(t.name)}</text>`;
       });
       return layer;
     }
@@ -1592,7 +1600,7 @@
             const card = document.getElementById(`mil-card-${idx}`);
             if (!card) return;
             card.scrollIntoView({ behavior: "smooth", block: "center" });
-            card.style.outline = "2px solid var(--accent)";
+            card.style.outline = "1px solid var(--accent)";
             setTimeout(() => { card.style.outline = ""; }, 1500);
           });
         }
@@ -1607,10 +1615,10 @@
             <div class="military-photo" id="mil-photo-${i}">
               <span class="empty-note">Lädt Foto…</span>
             </div>
-            <div class="flight-id" style="font-size:18px; margin-top:12px;">${escapeHtml(idLine)}${squawkBadgeHtml(item)}</div>
+            <div class="flight-id" style="margin-top:10px;">${escapeHtml(idLine)}${squawkBadgeHtml(item)}</div>
             <div class="flight-meta" id="mil-type-${i}">${escapeHtml(item.type || "Typ unbekannt")} · ${escapeHtml(item.registration || "—")}</div>
             <div class="mono" id="mil-info-${i}" style="font-size:11px; color:var(--ink-soft); margin-top:10px; line-height:1.7;">Betreiber &amp; Land werden geladen…</div>
-            <div class="mono" style="font-size:11px; color:var(--ink-soft); margin-top:6px; border-top:1px solid var(--line); padding-top:8px;">
+            <div class="mono" style="font-size:11px; color:var(--ink-soft); margin-top:6px; border-top:1px solid var(--line-soft); padding-top:8px;">
               ${compassLabel(bearing)} · ${Math.round(item.distKm)} km · ${altM} m · ${speedKmh} km/h · ${verticalPhaseLabel(item.verticalRate)}
             </div>
           </div>`;
@@ -1629,11 +1637,11 @@
             const photoUrl = identify?.photo?.thumbnailUrl || identify?.photo?.url || null;
             if (photoEl) {
               if (photoUrl) {
-                photoEl.innerHTML = `<img src="${escapeHtml(photoUrl)}" alt="" style="width:100%; height:100%; object-fit:cover;"/>`;
+                photoEl.innerHTML = `<img src="${escapeHtml(photoUrl)}" alt="" style="width:100%; height:100%; object-fit:cover;" onerror="this.parentElement.innerHTML='<span class=&quot;empty-note&quot;>Kein Foto verfügbar</span>'"/>`;
               } else {
                 const effectiveType = identify?.typeCode || item.type;
                 const silUrl = effectiveType ? `${RUDI_WORKER}/flights/silhouette?type=${encodeURIComponent(effectiveType)}` : null;
-                photoEl.innerHTML = silUrl ? `<img src="${escapeHtml(silUrl)}" alt="" style="max-width:92%; max-height:92%; object-fit:contain;" onerror="this.parentElement.innerHTML='<span class=&quot;empty-note&quot;>Kein Foto verfügbar</span>'"/>` : `<span class="empty-note">Kein Foto verfügbar</span>`;
+                photoEl.innerHTML = silUrl ? `<img src="${escapeHtml(silUrl)}" alt="" style="max-width:80%; max-height:70%; object-fit:contain; filter:grayscale(1); mix-blend-mode:multiply;" onerror="this.parentElement.innerHTML='<span class=&quot;empty-note&quot;>Kein Foto verfügbar</span>'"/>` : `<span class="empty-note">Kein Foto verfügbar</span>`;
               }
             }
             if (infoEl) {
@@ -1692,8 +1700,19 @@
       return { cls: "", label: "keine" };
     }
 
+    // Diagramme in der echten Pixelbreite ihres Panels zeichnen statt eine
+    // feste viewBox hochzuskalieren -- sonst wachsen Schrift und Linien mit
+    // der Fensterbreite (auf 1920 px fast doppelt so groß).
+    function innerWidthOf(el, fallback) {
+      if (!el) return fallback;
+      const cs = getComputedStyle(el);
+      const w = el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+      return w > 200 ? Math.round(w) : fallback;
+    }
+
     function renderHourlyChart(hourly, startIdx) {
-      const W = 760, H = 170, padX = 6, padTop = 20, tempAreaH = 86, gapH = 10, barAreaH = 40, labelH = 14;
+      const W = innerWidthOf(document.getElementById("weatherHourlyPanel"), 760);
+      const H = 190, padX = 14, padTop = 22, tempAreaH = 92, gapH = 12, barAreaH = 40, labelH = 18;
       const n = 24;
       const temps = [], precs = [], labels = [];
       for (let i = 0; i < n; i++) {
@@ -1707,7 +1726,7 @@
       const xFor = (i) => padX + (i / (n - 1)) * (W - padX * 2);
       const yForTemp = (t) => padTop + (1 - (t - minT) / range) * tempAreaH;
       const barTop = padTop + tempAreaH + gapH;
-      const barW = ((W - padX * 2) / n) * 0.55;
+      const barW = Math.min(18, ((W - padX * 2) / n) * 0.55);
 
       const linePath = temps.map((t, i) => `${i === 0 ? "M" : "L"}${xFor(i).toFixed(1)},${yForTemp(t).toFixed(1)}`).join(" ");
       let bars = "", labelsSvg = "", dots = "";
@@ -1715,16 +1734,16 @@
         // Erste Beschriftung linksbündig, sonst ragt sie über den Rand
         // hinaus ("09 Uhr" wurde zu "Uhr" abgeschnitten).
         const anchor = i === 0 ? "start" : "middle";
-        dots += `<circle cx="${xFor(i).toFixed(1)}" cy="${yForTemp(t).toFixed(1)}" r="2" fill="#000000"/>`;
-        if (i % 3 === 0) labelsSvg += `<text x="${xFor(i).toFixed(1)}" y="${yForTemp(t) - 9}" font-size="9" fill="#000000" text-anchor="${anchor}" font-family="Geist Mono, monospace">${Math.round(t)}°</text>`;
+        dots += `<circle cx="${xFor(i).toFixed(1)}" cy="${yForTemp(t).toFixed(1)}" r="2.5" fill="#000000"/>`;
+        if (i % 3 === 0) labelsSvg += `<text x="${xFor(i).toFixed(1)}" y="${yForTemp(t) - 9}" font-size="11" fill="#000000" text-anchor="${anchor}" font-family="Geist Mono, monospace">${Math.round(t)}°</text>`;
         const bh = (Math.max(0, Math.min(100, precs[i])) / 100) * barAreaH;
         bars += `<rect x="${(xFor(i) - barW / 2).toFixed(1)}" y="${(barTop + barAreaH - bh).toFixed(1)}" width="${barW.toFixed(1)}" height="${bh.toFixed(1)}" fill="#3a78c2" rx="1.5"/>`;
-        if (i % 3 === 0) labelsSvg += `<text x="${xFor(i).toFixed(1)}" y="${(barTop + barAreaH + labelH).toFixed(1)}" font-size="9" fill="#8a8a8a" text-anchor="${anchor}" font-family="Geist Mono, monospace">${labels[i].toLocaleTimeString("de-DE", { hour: "2-digit", timeZone: "Europe/Berlin" })}</text>`;
+        if (i % 3 === 0) labelsSvg += `<text x="${xFor(i).toFixed(1)}" y="${(barTop + barAreaH + labelH).toFixed(1)}" font-size="11" fill="#8a8a8a" text-anchor="${anchor}" font-family="Geist Mono, monospace">${labels[i].toLocaleTimeString("de-DE", { hour: "2-digit", timeZone: "Europe/Berlin" })}</text>`;
       });
       return `<div class="hourly-scroll"><div class="hourly-chart-wrap">
-        <svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">
+        <svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" style="width:100%; height:auto;" xmlns="http://www.w3.org/2000/svg">
           <line x1="${padX}" y1="${barTop}" x2="${W - padX}" y2="${barTop}" stroke="#d2d2d2" stroke-width="1"/>
-          <path d="${linePath}" fill="none" stroke="#000000" stroke-width="2"/>
+          <path d="${linePath}" fill="none" stroke="#000000" stroke-width="1.5"/>
           ${dots}
           ${bars}
           ${labelsSvg}
@@ -1980,7 +1999,7 @@
     // ---------------------------------------------------------------
     function renderTempChart(history) {
       if (!history || history.length < 2) return `<div class="empty-note">Verlauf nicht verfügbar.</div>`;
-      const W = 340, H = 130, padX = 6, padY_top = 14, padY_bottom = 18;
+      const W = innerWidthOf(document.getElementById("chiemseeWaterPanel"), 340), H = 140, padX = 6, padY_top = 18, padY_bottom = 20;
       const allValues = history.flatMap((h) => [h.meanC, h.maxC, h.minC]);
       const minT = Math.min(...allValues), maxT = Math.max(...allValues);
       const range = Math.max(maxT - minT, 0.5);
@@ -1995,18 +2014,18 @@
         if (month !== lastMonth) {
           const x = xFor(i);
           const label = new Date(2000, Number(month)-1, 1).toLocaleDateString("de-DE", { month: "short" });
-          monthMarks += `<line x1="${x}" y1="${padY_top}" x2="${x}" y2="${H-padY_bottom}" stroke="#d2d2d2" stroke-width="0.5" stroke-dasharray="1 2"/>`;
-          monthMarks += `<text x="${x}" y="${H-3}" font-size="8" font-family="Geist Mono, monospace" fill="#8a8a8a">${label}</text>`;
+          monthMarks += `<line x1="${x}" y1="${padY_top}" x2="${x}" y2="${H-padY_bottom}" stroke="#d2d2d2" stroke-width="1" stroke-dasharray="2 3"/>`;
+          monthMarks += `<text x="${x}" y="${H-3}" font-size="11" font-family="Geist Mono, monospace" fill="#8a8a8a">${label}</text>`;
           lastMonth = month;
         }
       });
       const last = history[history.length-1], lastY = yFor(last.meanC);
-      return `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">
+      return `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" xmlns="http://www.w3.org/2000/svg">
         <path d="${maxPath} ${minPathRev} Z" fill="#000000" opacity="0.12"/>
         ${monthMarks}
-        <path d="${meanPath}" fill="none" stroke="#000000" stroke-width="1.8"/>
+        <path d="${meanPath}" fill="none" stroke="#000000" stroke-width="1.5"/>
         <circle cx="${xFor(history.length-1)}" cy="${lastY}" r="2.5" fill="#000000"/>
-        <text x="${xFor(history.length-1)}" y="${lastY-7}" font-size="10" font-weight="700" fill="#000000" font-family="Geist Mono, monospace" text-anchor="end">${last.meanC.toFixed(1)}°</text>
+        <text x="${xFor(history.length-1)}" y="${lastY-7}" font-size="11" font-weight="600" fill="#000000" font-family="Geist Mono, monospace" text-anchor="end">${last.meanC.toFixed(1)}°</text>
       </svg>`;
     }
     function swimRating(waterC, airC, windKmh, precipMm) {
@@ -2035,7 +2054,7 @@
 
         document.getElementById("chiemseeWaterPanel").innerHTML = `
           <p class="panel-label">Wassertemperatur</p>
-          <div class="stat-value" style="font-size:44px;">${data.temperatureC.toFixed(1)}<span class="stat-unit">°C</span></div>
+          <div class="stat-value" style="font-size:36px;">${data.temperatureC.toFixed(1)}<span class="stat-unit">°C</span></div>
           <p class="stat-meta">Station ${escapeHtml(data.station)} · ${escapeHtml(data.measuredAt)}${trendHtml}</p>
           <div class="chart-wrap" style="margin-top:14px;">${historyHtml}</div>
         `;
@@ -2058,7 +2077,7 @@
         }).join("");
         document.getElementById("chiemseeWindPanel").innerHTML = `
           <p class="panel-label">Wind jetzt</p>
-          <div class="stat-value" style="font-size:44px;">${speed}<span class="stat-unit">km/h</span> <span style="font-size:24px;">${windArrow(dir)}</span></div>
+          <div class="stat-value" style="font-size:36px;">${speed}<span class="stat-unit">km/h</span> <span style="font-size:22px;">${windArrow(dir)}</span></div>
           <p class="stat-meta">Aus ${compassLabel(dir)} · Böen bis ${gust} km/h</p>
           <div style="margin-top:16px; border-top:1px solid var(--line); padding-top:12px;">${rows}</div>
         `;
@@ -2229,7 +2248,7 @@
           <div class="stat-value">${Number.isFinite(windNow) ? Math.round(windNow) : "–"}<span class="stat-unit">km/h</span></div>
           <p class="stat-meta">10 m über Grund</p></div>`;
         cards.cloud = `<div class="panel stat-card"><p class="panel-label">Bewölkung jetzt</p>
-          <div class="stat-value" style="font-size:20px;">${Math.round(cloudLow)}/${Math.round(cloudMid)}/${Math.round(cloudHigh)}<span class="stat-unit">%</span></div>
+          <div class="stat-value" style="font-size:18px;">${Math.round(cloudLow)}/${Math.round(cloudMid)}/${Math.round(cloudHigh)}<span class="stat-unit">%</span></div>
           <p class="stat-meta">Tief / Mittel / Hoch</p></div>`;
         cards.windAloft = `<div class="panel stat-card"><p class="panel-label">Wind in der Höhe</p>
           <div class="stat-value">${Number.isFinite(windAloft) ? Math.round(windAloft) : "–"}<span class="stat-unit">km/h</span></div>
@@ -2245,7 +2264,7 @@
         const foehn = deriveFoehnIndicator(data.hourly, foehnData);
         document.getElementById("paraglidingFoehnPanel").innerHTML = `
           <p class="panel-label">Föhn-Heuristik (unvalidiert)</p>
-          <div class="stat-value" style="font-size:20px;">${escapeHtml(foehn.label)}</div>
+          <div class="stat-value" style="font-size:18px;">${escapeHtml(foehn.label)}</div>
           <p class="stat-meta">${escapeHtml(foehn.hint)}</p>
         `;
 
@@ -2276,8 +2295,9 @@
         document.getElementById("paraglidingFoehnPanel").innerHTML = `<p class="panel-label">Föhn-Heuristik (unvalidiert)</p><div class="empty-note">Gerade nicht verfügbar.</div>`;
         document.getElementById("paraglidingWindTablePanel").innerHTML = `<p class="panel-label">Wind im Tagesverlauf</p><div class="empty-note">Gerade nicht verfügbar.</div>`;
       }
+      const pgLabels = ["Flugbedingungen", "Thermikhöhe", "Wind Grassau", "Bewölkung", "Wind in der Höhe", "Nullgradgrenze"];
       statsEl.innerHTML = [cards.rating, cards.thermal, cards.wind, cards.cloud, cards.windAloft, cards.freezing]
-        .map((c) => c || `<div class="panel stat-card"><p class="panel-label">—</p><div class="empty-note">Gerade nicht verfügbar</div></div>`).join("");
+        .map((c, i) => c || `<div class="panel stat-card"><p class="panel-label">${pgLabels[i]}</p><div class="empty-note">Gerade nicht verfügbar</div></div>`).join("");
 
       // ---- Paraglidable 10-Tage-Gitter (Daten auch für Wochenend-Ausblick genutzt) ----
       try {
@@ -2453,7 +2473,7 @@
           : "Frostgrenze deutlich unter Gipfelhöhe (Modellwert)";
         document.getElementById("snowFoehnPanel").innerHTML = `
           <p class="panel-label">Föhn &amp; Nassschnee</p>
-          <div class="stat-value" style="font-size:20px;">${escapeHtml(foehnLabel)}</div>
+          <div class="stat-value" style="font-size:18px;">${escapeHtml(foehnLabel)}</div>
           <p class="stat-meta">${escapeHtml(foehnHint)}</p>
         `;
 
@@ -2514,8 +2534,9 @@
       }
       document.getElementById("snowAvalanchePanel").innerHTML = cards.avalanche;
 
+      const snowLabels = ["Schneehöhe Tal", "Schneehöhe Berg", "Neuschnee Berg 24h", "Nullgradgrenze"];
       statsEl.innerHTML = [cards.depth, cards.depthMountain, cards.newSnow, cards.freezing]
-        .map((c) => c || `<div class="panel stat-card"><p class="panel-label">—</p><div class="empty-note">Gerade nicht verfügbar</div></div>`).join("");
+        .map((c, i) => c || `<div class="panel stat-card"><p class="panel-label">${snowLabels[i]}</p><div class="empty-note">Gerade nicht verfügbar</div></div>`).join("");
     }
 
     // ---------------------------------------------------------------
@@ -2706,7 +2727,7 @@
           <div class="wrapped-hero sw-cream">
             <div class="wrapped-hero-eyebrow sw-orange">Dieses Jahr</div>
             <div class="wrapped-hero-body">
-              <div class="wrapped-hero-number">${yearKm}<span style="font-size:44px; font-weight:700;"> km</span></div>
+              <div class="wrapped-hero-number">${yearKm}<span style="font-size:36px; font-weight:700;"> km</span></div>
               <p class="wrapped-hero-caption">${earthPct}% einmal um die Erde${yearDelta !== null ? ` · ${yearDelta >= 0 ? "+" : ""}${Math.round(yearDelta)} km ggü. Vorjahr` : ""} · ${data.year?.elevation ?? 0} Höhenmeter</p>
             </div>
             ${dotChartHtml}
@@ -2749,7 +2770,7 @@
           const fcMax = Math.max(w.fitness || 0, w.fatigue || 0, 1);
           wellnessEl.innerHTML = `
             <p class="panel-label">Form &amp; Wellness</p>
-            <div class="stat-value" style="font-size:36px;">${w.form > 0 ? "+" : ""}${w.form ?? "–"}</div>
+            <div class="stat-value" style="font-size:32px;">${w.form > 0 ? "+" : ""}${w.form ?? "–"}</div>
             <p class="stat-meta" style="margin-bottom:14px;">Form (TSB)</p>
             ${w.fitness != null || w.fatigue != null ? `
               <div class="sw-bars" style="margin-top:0; margin-bottom:14px;">
@@ -2901,7 +2922,7 @@
         if (!d.available || !d.dangerLevel) throw new Error("nicht verfügbar");
         avalancheLevel = d.dangerLevel;
         cards.avalanche = `<div class="panel stat-card"><p class="panel-label">Lawinenwarnstufe</p>
-          <div class="avalanche-badge avalanche-${d.dangerLevel}" style="font-size:16px; padding:6px 12px;">Stufe ${d.dangerLevel}<span class="lvl-desc">${escapeHtml(AVALANCHE_LEVELS[d.dangerLevel] || "")}</span></div></div>`;
+          <div class="avalanche-badge avalanche-${d.dangerLevel}" style="font-size:18px; padding:6px 12px;">Stufe ${d.dangerLevel}<span class="lvl-desc">${escapeHtml(AVALANCHE_LEVELS[d.dangerLevel] || "")}</span></div></div>`;
       } catch (e) {
         cards.avalanche = `<div class="panel stat-card"><p class="panel-label">Lawinenwarnstufe</p><div class="empty-note">Außerhalb der Saison / n. verfügbar</div></div>`;
       }
@@ -3154,7 +3175,7 @@
     }
 
     function renderPressureChart(times, values, nowIdx) {
-      const W = 1200, H = 150, padX = 10, padTop = 18, plotH = 100;
+      const W = innerWidthOf(document.getElementById("pressureTrendPanel"), 1200), H = 150, padX = 10, padTop = 18, plotH = 100;
       const min = Math.min(...values), max = Math.max(...values);
       const range = Math.max(max - min, 4);
       const n = values.length;
@@ -3171,10 +3192,10 @@
       });
       const hi = values.indexOf(max), lo = values.indexOf(min);
       const edgeAnchor = (i) => (x(i) > W - 60 ? "end" : x(i) < 60 ? "start" : "middle");
-      return `<svg viewBox="0 0 ${W} ${H}" style="width:100%; height:auto; display:block;" xmlns="http://www.w3.org/2000/svg">
+      return `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" style="width:100%; height:auto; display:block;" xmlns="http://www.w3.org/2000/svg">
         ${labels}
-        <path d="${path}" fill="none" stroke="#000000" stroke-width="2"/>
-        <line x1="${x(nowIdx)}" y1="${padTop - 6}" x2="${x(nowIdx)}" y2="${padTop + plotH}" stroke="#d6452f" stroke-width="1.5"/>
+        <path d="${path}" fill="none" stroke="#000000" stroke-width="1.5"/>
+        <line x1="${x(nowIdx)}" y1="${padTop - 6}" x2="${x(nowIdx)}" y2="${padTop + plotH}" stroke="#d6452f" stroke-width="1"/>
         <text x="${x(nowIdx) + 5}" y="${padTop - 6}" font-size="11" fill="#d6452f" font-family="Geist Mono, monospace">jetzt</text>
         <text x="${x(hi)}" y="${y(max) - 6}" font-size="11" fill="#000000" text-anchor="${edgeAnchor(hi)}" font-family="Geist Mono, monospace">${Math.round(max)}</text>
         <text x="${x(lo)}" y="${y(min) + 16}" font-size="11" fill="#000000" text-anchor="${edgeAnchor(lo)}" font-family="Geist Mono, monospace">${Math.round(min)}</text>
