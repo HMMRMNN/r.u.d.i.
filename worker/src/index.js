@@ -737,8 +737,11 @@ function htmlToText(html) {
   return html
     .replace(/<script[\s\S]*?<\/script>/gi, "")
     .replace(/<style[\s\S]*?<\/style>/gi, "")
+    .replace(/\r/g, "")
     .replace(/<br\s*\/?>/gi, "\n")
-    .replace(/<\/(p|div|h[1-6]|li|tr)>/gi, "\n")
+    // </pre>: der DWD-Segelflugbericht setzt Kopfzeilen in einzelne
+    // <pre>-Blöcke, ohne Umbruch klebten sie aneinander ("Münchenam").
+    .replace(/<\/(p|div|h[1-6]|li|tr|pre)>/gi, "\n")
     .replace(/<[^>]+>/g, "")
     .replace(/&nbsp;/g, " ")
     .replace(/&amp;/g, "&")
@@ -747,6 +750,7 @@ function htmlToText(html) {
     .replace(/&szlig;/g, "ß")
     .replace(/&#(\d+);/g, (_, code) => String.fromCharCode(Number(code)))
     .replace(/[ \t]+/g, " ")
+    .replace(/ ?\n ?/g, "\n")
     .replace(/\n{3,}/g, "\n\n")
     .trim();
 }
