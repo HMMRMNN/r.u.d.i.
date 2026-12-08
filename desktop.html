@@ -482,6 +482,14 @@
   .live-map-shell, .webcam-panel { padding: 0; }
   #trainingOverview > .panel { border-top: 0; padding: 0; }
   .flight-list-wrap, .fb-status-wrap { padding-bottom: 0; }
+
+  /* Schmale Fenster: Kopfzeile zweispaltig, Seitenkopf gestapelt */
+  @media (max-width: 1000px) {
+    .hs-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 1.4rem; }
+    .brand, .head-col { grid-column: span 1; }
+    .intro { grid-template-columns: 1fr; row-gap: 1rem; }
+    .intro .c4, .intro .c5, .intro .push { grid-column: 1 / -1; text-align: left; }
+  }
 </style>
 </head>
 <body>
