@@ -487,6 +487,28 @@
   .pizza-progress-wrap { flex: 1; min-width: 220px; }
   .pizza-progress-label { display: flex; justify-content: space-between; font-family: "Roboto Mono", monospace; font-size: 11px; color: var(--ink-soft); margin-bottom: 6px; }
 
+  /* ---- Flying Bulls ---- */
+  .fb-layout { display: grid; grid-template-columns: 1fr 380px; gap: 20px; align-items: start; }
+  .fb-map-shell, .fb-status-wrap { height: 480px; }
+  .fb-status-wrap { display: flex; flex-direction: column; }
+  .fb-photo { width: 56px; height: 40px; object-fit: cover; border: 1px solid var(--line); background: #000000; flex-shrink: 0; }
+  .fb-photo.small { width: 44px; height: 30px; }
+  .fb-chip { cursor: default; align-items: flex-start; }
+  .fb-chip.airborne { border-left-color: var(--brick); }
+  .fb-chip-route { font-size: 12px; color: var(--ink); margin-top: 4px; }
+  .fb-pill { font-family: "Roboto Mono", monospace; font-size: 9.5px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-soft); }
+  .fb-pill.airborne { color: var(--brick); }
+  .fb-aircraft-cell { display: flex; gap: 10px; align-items: center; }
+
+  /* ---- Wetterlage & Fronten / Webcam ---- */
+  .map-panel-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
+  .map-panel-meta { font-size: 11px; color: var(--ink-soft); }
+  .map-steps { display: flex; gap: 6px; }
+  .map-steps .toggle-btn { padding: 4px 10px; font-size: 11px; }
+  .dwd-map { width: 100%; height: auto; display: block; border: 1px solid var(--line); background: #ffffff; min-height: 120px; }
+  .webcam-panel { padding: 0; overflow: hidden; }
+  .webcam-img { width: 100%; height: auto; display: block; aspect-ratio: 16 / 9; object-fit: cover; background: #000000; }
+
   .footer-note { margin-top: 40px; font-family: "Roboto Mono", monospace; font-size: 11px; color: var(--ink-soft); border-top: 1px solid var(--line); padding-top: 16px; }
 </style>
 </head>
@@ -507,11 +529,14 @@
         <p class="nav-group-label">LUFTFAHRT</p>
         <button class="nav-item" data-page="flightradar"><span class="nav-dot"></span>Flugradar</button>
         <button class="nav-item" data-page="military"><span class="nav-dot"></span>Militärflugzeuge</button>
+        <button class="nav-item" data-page="flyingbulls"><span class="nav-dot"></span>Flying Bulls</button>
       </div>
 
       <div class="nav-group">
         <p class="nav-group-label">WETTER &amp; NATUR</p>
         <button class="nav-item" data-page="weather"><span class="nav-dot"></span>Wetter</button>
+        <button class="nav-item" data-page="wetterlage"><span class="nav-dot"></span>Wetterlage &amp; Fronten</button>
+        <button class="nav-item" data-page="webcam"><span class="nav-dot"></span>Webcam Staffn-Alm</button>
         <button class="nav-item" data-page="chiemsee"><span class="nav-dot"></span>Chiemsee</button>
         <button class="nav-item" data-page="paragliding"><span class="nav-dot"></span>Gleitschirm</button>
         <button class="nav-item" data-page="snow"><span class="nav-dot"></span>Schneebericht</button>
@@ -536,7 +561,7 @@
             <button class="rotation-btn" id="rotPrev" title="Vorherige Seite">&#8249;</button>
             <button class="rotation-btn" id="rotPlay" title="Automatischen Wechsel an/aus">&#10074;&#10074;</button>
             <button class="rotation-btn" id="rotNext" title="N&auml;chste Seite">&#8250;</button>
-            <span class="rotation-counter" id="rotCounter">1/11</span>
+            <span class="rotation-counter" id="rotCounter"></span>
             <div class="rotation-progress"><div class="rotation-progress-fill" id="rotProgress"></div></div>
           </div>
           <span class="live-dot"></span>
@@ -568,6 +593,7 @@
           <div class="panel stat-card"><p class="panel-label">Gleitschirm-Bedingungen</p><div class="empty-note">Lädt…</div></div>
           <div class="panel stat-card"><p class="panel-label">Lawinenwarnstufe</p><div class="empty-note">Lädt…</div></div>
           <div class="panel stat-card"><p class="panel-label">Besondere Flugzeuge</p><div class="empty-note">Lädt…</div></div>
+          <div class="panel stat-card"><p class="panel-label">Flying Bulls</p><div class="empty-note">Lädt…</div></div>
         </div>
       </section>
 
@@ -643,6 +669,42 @@
         </div>
       </section>
 
+      <!-- ======================= FLYING BULLS ======================= -->
+      <section class="page" id="page-flyingbulls">
+        <div class="page-head corners">
+          <span class="corner corner-tl"></span><span class="corner corner-tr"></span>
+          <span class="corner corner-bl"></span><span class="corner corner-br"></span>
+          <div style="display:flex; justify-content:space-between; align-items:flex-end;">
+            <div>
+              <p class="page-eyebrow mono">Hangar-7 · Live-Tracking</p>
+              <h1 class="page-title">Flying Bulls<span class="cursor-blink" style="color:var(--brick);">_</span></h1>
+            </div>
+            <span class="mono" id="flyingbullsStamp" style="font-size:11px; color:var(--ink-soft);">Stand: lädt…</span>
+          </div>
+          <div class="page-desc-row">
+            <div class="page-desc-bar"></div>
+            <p class="page-desc">Wo die Flotte gerade fliegt, die letzte Flugstrecke, Statistik und alle abgeschlossenen Flüge.</p>
+          </div>
+        </div>
+        <div class="fb-layout">
+          <div class="panel live-map-shell fb-map-shell">
+            <div id="fbMap" class="live-map"></div>
+            <div class="live-map-legend" id="fbMapLegend">Lädt…</div>
+          </div>
+          <div class="panel fb-status-wrap">
+            <p class="panel-label">Flotte · aktuell &amp; zuletzt</p>
+            <div class="flight-strip" id="fbStatusList"><div class="empty-note">Lädt…</div></div>
+          </div>
+        </div>
+        <div class="grid overview-grid" id="fbStats" style="margin-top:18px;">
+          <div class="panel stat-card"><p class="panel-label">Statistik</p><div class="empty-note">Lädt…</div></div>
+        </div>
+        <div class="panel" style="margin-top:18px;">
+          <p class="panel-label">Archiv · abgeschlossene Flüge</p>
+          <div id="fbArchive"><div class="empty-note">Lädt…</div></div>
+        </div>
+      </section>
+
       <!-- ======================= WETTER ======================= -->
       <section class="page" id="page-weather">
         <div class="page-head corners">
@@ -698,6 +760,72 @@
             <div class="empty-note">Lädt…</div>
           </div>
         </div>
+      </section>
+
+      <!-- ======================= WETTERLAGE & FRONTEN ======================= -->
+      <section class="page" id="page-wetterlage">
+        <div class="page-head corners">
+          <span class="corner corner-tl"></span><span class="corner corner-tr"></span>
+          <span class="corner corner-bl"></span><span class="corner corner-br"></span>
+          <div style="display:flex; justify-content:space-between; align-items:flex-end;">
+            <div>
+              <p class="page-eyebrow mono">Deutscher Wetterdienst · Open-Meteo</p>
+              <h1 class="page-title">Wetterlage &amp; Fronten<span class="cursor-blink" style="color:var(--brick);">_</span></h1>
+            </div>
+            <span class="mono" id="wetterlageStamp" style="font-size:11px; color:var(--ink-soft);">Stand: lädt…</span>
+          </div>
+          <div class="page-desc-row">
+            <div class="page-desc-bar"></div>
+            <p class="page-desc">Hoch- und Tiefdruckgebiete, Warm- und Kaltfronten über Europa: die aktuelle Analyse und was in den nächsten Tagen heranzieht.</p>
+          </div>
+        </div>
+        <div class="panel" id="pressureTrendPanel"><p class="panel-label">Luftdruck Grassau</p><div class="empty-note">Lädt…</div></div>
+        <div class="grid" style="grid-template-columns: 1fr 1fr; margin-top:18px; align-items:start;">
+          <div class="panel">
+            <div class="map-panel-head">
+              <p class="panel-label" style="margin:0;">Bodenanalyse · jetzt</p>
+              <span class="mono map-panel-meta" id="anaMapMeta"></span>
+            </div>
+            <a id="anaMapLink" target="_blank" rel="noopener"><img class="dwd-map" id="anaMapImg" alt="DWD-Bodenanalyse Europa mit Fronten"></a>
+          </div>
+          <div class="panel">
+            <div class="map-panel-head">
+              <p class="panel-label" style="margin:0;">Prognose ICON</p>
+              <div class="map-steps" id="fcSteps">
+                <button class="toggle-btn active" data-step="036">+36 h</button>
+                <button class="toggle-btn" data-step="060">+60 h</button>
+                <button class="toggle-btn" data-step="084">+84 h</button>
+                <button class="toggle-btn" data-step="108">+108 h</button>
+              </div>
+            </div>
+            <a id="fcMapLink" target="_blank" rel="noopener"><img class="dwd-map" id="fcMapImg" alt="DWD-ICON-Prognose Bodendruck und Fronten"></a>
+            <p class="mono map-panel-meta" id="fcMapMeta" style="margin:8px 0 0;"></p>
+          </div>
+        </div>
+        <p class="footer-note">Karten &copy; Deutscher Wetterdienst (Hobbymeteorologen-Karten Nordatlantik/Europa). Klick auf eine Karte öffnet sie in voller Auflösung.</p>
+      </section>
+
+      <!-- ======================= WEBCAM STAFFN-ALM ======================= -->
+      <section class="page" id="page-webcam">
+        <div class="page-head corners">
+          <span class="corner corner-tl"></span><span class="corner corner-tr"></span>
+          <span class="corner corner-bl"></span><span class="corner corner-br"></span>
+          <div style="display:flex; justify-content:space-between; align-items:flex-end;">
+            <div>
+              <p class="page-eyebrow mono">terra-hd Fotowebcam</p>
+              <h1 class="page-title">Webcam Staffn-Alm<span class="cursor-blink" style="color:var(--brick);">_</span></h1>
+            </div>
+            <span class="mono" id="webcamStamp" style="font-size:11px; color:var(--ink-soft);">Stand: lädt…</span>
+          </div>
+          <div class="page-desc-row">
+            <div class="page-desc-bar"></div>
+            <p class="page-desc">Blick von der Staffn-Alm ins Achental mit Marquartstein, Hochgern und Hochfelln. Neues Bild alle 15 Minuten.</p>
+          </div>
+        </div>
+        <div class="panel webcam-panel">
+          <a href="https://terra-hd.com/staffn/" target="_blank" rel="noopener"><img class="webcam-img" id="webcamImg" alt="Aktuelles Webcam-Bild Staffn-Alm"></a>
+        </div>
+        <p class="footer-note">Bild &copy; terra-hd.com · Klick aufs Bild öffnet die Webcam-Seite mit Zeitraffer und Archiv.</p>
       </section>
 
       <!-- ======================= CHIEMSEE ======================= -->
@@ -904,6 +1032,12 @@
       navButtons.forEach((b) => b.classList.toggle("active", b.dataset.page === pageId));
       document.querySelectorAll(".page").forEach((p) => p.classList.remove("active"));
       document.getElementById(`page-${pageId}`).classList.add("active");
+      // Leaflet-Karten, die angelegt wurden, während ihre Seite versteckt
+      // war, kennen ihre Größe nicht (sonst nur eine Kachel in der Mitte).
+      requestAnimationFrame(() => {
+        if (pageId === "flightradar" && liveMap) liveMap.invalidateSize();
+        if (pageId === "flyingbulls" && fbMap) fbMap.invalidateSize();
+      });
       if (pageLoaders[pageId] && (forceRefresh || !pageLoaders[pageId].loaded)) {
         pageLoaders[pageId].loaded = true;
         pageLoaders[pageId].fn();
@@ -1166,6 +1300,12 @@
       if (item.verticalRate !== null && item.verticalRate !== undefined) params.set("verticalRateFpm", String(item.verticalRate));
       const data = await fetchJson(`${RUDI_WORKER}/flights/identify?${params}`);
       return data?.assessment || null;
+    }
+    // "YYYY-MM-DDTHH" in Berliner Ortszeit -- passend zu Open-Meteos
+    // hourly.time mit timezone=Europe/Berlin (toISOString wäre UTC und
+    // im Winter eine Stunde, im Sommer zwei Stunden daneben).
+    function berlinHourKey(date) {
+      return date.toLocaleString("sv-SE", { timeZone: "Europe/Berlin" }).slice(0, 13).replace(" ", "T");
     }
     async function fetchJson(url, opts) {
       const res = await fetch(url, { cache: "no-store", ...opts });
@@ -1619,11 +1759,14 @@
       const linePath = temps.map((t, i) => `${i === 0 ? "M" : "L"}${xFor(i).toFixed(1)},${yForTemp(t).toFixed(1)}`).join(" ");
       let bars = "", labelsSvg = "", dots = "";
       temps.forEach((t, i) => {
+        // Erste Beschriftung linksbündig, sonst ragt sie über den Rand
+        // hinaus ("09 Uhr" wurde zu "Uhr" abgeschnitten).
+        const anchor = i === 0 ? "start" : "middle";
         dots += `<circle cx="${xFor(i).toFixed(1)}" cy="${yForTemp(t).toFixed(1)}" r="2" fill="#ffffff"/>`;
-        if (i % 3 === 0) labelsSvg += `<text x="${xFor(i).toFixed(1)}" y="${yForTemp(t) - 9}" font-size="9" fill="#ffffff" text-anchor="middle" font-family="JetBrains Mono, monospace">${Math.round(t)}°</text>`;
+        if (i % 3 === 0) labelsSvg += `<text x="${xFor(i).toFixed(1)}" y="${yForTemp(t) - 9}" font-size="9" fill="#ffffff" text-anchor="${anchor}" font-family="JetBrains Mono, monospace">${Math.round(t)}°</text>`;
         const bh = (Math.max(0, Math.min(100, precs[i])) / 100) * barAreaH;
         bars += `<rect x="${(xFor(i) - barW / 2).toFixed(1)}" y="${(barTop + barAreaH - bh).toFixed(1)}" width="${barW.toFixed(1)}" height="${bh.toFixed(1)}" fill="#6FA8DC" rx="1.5"/>`;
-        if (i % 3 === 0) labelsSvg += `<text x="${xFor(i).toFixed(1)}" y="${(barTop + barAreaH + labelH).toFixed(1)}" font-size="9" fill="#71717a" text-anchor="middle" font-family="JetBrains Mono, monospace">${labels[i].toLocaleTimeString("de-DE", { hour: "2-digit", timeZone: "Europe/Berlin" })}</text>`;
+        if (i % 3 === 0) labelsSvg += `<text x="${xFor(i).toFixed(1)}" y="${(barTop + barAreaH + labelH).toFixed(1)}" font-size="9" fill="#71717a" text-anchor="${anchor}" font-family="JetBrains Mono, monospace">${labels[i].toLocaleTimeString("de-DE", { hour: "2-digit", timeZone: "Europe/Berlin" })}</text>`;
       });
       return `<div class="hourly-scroll"><div class="hourly-chart-wrap">
         <svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">
@@ -1802,8 +1945,8 @@
           </div>
         `;
 
-        const nowIsoHour = now.toISOString().slice(0, 13);
-        let startIdx = hourly.time.findIndex((t) => t.startsWith(nowIsoHour));
+        const nowHourKey = berlinHourKey(now);
+        let startIdx = hourly.time.findIndex((t) => t.startsWith(nowHourKey));
         if (startIdx < 0) startIdx = 0;
         startIdx = Math.min(startIdx, hourly.time.length - 24);
         document.getElementById("weatherHourlyPanel").innerHTML = `
@@ -2837,8 +2980,27 @@
         cards.special = `<div class="panel stat-card"><p class="panel-label">Besondere Flugzeuge</p><div class="empty-note">Gerade nicht verfügbar</div></div>`;
       }
 
-      statsEl.innerHTML = [cards.weather, cards.water, cards.wind, cards.warning, cards.paragliding, cards.avalanche, cards.special]
-        .map((c) => c || `<div class="panel stat-card"><p class="panel-label">—</p><div class="empty-note">Gerade nicht verfügbar</div></div>`).join("");
+      try {
+        const { aircraft = [] } = await fetchJson(`${RUDI_WORKER}/flyingbulls/status`);
+        const airborne = aircraft.filter((a) => a.airborne);
+        if (airborne.length) {
+          cards.flyingbulls = `<div class="panel stat-card accent"><p class="panel-label">Flying Bulls</p>
+            <div class="stat-value">${airborne.length}<span class="stat-unit"> in der Luft</span></div>
+            <p class="stat-meta">${airborne.map((a) => escapeHtml(`${a.type} ${a.reg}`)).join(" · ")}</p></div>`;
+        } else {
+          const last = aircraft.filter((a) => a.landedAt).sort((a, b) => b.landedAt - a.landedAt)[0];
+          cards.flyingbulls = `<div class="panel stat-card"><p class="panel-label">Flying Bulls</p>
+            <div class="stat-value">0<span class="stat-unit"> in der Luft</span></div>
+            <p class="stat-meta">${last ? `Zuletzt ${escapeHtml(`${last.type} ${last.reg}`)} · ${fbRelative(last.landedAt)}` : "Noch keine Flüge erfasst"}</p></div>`;
+        }
+      } catch (e) {}
+
+      const cardLabels = {
+        weather: "Wetter heute", water: "Wassertemperatur", wind: "Wind Chiemsee", warning: "Wetterwarnung",
+        paragliding: "Gleitschirm-Bedingungen", avalanche: "Lawinenwarnstufe", special: "Besondere Flugzeuge", flyingbulls: "Flying Bulls",
+      };
+      statsEl.innerHTML = Object.keys(cardLabels)
+        .map((key) => cards[key] || `<div class="panel stat-card"><p class="panel-label">${cardLabels[key]}</p><div class="empty-note">Gerade nicht verfügbar</div></div>`).join("");
 
       const parts = [];
       if (waterC !== null) parts.push(`Chiemsee ${waterC.toFixed(1)}°C`);
@@ -2849,8 +3011,283 @@
     }
 
     // ---------------------------------------------------------------
+    // Flying Bulls (gleiche Worker-Daten wie flyingbulls.html)
+    // ---------------------------------------------------------------
+    const TZ = "Europe/Berlin";
+    function fbTime(ms) { return new Date(ms).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit", timeZone: TZ }); }
+    function fbDate(ms) { return new Date(ms).toLocaleDateString("de-DE", { weekday: "short", day: "2-digit", month: "2-digit", timeZone: TZ }); }
+    function fbRelative(ms) {
+      const min = Math.max(0, Math.round((Date.now() - ms) / 60000));
+      if (min < 1) return "gerade eben";
+      if (min < 60) return `vor ${min} Min`;
+      const h = Math.floor(min / 60);
+      if (h < 48) return `vor ${h} Std`;
+      return `vor ${Math.floor(h / 24)} Tagen`;
+    }
+    function fbPhoto(url, alt, cls = "") {
+      return url ? `<img class="fb-photo ${cls}" src="${escapeHtml(url)}" alt="${escapeHtml(alt)}" loading="lazy" onerror="this.remove()">` : "";
+    }
+    function fbRoute(item) {
+      return [item.origin, item.destination].filter(Boolean).map(escapeHtml).join(" → ") || "Route unbekannt";
+    }
+
+    let fbMap = null;
+    let fbMapLayers = null;
+    function initFbMap() {
+      if (fbMap) return;
+      fbMap = L.map("fbMap", { attributionControl: true, zoomControl: true }).setView([47.7933, 13.0043], 7);
+      L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}", { maxZoom: 16, attribution: "Tiles &copy; Esri" }).addTo(fbMap);
+      L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}", { maxZoom: 16 }).addTo(fbMap);
+      fbMapLayers = L.layerGroup().addTo(fbMap);
+    }
+
+    function renderFbMap(aircraft, lastFlight) {
+      initFbMap();
+      fbMapLayers.clearLayers();
+      const legend = document.getElementById("fbMapLegend");
+      const airborne = aircraft.filter((a) => a.airborne && Number.isFinite(a.lat) && Number.isFinite(a.lon));
+      const bounds = [];
+
+      if (airborne.length) {
+        airborne.forEach((a) => {
+          if (Array.isArray(a.path) && a.path.length > 1) {
+            const pts = a.path.map((p) => [p.lat, p.lon]);
+            L.polyline(pts, { color: "#E2685C", weight: 2.5, opacity: 0.6 }).addTo(fbMapLayers);
+            bounds.push(...pts);
+          }
+          L.marker([a.lat, a.lon], { icon: planeDivIcon("#E2685C", a.track ?? 0, false, true) })
+            .bindTooltip(`${a.type} · ${a.reg}`, { direction: "top", offset: [0, -12] }).addTo(fbMapLayers);
+          bounds.push([a.lat, a.lon]);
+        });
+        legend.innerHTML = `<span><span class="legend-swatch" style="background:var(--brick)"></span>Live · ${airborne.length} in der Luft</span>`;
+      } else if (lastFlight && Array.isArray(lastFlight.path) && lastFlight.path.length > 1) {
+        const pts = lastFlight.path.map((p) => [p.lat, p.lon]);
+        L.polyline(pts, { color: "#ffffff", weight: 2.5, opacity: 0.8 }).addTo(fbMapLayers);
+        L.circleMarker(pts[0], { radius: 5, color: "#7FCB9E", fillColor: "#7FCB9E", fillOpacity: 1 }).bindTooltip("Start").addTo(fbMapLayers);
+        L.circleMarker(pts[pts.length - 1], { radius: 5, color: "#E2685C", fillColor: "#E2685C", fillOpacity: 1 }).bindTooltip("Landung").addTo(fbMapLayers);
+        bounds.push(...pts);
+        legend.innerHTML = `<span>Keine live · letzte Strecke: <b style="color:var(--ink)">${escapeHtml(`${lastFlight.type} ${lastFlight.reg}`)}</b>, ${fbDate(lastFlight.takeoffAt)} ${fbTime(lastFlight.takeoffAt)}–${fbTime(lastFlight.landedAt)}</span>`;
+      } else {
+        legend.textContent = "Keine Flying Bulls in der Luft";
+      }
+
+      if (bounds.length > 1) fbMap.fitBounds(bounds, { padding: [40, 40], maxZoom: 11 });
+      else if (bounds.length === 1) fbMap.setView(bounds[0], 10);
+      else fbMap.setView([47.7933, 13.0043], 7);
+      requestAnimationFrame(() => fbMap.invalidateSize());
+    }
+
+    function renderFbStatus(aircraft) {
+      const list = document.getElementById("fbStatusList");
+      if (!aircraft.length) { list.innerHTML = `<div class="empty-note">Noch keine Flüge erfasst.</div>`; return; }
+      list.innerHTML = aircraft.map((a) => {
+        const when = a.airborne
+          ? `Gestartet ${fbTime(a.takeoffAt)} · ${a.altitudeM != null ? `${a.altitudeM.toLocaleString("de-DE")} m` : ""}${a.speedKmh != null ? ` · ${a.speedKmh} km/h` : ""}`
+          : `${fbDate(a.takeoffAt)} ${fbTime(a.takeoffAt)}–${a.landedAt ? fbTime(a.landedAt) : "?"} · ${fbRelative(a.landedAt || a.takeoffAt)}`;
+        return `<div class="flight-chip fb-chip ${a.airborne ? "airborne" : ""}">
+          ${fbPhoto(a.photoUrl, a.type)}
+          <div class="flight-chip-body">
+            <div class="flight-chip-id">${escapeHtml(a.type)} <span style="color:var(--ink-soft); font-weight:400;">${escapeHtml(a.reg)}</span></div>
+            <div class="fb-pill ${a.airborne ? "airborne" : ""}">${a.airborne ? "● In der Luft" : "Gelandet"}</div>
+            <div class="fb-chip-route">${fbRoute(a)}</div>
+            <div class="flight-chip-meta">${when}</div>
+          </div>
+        </div>`;
+      }).join("");
+    }
+
+    function renderFbStats(stats) {
+      const el = document.getElementById("fbStats");
+      if (!stats || !stats.totalFlights) {
+        el.innerHTML = `<div class="panel stat-card"><p class="panel-label">Statistik</p><div class="empty-note">Sammelt sich mit jedem abgeschlossenen Flug.</div></div>`;
+        return;
+      }
+      const top = stats.topAircraft?.[0];
+      const card = (label, value, meta) => `<div class="panel stat-card"><p class="panel-label">${label}</p><div class="stat-value">${value}</div><p class="stat-meta">${meta}</p></div>`;
+      el.innerHTML = [
+        card("Flüge gesamt", stats.totalFlights.toLocaleString("de-DE"), "im Archiv"),
+        card("Flugzeit gesamt", `${Math.floor(stats.totalFlightMinutes / 60)}<span class="stat-unit">h</span> ${stats.totalFlightMinutes % 60}<span class="stat-unit">min</span>`, "alle Flüge"),
+        card("Letzte 30 Tage", `${stats.last30Days.flights}<span class="stat-unit"> Flüge</span>`, formatDuration(stats.last30Days.minutes)),
+        card("Meistgeflogen", top ? escapeHtml(top.type) : "–", top ? `${escapeHtml(top.reg)} · ${top.flights} Flüge · ${formatDuration(top.minutes)}` : ""),
+      ].join("");
+    }
+
+    function renderFbArchive(flights) {
+      const el = document.getElementById("fbArchive");
+      if (!flights.length) { el.innerHTML = `<div class="empty-note">Noch keine abgeschlossenen Flüge im Archiv.</div>`; return; }
+      el.innerHTML = `<table class="flight-table"><thead><tr><th>Datum</th><th>Flugzeug</th><th>Route</th><th style="text-align:right">Zeit</th><th style="text-align:right">Dauer</th></tr></thead><tbody>
+        ${flights.map((f) => `<tr>
+          <td class="mono">${fbDate(f.takeoffAt)}</td>
+          <td><div class="fb-aircraft-cell">${fbPhoto(f.photoUrl, f.type, "small")}<span>${escapeHtml(f.type)} <span class="mono" style="color:var(--ink-soft); font-size:11px;">${escapeHtml(f.reg)}</span></span></div></td>
+          <td>${fbRoute(f)}</td>
+          <td class="mono" style="text-align:right">${fbTime(f.takeoffAt)}–${fbTime(f.landedAt)}</td>
+          <td class="mono" style="text-align:right">${formatDuration(Math.round((f.landedAt - f.takeoffAt) / 60000))}</td>
+        </tr>`).join("")}
+      </tbody></table>`;
+    }
+
+    async function loadFlyingBulls() {
+      const stampEl = document.getElementById("flyingbullsStamp");
+      const [status, archive, stats] = await Promise.allSettled([
+        fetchJson(`${RUDI_WORKER}/flyingbulls/status`),
+        fetchJson(`${RUDI_WORKER}/flyingbulls/archive?limit=25`),
+        fetchJson(`${RUDI_WORKER}/flyingbulls/stats`),
+      ]);
+      const flights = archive.status === "fulfilled" ? archive.value.flights || [] : [];
+
+      if (status.status === "fulfilled") {
+        const aircraft = [...(status.value.aircraft || [])].sort((a, b) => {
+          if (a.airborne !== b.airborne) return a.airborne ? -1 : 1;
+          return (b.landedAt ?? b.takeoffAt) - (a.landedAt ?? a.takeoffAt);
+        });
+        renderFbStatus(aircraft);
+        renderFbMap(aircraft, flights[0]);
+      } else {
+        document.getElementById("fbStatusList").innerHTML = `<div class="empty-note">Daten gerade nicht verfügbar.</div>`;
+      }
+      if (stats.status === "fulfilled") renderFbStats(stats.value);
+      if (archive.status === "fulfilled") renderFbArchive(flights);
+      else document.getElementById("fbArchive").innerHTML = `<div class="empty-note">Archiv gerade nicht verfügbar.</div>`;
+      if (stampEl) stampEl.textContent = `Stand: ${fbTime(Date.now())} Uhr`;
+    }
+
+    // ---------------------------------------------------------------
+    // Wetterlage & Fronten (DWD-Karten in Farbe + Luftdrucktrend)
+    // ---------------------------------------------------------------
+    const DWD_MAPS = "https://www.dwd.de/DWD/wetter/wv_spez/hobbymet/wetterkarten";
+    let fcStep = "036";
+
+    // Die DWD-Karten werden alle paar Stunden ersetzt, behalten aber ihre
+    // URL. Der Cache-Buster wechselt nur alle 30 Minuten, damit die
+    // Rotation (alle 2 Min.) nicht jedes Mal mehrere MB neu lädt.
+    function dwdUrl(file) { return `${DWD_MAPS}/${file}?v=${Math.floor(Date.now() / 1800000)}`; }
+
+    async function dwdLastModified(url) {
+      try {
+        const res = await fetch(url, { method: "HEAD", cache: "no-store" });
+        const lm = res.headers.get("Last-Modified");
+        return lm ? new Date(lm) : null;
+      } catch (e) { return null; }
+    }
+
+    async function showForecastStep(step) {
+      fcStep = step;
+      document.querySelectorAll("#fcSteps .toggle-btn").forEach((b) => b.classList.toggle("active", b.dataset.step === step));
+      const url = dwdUrl(`ico_tkboden_na_${step}.png`);
+      document.getElementById("fcMapImg").src = url;
+      document.getElementById("fcMapLink").href = url;
+      const lm = await dwdLastModified(url);
+      // Laut DWD sind diese Karten der 00-UTC-Lauf des ICON-Modells.
+      const meta = document.getElementById("fcMapMeta");
+      if (lm) {
+        const run = Date.UTC(lm.getUTCFullYear(), lm.getUTCMonth(), lm.getUTCDate());
+        const valid = run + Number(step) * 3600000;
+        meta.textContent = `Gültig ${fbDate(valid)} ${fbTime(valid)} Uhr · ICON-Lauf 00 UTC`;
+      } else {
+        meta.textContent = "";
+      }
+    }
+
+    document.querySelectorAll("#fcSteps .toggle-btn").forEach((btn) => {
+      btn.addEventListener("click", () => showForecastStep(btn.dataset.step));
+    });
+
+    function describePressureTrend(delta) {
+      if (delta <= -6) return { text: "fällt stark – ein Tief zieht heran", color: "var(--brick)" };
+      if (delta <= -2) return { text: "fällt – Tiefdruckeinfluss nimmt zu", color: "var(--gold)" };
+      if (delta < 2) return { text: "stabil", color: "var(--ink)" };
+      if (delta < 6) return { text: "steigt – Hochdruckeinfluss nimmt zu", color: "var(--forest)" };
+      return { text: "steigt stark – ein Hoch setzt sich durch", color: "var(--forest)" };
+    }
+
+    function renderPressureChart(times, values, nowIdx) {
+      const W = 1200, H = 150, padX = 10, padTop = 18, plotH = 100;
+      const min = Math.min(...values), max = Math.max(...values);
+      const range = Math.max(max - min, 4);
+      const n = values.length;
+      const x = (i) => padX + (i / (n - 1)) * (W - padX * 2);
+      const y = (v) => padTop + (1 - (v - min) / range) * plotH;
+      const path = values.map((v, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(" ");
+      let labels = "";
+      times.forEach((t, i) => {
+        const d = new Date(t);
+        if (t.endsWith("T00:00")) {
+          labels += `<line x1="${x(i)}" y1="${padTop}" x2="${x(i)}" y2="${padTop + plotH}" stroke="#27272a" stroke-dasharray="3 4"/>`;
+          labels += `<text x="${x(i) + 4}" y="${H - 6}" font-size="11" fill="#71717a" font-family="JetBrains Mono, monospace">${d.toLocaleDateString("de-DE", { weekday: "short", day: "2-digit", month: "2-digit" })}</text>`;
+        }
+      });
+      const hi = values.indexOf(max), lo = values.indexOf(min);
+      const edgeAnchor = (i) => (x(i) > W - 60 ? "end" : x(i) < 60 ? "start" : "middle");
+      return `<svg viewBox="0 0 ${W} ${H}" style="width:100%; height:auto; display:block;" xmlns="http://www.w3.org/2000/svg">
+        ${labels}
+        <path d="${path}" fill="none" stroke="#ffffff" stroke-width="2"/>
+        <line x1="${x(nowIdx)}" y1="${padTop - 6}" x2="${x(nowIdx)}" y2="${padTop + plotH}" stroke="#E2685C" stroke-width="1.5"/>
+        <text x="${x(nowIdx) + 5}" y="${padTop - 6}" font-size="11" fill="#E2685C" font-family="JetBrains Mono, monospace">jetzt</text>
+        <text x="${x(hi)}" y="${y(max) - 6}" font-size="11" fill="#ffffff" text-anchor="${edgeAnchor(hi)}" font-family="JetBrains Mono, monospace">${Math.round(max)}</text>
+        <text x="${x(lo)}" y="${y(min) + 16}" font-size="11" fill="#ffffff" text-anchor="${edgeAnchor(lo)}" font-family="JetBrains Mono, monospace">${Math.round(min)}</text>
+      </svg>`;
+    }
+
+    async function loadPressureTrend() {
+      const panel = document.getElementById("pressureTrendPanel");
+      try {
+        const d = await fetchJson(`${WEATHER_API}?latitude=${LOCATION.lat}&longitude=${LOCATION.lon}&hourly=pressure_msl&past_days=1&forecast_days=3&timezone=Europe%2FBerlin`);
+        const times = d.hourly.time, values = d.hourly.pressure_msl;
+        const nowKey = berlinHourKey(new Date());
+        let nowIdx = times.findIndex((t) => t.startsWith(nowKey));
+        if (nowIdx < 0) nowIdx = 24;
+        const now = values[nowIdx], in24 = values[Math.min(nowIdx + 24, values.length - 1)];
+        const delta = in24 - now;
+        const trend = describePressureTrend(delta);
+        panel.innerHTML = `
+          <div class="map-panel-head">
+            <p class="panel-label" style="margin:0;">Luftdruck Grassau · gestern bis in 3 Tagen</p>
+            <span class="mono map-panel-meta">Meereshöhe reduziert (hPa)</span>
+          </div>
+          <div style="display:flex; align-items:baseline; gap:18px; flex-wrap:wrap; margin-bottom:6px;">
+            <div class="stat-value">${Math.round(now)}<span class="stat-unit"> hPa</span></div>
+            <div style="font-size:15px; font-weight:600; color:${trend.color};">in 24 h ${delta > 0 ? "+" : delta < 0 ? "−" : "±"}${Math.abs(delta).toFixed(0)} hPa · ${trend.text}</div>
+          </div>
+          ${renderPressureChart(times, values, nowIdx)}`;
+      } catch (e) {
+        panel.innerHTML = `<p class="panel-label">Luftdruck Grassau</p><div class="empty-note">Luftdruckdaten gerade nicht verfügbar.</div>`;
+      }
+    }
+
+    async function loadWetterlage() {
+      const anaUrl = dwdUrl("bwk_bodendruck_na_ana.png");
+      document.getElementById("anaMapImg").src = anaUrl;
+      document.getElementById("anaMapLink").href = anaUrl;
+      const [anaLm] = await Promise.all([dwdLastModified(anaUrl), showForecastStep(fcStep), loadPressureTrend()]);
+      document.getElementById("anaMapMeta").textContent = anaLm ? `Stand ${fbDate(anaLm)} ${fbTime(anaLm)} Uhr` : "";
+      document.getElementById("wetterlageStamp").textContent = `Stand: ${fbTime(Date.now())} Uhr`;
+    }
+
+    // ---------------------------------------------------------------
+    // Webcam Staffn-Alm
+    // ---------------------------------------------------------------
+    async function loadWebcam() {
+      // Direkt von terra-hd in 1920 px (fürs <img> braucht es kein CORS),
+      // Cache-Buster im 5-Minuten-Takt der Webcam-Aktualisierung.
+      document.getElementById("webcamImg").src = `https://terra-hd.com/staffn/img/current/1920.jpg?v=${Math.floor(Date.now() / 300000)}`;
+      const stampEl = document.getElementById("webcamStamp");
+      try {
+        // Zeitstempel über den Worker, der den Last-Modified-Header von
+        // terra-hd mit CORS durchreicht.
+        const res = await fetch(`${RUDI_WORKER}/webcam/staffn`, { method: "HEAD", cache: "no-store" });
+        const lm = res.headers.get("Last-Modified");
+        stampEl.textContent = lm ? `Bild: ${fbDate(new Date(lm))} ${fbTime(new Date(lm))} Uhr` : `Stand: ${fbTime(Date.now())} Uhr`;
+      } catch (e) {
+        stampEl.textContent = `Stand: ${fbTime(Date.now())} Uhr`;
+      }
+    }
+
+    // ---------------------------------------------------------------
     // Start
     // ---------------------------------------------------------------
+    pageLoaders.flyingbulls = { loaded: false, fn: loadFlyingBulls };
+    pageLoaders.wetterlage = { loaded: false, fn: loadWetterlage };
+    pageLoaders.webcam = { loaded: false, fn: loadWebcam };
     pageLoaders.military = { loaded: false, fn: loadMilitary };
     pageLoaders.weather = { loaded: false, fn: loadWeather };
     pageLoaders.chiemsee = { loaded: false, fn: loadChiemsee };
