@@ -3451,7 +3451,7 @@ async function handleParaglidable(request, env) {
      schedule:override:{displayId} -- {date:"YYYY-MM-DD", url, label}
 
    Beispiel /route Antwort:
-     { "url": "weather.html", "source": "rotation", "label": "Wetter & Familie" }
+     { "url": "weather.html", "source": "rotation", "label": "Wetter" }
    ========================================================= */
 
 const BASE_URL = "https://hmmrmnn.github.io/r.u.d.i./";
@@ -3460,7 +3460,7 @@ const BASE_URL = "https://hmmrmnn.github.io/r.u.d.i./";
 // ist (allererster Aufruf). Danach übernimmt KV, und neue Seiten kommen
 // über /channels (POST) oder das Formular in control.html dazu.
 const DEFAULT_CHANNELS = [
-  { name: "Wetter & Familie", file: "weather.html", category: "R.U.D.I." },
+  { name: "Wetter", file: "weather.html", category: "R.U.D.I." },
   { name: "Gleitschirm & Segelflug", file: "paragliding.html", category: "R.U.D.I." },
   { name: "Schneebericht", file: "snow.html", category: "R.U.D.I." },
   { name: "Flugradar", file: "A.L.V.I.N.html", category: "R.U.D.I." },
@@ -3757,18 +3757,18 @@ const MONTH_NAMES = [
 
 const DEFAULT_SCHEDULE = {
   monthlyRotation: {
-    1: [{ url: "weather.html", label: "Wetter & Familie" }, { url: "paragliding.html", label: "Gleitschirm & Segelflug" }, { url: "snow.html", label: "Schneebericht" }],
-    2: [{ url: "weather.html", label: "Wetter & Familie" }, { url: "paragliding.html", label: "Gleitschirm & Segelflug" }, { url: "snow.html", label: "Schneebericht" }],
-    3: [{ url: "weather.html", label: "Wetter & Familie" }, { url: "paragliding.html", label: "Gleitschirm & Segelflug" }, { url: "snow.html", label: "Schneebericht" }],
-    4: [{ url: "weather.html", label: "Wetter & Familie" }, { url: "paragliding.html", label: "Gleitschirm & Segelflug" }],
-    5: [{ url: "weather.html", label: "Wetter & Familie" }, { url: "paragliding.html", label: "Gleitschirm & Segelflug" }],
-    6: [{ url: "weather.html", label: "Wetter & Familie" }, { url: "paragliding.html", label: "Gleitschirm & Segelflug" }],
-    7: [{ url: "weather.html", label: "Wetter & Familie" }, { url: "paragliding.html", label: "Gleitschirm & Segelflug" }],
-    8: [{ url: "weather.html", label: "Wetter & Familie" }, { url: "paragliding.html", label: "Gleitschirm & Segelflug" }],
-    9: [{ url: "weather.html", label: "Wetter & Familie" }, { url: "paragliding.html", label: "Gleitschirm & Segelflug" }],
-    10: [{ url: "weather.html", label: "Wetter & Familie" }, { url: "paragliding.html", label: "Gleitschirm & Segelflug" }],
-    11: [{ url: "weather.html", label: "Wetter & Familie" }, { url: "paragliding.html", label: "Gleitschirm & Segelflug" }, { url: "snow.html", label: "Schneebericht" }],
-    12: [{ url: "weather.html", label: "Wetter & Familie" }, { url: "paragliding.html", label: "Gleitschirm & Segelflug" }, { url: "snow.html", label: "Schneebericht" }],
+    1: [{ url: "weather.html", label: "Wetter" }, { url: "paragliding.html", label: "Gleitschirm & Segelflug" }, { url: "snow.html", label: "Schneebericht" }],
+    2: [{ url: "weather.html", label: "Wetter" }, { url: "paragliding.html", label: "Gleitschirm & Segelflug" }, { url: "snow.html", label: "Schneebericht" }],
+    3: [{ url: "weather.html", label: "Wetter" }, { url: "paragliding.html", label: "Gleitschirm & Segelflug" }, { url: "snow.html", label: "Schneebericht" }],
+    4: [{ url: "weather.html", label: "Wetter" }, { url: "paragliding.html", label: "Gleitschirm & Segelflug" }],
+    5: [{ url: "weather.html", label: "Wetter" }, { url: "paragliding.html", label: "Gleitschirm & Segelflug" }],
+    6: [{ url: "weather.html", label: "Wetter" }, { url: "paragliding.html", label: "Gleitschirm & Segelflug" }],
+    7: [{ url: "weather.html", label: "Wetter" }, { url: "paragliding.html", label: "Gleitschirm & Segelflug" }],
+    8: [{ url: "weather.html", label: "Wetter" }, { url: "paragliding.html", label: "Gleitschirm & Segelflug" }],
+    9: [{ url: "weather.html", label: "Wetter" }, { url: "paragliding.html", label: "Gleitschirm & Segelflug" }],
+    10: [{ url: "weather.html", label: "Wetter" }, { url: "paragliding.html", label: "Gleitschirm & Segelflug" }],
+    11: [{ url: "weather.html", label: "Wetter" }, { url: "paragliding.html", label: "Gleitschirm & Segelflug" }, { url: "snow.html", label: "Schneebericht" }],
+    12: [{ url: "weather.html", label: "Wetter" }, { url: "paragliding.html", label: "Gleitschirm & Segelflug" }, { url: "snow.html", label: "Schneebericht" }],
   },
   // Jedes Fenster wird für diese Dauer gezeigt, bevor zum nächsten
   // gewechselt wird (Minuten).

@@ -389,15 +389,6 @@
   .pollen-bar-fill.high { background: var(--brick); }
   .pollen-val { width: 46px; text-align: right; font-family: var(--mono); font-size: 11px; }
 
-  .activity-list { margin: 0; padding: 0; list-style: none; }
-  .activity-list li { display: flex; gap: 10px; align-items: baseline; padding: 7px 0; border-bottom: 1px solid var(--line-soft); font-size: 13px; }
-  .activity-list li:last-child { border-bottom: none; }
-  .activity-list li .num { font-family: var(--mono); font-size: 11px; color: var(--ink-soft); width: 14px; flex-shrink: 0; }
-  .meal-card { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
-  .meal { border-radius: .75rem; padding: 10px 12px; background: var(--panel); }
-  .meal .name { font-size: 13px; font-weight: 700; line-height: 1.3; }
-  .meal .desc { font-size: 11px; margin-top: 5px; color: var(--ink-soft); line-height: 1.4; }
-  .clothing-box { margin-top: 14px; padding: 10px 12px; border-radius: .75rem; background: var(--panel); display: flex; justify-content: space-between; gap: 10px; font-family: var(--mono); font-size: 11px; flex-wrap: wrap; }
 
   /* Chiemsee chart */
   .chart-wrap svg { width: 100%; height: auto; display: block; }
@@ -465,6 +456,10 @@
   .fb-pill { font-family: var(--mono); font-size: 9px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-soft); }
   .fb-pill.airborne { color: var(--brick); }
   .fb-aircraft-cell { display: flex; gap: 10px; align-items: center; }
+  .pg-pilot-idx { width: 28px; height: 28px; border-radius: 999px; background: var(--ink); color: var(--accent-ink); flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center; font-family: var(--mono); font-size: 11px; }
+  .pg-site-label { font-family: var(--mono); font-size: 11px; color: var(--ink); background: none; border: none; box-shadow: none; padding: 0; }
+  .pg-site-label::before { display: none; }
 
   /* ---- Wetterlage & Fronten / Webcam ---- */
   .map-panel-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
@@ -521,6 +516,7 @@
         <button class="nav-item" data-page="wetterlage">Wetterlage &amp; Fronten</button>
         <button class="nav-item" data-page="chiemsee">Chiemsee</button>
         <button class="nav-item" data-page="paragliding">Gleitschirm</button>
+        <button class="nav-item" data-page="pglive">Gleitschirm Live</button>
         <button class="nav-item" data-page="snow">Schneebericht</button>
         <button class="nav-item" data-page="warnings">Wetterwarnung</button>
       </nav>
@@ -531,7 +527,7 @@
         <button class="nav-item" data-page="webcamReifinger">Webcam Reifinger See</button>
       </nav>
       <nav class="head-col">
-        <span class="tiny">Familie</span>
+        <span class="tiny">Rennrad</span>
         <button class="nav-item" data-page="pizza">Pizza-Bilanz</button>
         <button class="nav-item" data-page="training">Training</button>
       </nav>
@@ -672,7 +668,7 @@
           <div class="entry-title"><span class="spaced">Wetter</span><span class="caption">05</span></div>
           <div class="intro">
             <div class="c4"><h1 class="t-head">Wetter</h1><p class="t-sub">Open-Meteo · Grassau</p></div>
-            <div class="c5 caption"><p>Aktuelle Lage, Verlauf, 7-Tage-Vorhersage und was das für die Familie heute bedeutet.</p></div>
+            <div class="c5 caption"><p>Aktuelle Lage, 24-Stunden-Verlauf, 7-Tage-Vorhersage, Sonne und Luftqualität.</p></div>
             <div class="push caption"><span id="weatherStamp">Stand: lädt…</span></div>
           </div>
         </div>
@@ -700,17 +696,6 @@
           </div>
           <div class="panel" id="weatherAirPanel">
             <p class="panel-label">Luftqualität &amp; Pollen</p>
-            <div class="empty-note">Lädt…</div>
-          </div>
-        </div>
-
-        <div class="grid" style="grid-template-columns: 1fr 1fr; margin-top:18px; align-items:start;">
-          <div class="panel" id="weatherActivitiesPanel">
-            <p class="panel-label">Aktivitäten heute</p>
-            <div class="empty-note">Lädt…</div>
-          </div>
-          <div class="panel" id="weatherRecipesPanel">
-            <p class="panel-label">Rezeptideen</p>
             <div class="empty-note">Lädt…</div>
           </div>
         </div>
@@ -755,7 +740,7 @@
       <!-- ======================= WEBCAM STAFFN-ALM ======================= -->
       <section class="page" id="page-webcam">
         <div class="page-head">
-          <div class="entry-title"><span class="spaced">Webcam Staffn-Alm</span><span class="caption">11</span></div>
+          <div class="entry-title"><span class="spaced">Webcam Staffn-Alm</span><span class="caption">12</span></div>
           <div class="intro">
             <div class="c4"><h1 class="t-head">Webcam Staffn-Alm</h1><p class="t-sub">terra-hd Fotowebcam</p></div>
             <div class="c5 caption"><p>Blick von der Staffn-Alm ins Achental mit Marquartstein, Hochgern und Hochfelln. Neues Bild alle 15 Minuten.</p></div>
@@ -771,7 +756,7 @@
       <!-- ======================= WEBCAM ZEPPELINHÖHE ======================= -->
       <section class="page" id="page-webcamZeppelin">
         <div class="page-head">
-          <div class="entry-title"><span class="spaced">Webcam Zeppelinhöhe</span><span class="caption">12</span></div>
+          <div class="entry-title"><span class="spaced">Webcam Zeppelinhöhe</span><span class="caption">13</span></div>
           <div class="intro">
             <div class="c4"><h1 class="t-head">Webcam Zeppelinhöhe</h1><p class="t-sub">terra-hd Fotowebcam</p></div>
             <div class="c5 caption"><p>Blick von der Zeppelinhöhe über Grassau im Achental, im Hintergrund das Bergener Moos.</p></div>
@@ -787,7 +772,7 @@
       <!-- ======================= WEBCAM REIFINGER SEE ======================= -->
       <section class="page" id="page-webcamReifinger">
         <div class="page-head">
-          <div class="entry-title"><span class="spaced">Webcam Reifinger See</span><span class="caption">13</span></div>
+          <div class="entry-title"><span class="spaced">Webcam Reifinger See</span><span class="caption">14</span></div>
           <div class="intro">
             <div class="c4"><h1 class="t-head">Webcam Reifinger See</h1><p class="t-sub">terra-hd Fotowebcam</p></div>
             <div class="c5 caption"><p>Blick über den Reifinger See nach Südosten ins Achental, im Hintergrund der Schnappen.</p></div>
@@ -867,10 +852,33 @@
         </div>
       </section>
 
+      <!-- ======================= GLEITSCHIRM LIVE ======================= -->
+      <section class="page" id="page-pglive">
+        <div class="page-head">
+          <div class="entry-title"><span class="spaced">Gleitschirm Live</span><span class="caption">09</span></div>
+          <div class="intro">
+            <div class="c4"><h1 class="t-head">Gleitschirm Live</h1><p class="t-sub">Open Glider Network</p></div>
+            <div class="c5 caption"><p>Wer gerade im Umkreis von 15 km um Grassau in der Luft ist: Position, Höhe und Steigen aus dem OGN-Tracking. Aktualisiert jede Minute.</p></div>
+            <div class="push caption"><span id="pgliveStamp">Stand: lädt…</span></div>
+          </div>
+        </div>
+        <div class="fb-layout">
+          <div class="panel live-map-shell fb-map-shell">
+            <div id="pgliveMap" class="live-map"></div>
+            <div class="live-map-legend" id="pgliveLegend">Lädt…</div>
+          </div>
+          <div class="panel fb-status-wrap">
+            <p class="panel-label">Piloten in der Luft (<span id="pgliveCount">0</span>)</p>
+            <div class="flight-strip" id="pgliveList"><div class="empty-note">Lädt…</div></div>
+          </div>
+        </div>
+        <p class="footer-note">Daten: Open Glider Network · nur Tracker, die als Gleitschirm gemeldet sind und sich bewegen · Dreiecke sind Startplätze.</p>
+      </section>
+
       <!-- ======================= SCHNEE ======================= -->
       <section class="page" id="page-snow">
         <div class="page-head">
-          <div class="entry-title"><span class="spaced">Schneebericht</span><span class="caption">09</span></div>
+          <div class="entry-title"><span class="spaced">Schneebericht</span><span class="caption">10</span></div>
           <div class="intro">
             <div class="c4"><h1 class="t-head">Schneebericht</h1><p class="t-sub">Open-Meteo · Lawinenwarndienst Bayern</p></div>
             <div class="c5 caption"><p>Schneehöhen im Chiemgau, Lawinenwarnstufe und die Vorhersage fürs Tal.</p></div>
@@ -898,7 +906,7 @@
       <!-- ======================= WARNUNGEN ======================= -->
       <section class="page" id="page-warnings">
         <div class="page-head">
-          <div class="entry-title"><span class="spaced">Wetterwarnung</span><span class="caption">10</span></div>
+          <div class="entry-title"><span class="spaced">Wetterwarnung</span><span class="caption">11</span></div>
           <div class="intro">
             <div class="c4"><h1 class="t-head">Wetterwarnung</h1><p class="t-sub">DWD · Landkreis Traunstein</p></div>
             <div class="c5 caption"><p>Amtliche DWD-Warnungen für den Landkreis Traunstein.</p></div>
@@ -911,10 +919,10 @@
       <!-- ======================= PIZZA ======================= -->
       <section class="page" id="page-pizza">
         <div class="page-head">
-          <div class="entry-title"><span class="spaced">Pizza-Bilanz</span><span class="caption">14</span></div>
+          <div class="entry-title"><span class="spaced">Pizza-Bilanz</span><span class="caption">15</span></div>
           <div class="intro">
-            <div class="c4"><h1 class="t-head">Pizza-Bilanz</h1><p class="t-sub">Familien-Tracker</p></div>
-            <div class="c5 caption"><p>Wie viel die Familie diesen Monat verbrannt und gegessen hat.</p></div>
+            <div class="c4"><h1 class="t-head">Pizza-Bilanz</h1><p class="t-sub">Rennrad · intervals.icu</p></div>
+            <div class="c5 caption"><p>Was die Radfahrten diesen Monat verbrannt haben, umgerechnet in Pizzastücke.</p></div>
             <div class="push caption"></div>
           </div>
         </div>
@@ -924,7 +932,7 @@
       <!-- ======================= TRAINING ======================= -->
       <section class="page" id="page-training">
         <div class="page-head">
-          <div class="entry-title"><span class="spaced">Training</span><span class="caption">15</span></div>
+          <div class="entry-title"><span class="spaced">Training</span><span class="caption">16</span></div>
           <div class="intro">
             <div class="c4"><h1 class="t-head">Training</h1><p class="t-sub">intervals.icu</p></div>
             <div class="c5 caption"><p>Radfahrten, Distanzen und der Fortschritt zum Jahresziel.</p></div>
@@ -987,6 +995,7 @@
       requestAnimationFrame(() => {
         if (pageId === "flightradar" && liveMap) liveMap.invalidateSize();
         if (pageId === "flyingbulls" && fbMap) fbMap.invalidateSize();
+        if (pageId === "pglive" && pgMap) { pgMap.invalidateSize(); if (pgBounds) pgMap.fitBounds(pgBounds); }
       });
       if (pageLoaders[pageId] && (forceRefresh || !pageLoaders[pageId].loaded)) {
         pageLoaders[pageId].loaded = true;
@@ -1818,69 +1827,6 @@
       `;
     }
 
-    // Gleiche Inspirationsliste wie weather.html (E-Ink-Seite) -- kindgerechte
-    // Gerichte, überwiegend für den Thermomix geeignet. Bewusst kurz und ohne
-    // vollständiges Rezept (nur Ideen, keine Mengen/Stufen/Zeiten).
-    const RECIPE_IDEAS = [
-      { name: "Tomatensuppe", desc: "Tomaten, Zwiebel, etwas Sahne, fein püriert" },
-      { name: "Bolognese", desc: "Faschiertes, Tomaten, Gemüse fein gehackt, mit Nudeln" },
-      { name: "Kürbissuppe", desc: "Kürbis, Kartoffel, etwas Kokosmilch, cremig püriert" },
-      { name: "Brokkoli-Käse-Suppe", desc: "Brokkoli, Kartoffel, milder Käse, sämig" },
-      { name: "Käse-Spätzle", desc: "Spätzleteig, mit Käse untergehoben" },
-      { name: "Milchreis", desc: "Rundkornreis, Milch, leicht gesüßt, mit Zimt" },
-      { name: "Gemüse-Risotto", desc: "Reis, buntes Gemüse fein gewürfelt, cremig gegart" },
-      { name: "Linsen-Curry (mild)", desc: "Rote Linsen, Kokosmilch, ohne Schärfe" },
-      { name: "Hackbällchen in Tomatensauce", desc: "Kleine Bällchen, milde Sauce, dazu Kartoffelpüree" },
-      { name: "Ofengemüse-Sticks", desc: "Karotte, Zucchini, Süßkartoffel, weich im Ofen gegart" },
-      { name: "Gemüse-Frikadellen", desc: "Karotte, Zucchini, Haferflocken, in der Pfanne gebraten" },
-      { name: "Apfelmus", desc: "Äpfel weich gegart, fein püriert, ohne Zuckerzusatz" },
-      { name: "Grießbrei", desc: "Milch, Grieß, mild gesüßt, mit Fruchtmus" },
-      { name: "Blumenkohl-Käse-Auflauf", desc: "Blumenkohl gegart, milde Käsesauce, überbacken" },
-      { name: "Gemüse-Couscous", desc: "Couscous, fein gewürfeltes Gemüse, mild gewürzt" },
-      { name: "Pfannkuchen", desc: "Dünner Teig, in der Pfanne gebacken, mit Apfelmus" },
-      { name: "Vollkorn-Pizza mit Gemüse", desc: "Teig, mildem Belag, im Ofen überbacken" },
-      { name: "Süßkartoffel-Püree", desc: "Süßkartoffel, etwas Butter, cremig gestämpft" },
-      { name: "Zucchini-Puffer", desc: "Zucchini fein geraspelt, in der Pfanne goldbraun gebraten" },
-      { name: "Kartoffel-Möhren-Eintopf", desc: "Kartoffel, Karotte, mild gewürzt, stückig oder püriert" },
-      { name: "Hähnchen-Gemüse-Auflauf", desc: "Zartes Hähnchen, Brokkoli, wenig Käse überbacken" },
-      { name: "Blumenkohlsuppe", desc: "Blumenkohl, Kartoffel, etwas Muskat, fein püriert" },
-      { name: "Süßkartoffelsuppe", desc: "Süßkartoffel, Karotte, mild gewürzt" },
-      { name: "Spinat-Kartoffel-Suppe", desc: "Blattspinat, Kartoffel, etwas Sahne, fein püriert" },
-      { name: "Maissuppe", desc: "Mais, Kartoffel, etwas Sahne, leicht süßlich" },
-      { name: "Tomaten-Käse-Nudeln", desc: "Nudeln, milde Tomatensauce, geriebener Käse" },
-      { name: "Frühstücksmuffins herzhaft", desc: "Ei, Gemüse, wenig Käse, im Muffinblech gebacken" },
-      { name: "Hirsebrei", desc: "Hirse, Milch, mild gesüßt, mit Obst" },
-      { name: "Polenta mit Gemüse", desc: "Maisgrieß cremig gekocht, mit weichem Gemüse" },
-      { name: "Fischstäbchen selbstgemacht", desc: "Fisch, milde Panade, im Ofen statt frittiert" },
-      { name: "Kichererbsenbratlinge", desc: "Kichererbsen, Karotte, mild gewürzt, gebraten" },
-      { name: "Kartoffelpuffer", desc: "Kartoffel fein geraspelt, in der Pfanne goldbraun" },
-      { name: "Ofen-Gemüsepuffer", desc: "Buntes Gemüse, Haferflocken, im Ofen statt in Fett gebacken" },
-      { name: "Bananen-Hafer-Pfannkuchen", desc: "Nur Banane, Ei, Haferflocken, ohne Zuckerzusatz" },
-      { name: "Vollkorn-Brötchen", desc: "Einfacher Teig, als kleine Portionen gebacken" },
-      { name: "Birnen-Kompott", desc: "Birnen weich gegart, leicht gesüßt, mit Zimt" },
-      { name: "Vanillepudding", desc: "Milch, Vanille, hausgemacht statt Fertigpulver" },
-      { name: "Hausgemachte Tomatensauce", desc: "Tomaten, Zwiebel, Karotte, fein püriert, als Basis" },
-      { name: "Gemüse-Muffins süß", desc: "Karotte oder Zucchini im Teig versteckt, mild gesüßt" },
-      { name: "Mini-Gemüse-Quiche", desc: "Mürbteig, mit mildem Gemüse-Belag, im Ofen gebacken" },
-    ];
-
-    function dayOfYear(date) {
-      const start = new Date(date.getFullYear(), 0, 0);
-      return Math.floor((date - start) / 86400000);
-    }
-
-    function deriveActivities(tempMax, precipSum, weathercode) {
-      const isRainy = precipSum > 1 || [51,53,55,61,63,65,80,81,82,95,96,99].includes(weathercode);
-      const isSnowy = [71,73,75].includes(weathercode) || tempMax < 1;
-      const isHot = tempMax >= 24;
-      const isNice = !isRainy && tempMax >= 12;
-
-      if (isSnowy) return ["Schlitten fahren", "Schneemann bauen", "Kakao-Pause danach"];
-      if (isRainy) return ["Indoor-Spielplatz", "Backen zusammen", "Bastelnachmittag"];
-      if (isHot) return ["Freibad / Planschbecken", "Wasserspiele im Garten", "Schatten-Spielplatz vormittags"];
-      if (isNice) return ["Spielplatz-Besuch", "Spaziergang / kleine Wanderung", "Fahrrad/Laufrad üben"];
-      return ["Kurzer Spaziergang zwischendurch", "Spielplatz, wenn's trocken bleibt", "Bastel-/Spielenachmittag"];
-    }
 
     async function loadWeather() {
       const now = new Date();
@@ -1943,38 +1889,11 @@
           ${renderSunPanel(daily, now)}
         `;
 
-        // ---- Familie heute: Aktivitäten, Rezeptideen, Kleidung (wie weather.html) ----
-        const tMax0 = daily.temperature_2m_max[0], precipSum0 = daily.precipitation_sum[0], code0 = daily.weathercode[0];
-        const activities = deriveActivities(tMax0, precipSum0, code0);
-        const doy = dayOfYear(now);
-        const n = RECIPE_IDEAS.length;
-        const recipes = [RECIPE_IDEAS[doy % n], RECIPE_IDEAS[(doy + Math.floor(n / 3)) % n], RECIPE_IDEAS[(doy + Math.floor((2 * n) / 3)) % n]];
-        const needsJacket = tMax0 < 15 || precipSum0 > 0.5;
-        const needsSunscreen = daily.uv_index_max[0] >= 4;
-
-        document.getElementById("weatherActivitiesPanel").innerHTML = `
-          <p class="panel-label">Aktivitäten heute</p>
-          <ul class="activity-list">
-            ${activities.map((a, i) => `<li><span class="num">${i + 1}</span><span>${escapeHtml(a)}</span></li>`).join("")}
-          </ul>
-          <div class="clothing-box">
-            <span>${needsJacket ? "🧥 Jacke mitnehmen" : "Leicht reicht"}</span>
-            <span>${needsSunscreen ? "☀️ Sonnencreme nötig" : "Kein starker Schutz nötig"}</span>
-          </div>
-        `;
-        document.getElementById("weatherRecipesPanel").innerHTML = `
-          <p class="panel-label">Rezeptideen</p>
-          <div class="meal-card">
-            ${recipes.map((r) => `<div class="meal"><div class="name">${escapeHtml(r.name)}</div><div class="desc">${r.desc}</div></div>`).join("")}
-          </div>
-        `;
       } catch (error) {
         console.error(error);
         document.getElementById("weatherHero").innerHTML = `<div class="empty-note">Wetterdaten gerade nicht verfügbar.</div>`;
         document.getElementById("weatherHourlyPanel").innerHTML = `<p class="panel-label">Verlauf · nächste 24 Stunden</p><div class="empty-note">Gerade nicht verfügbar.</div>`;
         document.getElementById("weatherSunPanel").innerHTML = `<p class="panel-label">Sonne &amp; Tageslänge</p><div class="empty-note">Gerade nicht verfügbar.</div>`;
-        document.getElementById("weatherActivitiesPanel").innerHTML = `<p class="panel-label">Aktivitäten heute</p><div class="empty-note">Gerade nicht verfügbar.</div>`;
-        document.getElementById("weatherRecipesPanel").innerHTML = `<p class="panel-label">Rezeptideen</p><div class="empty-note">Gerade nicht verfügbar.</div>`;
       }
 
       try {
@@ -3260,11 +3179,89 @@
     const loadWebcamReifinger = () => loadTerraWebcam("grassau-reifinger-see", "webcamReifingerImg", "webcamReifingerStamp");
 
     // ---------------------------------------------------------------
+    // Gleitschirm Live (OGN, 15 km um Grassau)
+    // ---------------------------------------------------------------
+    let pgMap = null;
+    let pgLayers = null;
+    let pgBounds = null;
+    function initPgMap() {
+      if (pgMap) return;
+      pgMap = L.map("pgliveMap", { attributionControl: true, zoomControl: true }).setView([47.7756, 12.4552], 11);
+      L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}", { maxZoom: 16, attribution: "Tiles &copy; Esri" }).addTo(pgMap);
+      L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}", { maxZoom: 16 }).addTo(pgMap);
+      pgLayers = L.layerGroup().addTo(pgMap);
+    }
+
+    function pgClimb(rate) {
+      if (rate == null) return "–";
+      const arrow = rate >= 1.5 ? "↑↑" : rate >= 0.3 ? "↑" : rate <= -1.5 ? "↓↓" : rate <= -0.3 ? "↓" : "→";
+      return `${arrow} ${rate > 0 ? "+" : ""}${rate.toFixed(1)} m/s`;
+    }
+
+    async function loadParaglidersLive() {
+      const stampEl = document.getElementById("pgliveStamp");
+      const listEl = document.getElementById("pgliveList");
+      const legendEl = document.getElementById("pgliveLegend");
+      try {
+        const data = await fetchJson(`${RUDI_WORKER}/paragliders`, { headers: { Accept: "application/json" }, cache: "no-store" });
+        if (data.error) throw new Error(data.detail || data.error);
+        initPgMap();
+        pgLayers.clearLayers();
+        const center = [data.center.lat, data.center.lon];
+        L.circle(center, { radius: data.radiusKm * 1000, color: "#000000", weight: 1, dashArray: "3 5", fill: false, interactive: false }).addTo(pgLayers);
+        L.circleMarker(center, { radius: 4, color: "#000000", fillColor: "#000000", fillOpacity: 1, weight: 1 }).bindTooltip(data.center.label).addTo(pgLayers);
+        (data.launchSites || []).forEach((site) => {
+          const icon = L.divIcon({ className: "", iconSize: [14, 14], iconAnchor: [7, 9],
+            html: `<svg width="14" height="14" viewBox="0 0 14 14"><path d="M7 1 L13 12 L1 12 Z" fill="#ffffff" stroke="#000000" stroke-width="1"/></svg>` });
+          L.marker([site.lat, site.lon], { icon, interactive: false }).addTo(pgLayers);
+          L.tooltip({ permanent: true, direction: "right", offset: [8, 0], className: "pg-site-label" })
+            .setLatLng([site.lat, site.lon]).setContent(escapeHtml(site.name)).addTo(pgLayers);
+        });
+        const pilots = data.pilots || [];
+        pilots.forEach((pilot, i) => {
+          const icon = L.divIcon({ className: "", iconSize: [24, 24], iconAnchor: [12, 12],
+            html: `<div class="pg-pilot-idx" style="width:24px;height:24px;background:#d6452f;">${i + 1}</div>` });
+          L.marker([pilot.lat, pilot.lon], { icon, zIndexOffset: 1000 })
+            .bindTooltip(`${escapeHtml(pilot.callsign || "?")} · ${pilot.altitude ?? "–"} m · ${pgClimb(pilot.climbRate)}`)
+            .addTo(pgLayers);
+        });
+        pgBounds = L.latLng(center).toBounds(data.radiusKm * 2200);
+        pgMap.invalidateSize();
+        pgMap.fitBounds(pgBounds);
+
+        document.getElementById("pgliveCount").textContent = pilots.length;
+        legendEl.innerHTML = pilots.length
+          ? `<b>${pilots.length}</b>&nbsp;Gleitschirm${pilots.length === 1 ? "" : "e"} in der Luft`
+          : "Gerade niemand in der Luft";
+        listEl.innerHTML = pilots.length ? pilots.map((pilot, i) => `
+          <div class="flight-chip" style="cursor:default;">
+            <span class="pg-pilot-idx" style="background:#d6452f;">${i + 1}</span>
+            <div class="flight-chip-body">
+              <div class="flight-chip-id">${pilot.altitude ?? "–"} m · ${pgClimb(pilot.climbRate)}</div>
+              <div class="flight-chip-meta">${escapeHtml(pilot.callsign || "?")} · ${pilot.distanceKm} km ${compassLabel(pilot.bearingDeg)}${pilot.speedKmh != null ? ` · ${pilot.speedKmh} km/h` : ""}</div>
+            </div>
+          </div>`).join("")
+          : `<div class="empty-note">Keine Gleitschirme im Umkreis erkannt.</div>`;
+        stampEl.textContent = `Stand: ${fbTime(data.fetchedAt ? new Date(data.fetchedAt) : Date.now())} Uhr`;
+      } catch (error) {
+        console.error(error);
+        listEl.innerHTML = `<div class="empty-note">Gerade nicht verfügbar (OGN nicht erreichbar).</div>`;
+        legendEl.textContent = "Keine Daten";
+        stampEl.textContent = `Stand: ${fbTime(Date.now())} Uhr`;
+      }
+    }
+    // Live-Tracking: jede Minute neu laden, solange die Seite offen ist.
+    setInterval(() => {
+      if (document.getElementById("page-pglive").classList.contains("active")) loadParaglidersLive();
+    }, 60000);
+
+    // ---------------------------------------------------------------
     // Start
     // ---------------------------------------------------------------
     pageLoaders.flyingbulls = { loaded: false, fn: loadFlyingBulls };
     pageLoaders.wetterlage = { loaded: false, fn: loadWetterlage };
     pageLoaders.webcam = { loaded: false, fn: loadWebcam };
+    pageLoaders.pglive = { loaded: false, fn: loadParaglidersLive };
     pageLoaders.webcamZeppelin = { loaded: false, fn: loadWebcamZeppelin };
     pageLoaders.webcamReifinger = { loaded: false, fn: loadWebcamReifinger };
     pageLoaders.military = { loaded: false, fn: loadMilitary };
