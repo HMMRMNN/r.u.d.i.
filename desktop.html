@@ -142,7 +142,10 @@
 
   .empty-note { font-family: var(--mono); font-size: 13px; letter-spacing: .04em; text-transform: uppercase; color: var(--ink-soft); padding: 10px 0; }
 
-  .radar-layout { display: grid; grid-template-columns: 620px 1fr; gap: 20px; align-items: start; }
+  .radar-layout { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+  .mil-map-shell { height: 640px; position: sticky; top: 1rem; }
+  .mil-num { font-family: var(--mono); font-size: 11px; background: none; border: none; box-shadow: none; padding: 0; color: var(--ink); font-weight: 600; }
+  .mil-num::before { display: none; }
   .radar-map-wrap { display: flex; flex-direction: column; }
   .radar-map-wrap svg { width: 100%; height: auto; flex: 1; min-height: 0; display: block; }
   .radar-legend { display: flex; gap: 16px; margin-top: 12px; font-size: 13px; color: var(--ink-soft); flex-wrap: wrap; }
@@ -339,6 +342,8 @@
   .fd-stat-label { font-family: var(--mono); font-size: 9px; color: var(--ink-soft); text-transform: uppercase; letter-spacing: 0.05em; }
   .fd-stat-value { font-size: 13px; font-weight: 600; margin-top: 2px; }
   .military-card { position: relative; display: flex; flex-direction: column; }
+  .military-card.selected .military-photo { box-shadow: 0 0 0 1px var(--ink) inset; }
+  .military-card.selected .flight-id { text-decoration: underline; text-underline-offset: 3px; }
   .military-photo {
     width: 100%; height: 110px; border-radius: .75rem; overflow: hidden;
     background: var(--panel);
@@ -615,13 +620,11 @@
           </div>
         </div>
         <div class="radar-layout">
-          <div class="panel radar-map-wrap">
-            <p class="panel-label">Kartenansicht (100 km Radius)</p>
-            <div id="militaryMap"><div class="empty-note">Lädt…</div></div>
-            <div class="radar-legend">
+          <div class="panel live-map-shell mil-map-shell">
+            <div id="militaryMap" class="live-map"></div>
+            <div class="live-map-legend" id="militaryMapLegend">
               <span><span class="legend-swatch" style="background:var(--brick)"></span>Militär</span>
-              <span><span class="legend-swatch" style="background:var(--accent)"></span>Besonders</span>
-              <span><span class="legend-swatch" style="background:transparent; border:1.5px solid var(--brick);"></span>Notfall-Squawk</span>
+              <span><span class="legend-swatch" style="background:transparent; border:1px solid var(--ink);"></span>100 km um Grassau</span>
             </div>
           </div>
           <div class="flight-side-panel" style="height:auto;">
@@ -995,6 +998,7 @@
       requestAnimationFrame(() => {
         if (pageId === "flightradar" && liveMap) liveMap.invalidateSize();
         if (pageId === "flyingbulls" && fbMap) fbMap.invalidateSize();
+        if (pageId === "military" && milMap) { milMap.invalidateSize(); if (milBounds) milMap.fitBounds(milBounds, { padding: [24, 24] }); }
         if (pageId === "pglive" && pgMap) { pgMap.invalidateSize(); if (pgBounds) pgMap.fitBounds(pgBounds); }
       });
       if (pageLoaders[pageId] && (forceRefresh || !pageLoaders[pageId].loaded)) {
@@ -1100,71 +1104,6 @@
       const v = Math.sin(dLat / 2) ** 2 + Math.cos(la) * Math.cos(lb) * Math.sin(dLon / 2) ** 2;
       return 2 * R * Math.asin(Math.sqrt(v));
     }
-    function project(lat, lon, center, scalePxPerKm) {
-      const kmPerDegLat = 111, kmPerDegLon = 111 * Math.cos((center.lat * Math.PI) / 180);
-      const dxKm = (lon - center.lon) * kmPerDegLon, dyKm = (lat - center.lat) * kmPerDegLat;
-      return { x: dxKm * scalePxPerKm, y: -dyKm * scalePxPerKm };
-    }
-    // Extrapoliert eine Position aus Kurs/Geschwindigkeit über die
-    // angegebene Zeit (negative Minuten = rückwärts, für Flugspuren).
-    function projectPosition(lat, lon, trackDeg, groundSpeedKt, minutesAhead) {
-      const speedKmh = groundSpeedKt * 1.852;
-      const distanceKm = speedKmh * (minutesAhead / 60);
-      const trackRad = (trackDeg * Math.PI) / 180;
-      const dLatKm = distanceKm * Math.cos(trackRad), dLonKm = distanceKm * Math.sin(trackRad);
-      return { lat: lat + dLatKm / 111, lon: lon + dLonKm / (111 * Math.cos((lat * Math.PI) / 180)) };
-    }
-
-    // ---------------------------------------------------------------
-    // Radar-Hintergrund: grob vereinfachter Chiemsee-Umriss + ein paar
-    // Orte als Orientierungshilfe -- keine echte Kartografie, nur damit
-    // sich ein Radar-Punkt leichter mit der Tabellenzeile UND der realen
-    // Gegend verknüpfen lässt, statt nur mit einer Nummer.
-    // ---------------------------------------------------------------
-    const CHIEMSEE_OUTLINE = [
-      [47.917, 12.395], [47.902, 12.443], [47.885, 12.516], [47.859, 12.487],
-      [47.816, 12.478], [47.833, 12.442], [47.859, 12.348], [47.885, 12.353],
-      [47.913, 12.371],
-    ];
-    const MAP_LANDMARKS = [
-      { name: "Prien a. Chiemsee", lat: 47.859, lon: 12.348 },
-      { name: "Aschau i. Chiemgau", lat: 47.7908, lon: 12.3336 },
-      { name: "Rosenheim", lat: 47.8561, lon: 12.1289 },
-      { name: "Traunstein", lat: 47.8697, lon: 12.6414 },
-      { name: "Salzburg", lat: 47.8095, lon: 13.0550 },
-      { name: "München", lat: 48.1351, lon: 11.5820 },
-      { name: "München Flughafen", lat: 48.226, lon: 11.674 },
-    ];
-    function renderMapLayer(center, scale, maxR) {
-      let layer = "";
-      const lakePts = CHIEMSEE_OUTLINE.map(([lat, lon]) => project(lat, lon, center, scale));
-      const lakeVisible = lakePts.some((p) => Math.sqrt(p.x ** 2 + p.y ** 2) <= maxR * 1.6);
-      if (lakeVisible) {
-        const d = lakePts.map((p, i) => `${i === 0 ? "M" : "L"}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ") + " Z";
-        layer += `<path d="${d}" fill="#dbe7f5" fill-opacity="0.6" stroke="#9dbbe0" stroke-width="1"/>`;
-      }
-      MAP_LANDMARKS.forEach((t) => {
-        const p = project(t.lat, t.lon, center, scale);
-        if (Math.sqrt(p.x ** 2 + p.y ** 2) > maxR) return;
-        layer += `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="2" fill="#9a9a9a"/>`;
-        layer += `<text x="${(p.x + 5).toFixed(1)}" y="${(p.y + 3).toFixed(1)}" font-size="10" fill="#8a8a8a" font-family="Geist Mono, monospace">${escapeHtml(t.name)}</text>`;
-      });
-      return layer;
-    }
-    // Kurze, extrapolierte Spur der letzten Minuten (aus aktuellem Kurs/
-    // Geschwindigkeit rückwärts projiziert) -- die API liefert keine echte
-    // Positionshistorie, das ist also eine plausible Annäherung, keine
-    // aufgezeichnete Flugbahn.
-    function renderAircraftTrail(item, center, scale) {
-      if (item.speed === null || item.track === null || item.speed < 30) return "";
-      const steps = [[6, 0.15], [4, 0.3], [2, 0.45]];
-      return steps.map(([minutesAgo, opacity]) => {
-        const ll = projectPosition(item.lat, item.lon, item.track, item.speed, -minutesAgo);
-        const p = project(ll.lat, ll.lon, center, scale);
-        return `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="2" fill="#000000" opacity="${opacity}"/>`;
-      }).join("");
-    }
-
     function bearingDeg(from, to) {
       const lat1 = radians(from.lat), lat2 = radians(to.lat);
       const dLon = radians(to.lon - from.lon);
@@ -1286,47 +1225,6 @@
     // ---------------------------------------------------------------
     // Flugradar
     // ---------------------------------------------------------------
-    function renderRadarMap(aircraft, center, targetEl, onSelect = (item) => openFlightDetail(item)) {
-      const W = 600, H = 600, radiusKm = 100, maxR = 270;
-      const scale = maxR / radiusKm;
-      let svg = `<svg viewBox="${-W/2} ${-H/2} ${W} ${H}" xmlns="http://www.w3.org/2000/svg">`;
-      svg += renderMapLayer(center, scale, maxR);
-      [25, 50, 75, 100].forEach((km) => {
-        const r = km * scale;
-        svg += `<circle cx="0" cy="0" r="${r}" fill="none" stroke="#d2d2d2" stroke-width="1"/>`;
-        svg += `<text x="4" y="${-r - 3}" font-size="10" fill="#8a8a8a" font-family="Geist Mono, monospace">${km}km</text>`;
-      });
-      svg += `<line x1="0" y1="${-maxR-10}" x2="0" y2="${maxR+10}" stroke="#d2d2d2" stroke-width="1"/>`;
-      svg += `<line x1="${-maxR-10}" y1="0" x2="${maxR+10}" y2="0" stroke="#d2d2d2" stroke-width="1"/>`;
-      svg += `<text x="0" y="${-maxR-16}" font-size="12" font-weight="700" text-anchor="middle" fill="#000000">N</text>`;
-      svg += `<circle cx="0" cy="0" r="4" fill="#000000"/>`;
-      aircraft.forEach((item, i) => {
-        const p = project(item.lat, item.lon, center, scale);
-        const dist = Math.sqrt(p.x ** 2 + p.y ** 2);
-        if (dist > maxR + 10) return;
-        const isEmergency = Boolean(item.squawk && EMERGENCY_SQUAWKS[item.squawk]);
-        const color = isEmergency ? "#d6452f" : item.isSpecial ? "#000000" : (item.isMilitary ? "#d6452f" : "#3a78c2");
-        const rot = item.track ?? 0;
-        svg += renderAircraftTrail(item, center, scale);
-        // Größerer, unsichtbarer Kreis um den eigentlichen Pfeil herum --
-        // macht das Ziel zum Klicken größer, ohne die Optik zu ändern.
-        svg += `<g class="radar-marker" data-idx="${i}" style="cursor:pointer;">
-          <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="12" fill="transparent"/>
-          ${isEmergency ? `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="10" fill="none" stroke="#d6452f" stroke-width="1.5"/>` : ""}
-          <g transform="translate(${p.x.toFixed(1)} ${p.y.toFixed(1)}) rotate(${rot})"><path d="M0,-8 L5.5,6 L0,2.5 L-5.5,6 Z" fill="${color}"/></g>
-          <text x="${(p.x + 9).toFixed(1)}" y="${(p.y - 6).toFixed(1)}" font-size="9" font-weight="700" fill="#000000" font-family="Geist Mono, monospace">${i + 1}</text>
-        </g>`;
-      });
-      svg += `</svg>`;
-      targetEl.innerHTML = svg;
-      targetEl.querySelectorAll(".radar-marker").forEach((marker) => {
-        const idx = Number(marker.dataset.idx);
-        marker.addEventListener("click", () => onSelect(aircraft[idx], idx));
-      });
-    }
-
-    let currentFlightList = [];
-
     function verticalPhaseLabel(vr) {
       if (vr === null) return "–";
       if (vr > 200) return `↑ ${(vr*0.00508).toFixed(1)} m/s`;
@@ -1387,7 +1285,7 @@
       [/^(A30|A31[0]|A33|A35|B76|B77|B78|MD11|DC10|IL86|A3ST|BLCF)/, "heavy2"],
       [/^(A400|C130|C30J|P3|L188|AN12|C160|DC4|DC6|DC7|L049|C121)/, "turboprop4"],
       [/^(EUFI|F16|F15|F18|FA18|F22|F35|F5|TOR|MIR|RFAL|GRIF|JAS|A10|HAWK|T38|L39|M346|ALPJ|M2000|SU2|SU3|MG29|AJET|TUCA|PC21)/, "fighter"],
-      [/^(EC|B105|BO10|BK1|H1[2-9]|H16|H17|AS3|AS5|AS6|A1[0-6]9|A13|AW|B06|B04|B05|B12|B42|B43|BK17|NH90|S76|S92|R22|R44|R66|UH|H60|MI8|EXPL|CABR|G2CA|HUCO|LYNX|PUMA|SUPU|TIGR|ALO|A109|A119|A139|A169|A189)/, "heli"],
+      [/^(EC|B105|BO10|BK1|H47|H53|H64|H60|H72|UH1|V22|H1[2-9]|H16|H17|AS3|AS5|AS6|A1[0-6]9|A13|AW|B06|B04|B05|B12|B42|B43|BK17|NH90|S76|S92|R22|R44|R66|UH|H60|MI8|EXPL|CABR|G2CA|HUCO|LYNX|PUMA|SUPU|TIGR|ALO|A109|A119|A139|A169|A189)/, "heli"],
       [/^(GLID|ASK|ASW|ASH|ASG|DG|LS[0-9]|DISC|DUOD|NIMB|VENT|ARCP|JS1|JS3|SZD|G10|G102|G103|G109|STEM|TAUR|SF25)/, "glider"],
       [/^(B350|DH8|AT4|AT7|SF34|D328|B190|BE20|BE30|BE9|BE99|C212|DHC6|L410|P180|SW4|JS3|JS4|F50|AN26|CN35|C295|SB20|E120)/, "turboprop"],
       [/^(C25|C50|C51|C52|C55|C56|C65|C68|C70|C75|LJ|GLF|GL5|GL6|GL7|GLEX|FA[0-9]|F2TH|F900|CL3|CL6|E50P|E55P|E545|E550|PRM1|H25|PC24|HDJT|BE40|G150|G200|G280|ASTR|SBR|EA50|SF50)/, "bizjet"],
@@ -1645,6 +1543,61 @@
     // ---------------------------------------------------------------
     // Militär
     // ---------------------------------------------------------------
+    // ---- Militär-Karte (Leaflet, zoombar) statt des festen SVG-Radars ----
+    let milMap = null, milLayers = null;
+    const milMarkerByIdx = new Map();
+    let milSelectedIdx = null;
+    function initMilMap(center) {
+      if (milMap) return;
+      milMap = L.map("militaryMap", { attributionControl: true, zoomControl: false }).setView([center.lat, center.lon], 8);
+      L.control.zoom({ position: "topright" }).addTo(milMap);
+      L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}", { maxZoom: 16, attribution: "Tiles &copy; Esri" }).addTo(milMap);
+      L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}", { maxZoom: 16 }).addTo(milMap);
+      milLayers = L.layerGroup().addTo(milMap);
+    }
+    function milIcon(item, selected) {
+      const { isEmergency } = markerColor(item);
+      return planeDivIcon(item, "#d6452f", isEmergency, selected);
+    }
+    function selectMilitary(idx, { fromMap = false } = {}) {
+      const items = currentMilitaryList;
+      if (milSelectedIdx !== null && milMarkerByIdx.get(milSelectedIdx) && items[milSelectedIdx]) {
+        milMarkerByIdx.get(milSelectedIdx).setIcon(milIcon(items[milSelectedIdx], false)).setZIndexOffset(0);
+      }
+      milSelectedIdx = idx;
+      const marker = milMarkerByIdx.get(idx);
+      if (marker) {
+        marker.setIcon(milIcon(items[idx], true)).setZIndexOffset(1000);
+        if (!fromMap) milMap.panTo(marker.getLatLng());
+      }
+      document.querySelectorAll(".military-card").forEach((c) => c.classList.toggle("selected", c.id === `mil-card-${idx}`));
+      if (fromMap) document.getElementById(`mil-card-${idx}`)?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+    let currentMilitaryList = [];
+    let milBounds = null;
+    function renderMilitaryMap(aircraft, center) {
+      initMilMap(center);
+      milLayers.clearLayers();
+      milMarkerByIdx.clear();
+      milSelectedIdx = null;
+      currentMilitaryList = aircraft;
+      const c = [center.lat, center.lon];
+      L.circle(c, { radius: 100000, color: "#000000", weight: 1, dashArray: "3 5", fill: false, interactive: false }).addTo(milLayers);
+      L.circleMarker(c, { radius: 4, color: "#000000", fillColor: "#000000", fillOpacity: 1, weight: 1 }).bindTooltip("Grassau").addTo(milLayers);
+      const bounds = L.latLng(c).toBounds(200000);
+      aircraft.forEach((item, i) => {
+        const marker = L.marker([item.lat, item.lon], { icon: milIcon(item, false), title: item.type || "" })
+          .bindTooltip(`${i + 1}`, { permanent: true, direction: "right", offset: [10, 0], className: "mil-num" })
+          .on("click", () => selectMilitary(i, { fromMap: true }))
+          .addTo(milLayers);
+        milMarkerByIdx.set(i, marker);
+        bounds.extend([item.lat, item.lon]);
+      });
+      milBounds = bounds;
+      milMap.invalidateSize();
+      milMap.fitBounds(milBounds, { padding: [24, 24] });
+    }
+
     async function loadMilitary() {
       const grid = document.getElementById("militaryGrid");
       try {
@@ -1661,22 +1614,13 @@
         const stampEl = document.getElementById("militaryStamp");
         if (stampEl) stampEl.textContent = `Stand: ${stamp.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" })} Uhr`;
 
-        const mapEl = document.getElementById("militaryMap");
         if (!aircraft.length) {
           grid.innerHTML = `<div class="panel empty-note">Aktuell keine militärischen Flugzeuge im Umkreis.</div>`;
-          if (mapEl) mapEl.innerHTML = `<div class="empty-note">Keine Positionen im Kartenbereich.</div>`;
+          renderMilitaryMap([], center);
           return;
         }
 
-        if (mapEl) {
-          renderRadarMap(aircraft, center, mapEl, (item, idx) => {
-            const card = document.getElementById(`mil-card-${idx}`);
-            if (!card) return;
-            card.scrollIntoView({ behavior: "smooth", block: "center" });
-            card.style.outline = "1px solid var(--accent)";
-            setTimeout(() => { card.style.outline = ""; }, 1500);
-          });
-        }
+        renderMilitaryMap(aircraft, center);
 
         grid.innerHTML = aircraft.map((item, i) => {
           const idLine = item.callsign || item.registration || "—";
@@ -1696,6 +1640,10 @@
             </div>
           </div>`;
         }).join("");
+        grid.querySelectorAll(".military-card").forEach((card) => {
+          card.style.cursor = "pointer";
+          card.addEventListener("click", () => selectMilitary(Number(card.id.replace("mil-card-", ""))));
+        });
 
         // Foto + Betreiber/Land für jede Karte einzeln nachladen (nicht
         // vorab blockierend rendern) -- bei Militärflugzeugen meist nur
