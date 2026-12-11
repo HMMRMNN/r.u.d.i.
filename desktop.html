@@ -1347,24 +1347,70 @@
       return pts;
     }
 
+    // Höhenfarben wie bei Flight-Trackern: Boden grün -> gelb -> rot ->
+    // violett -> blau in Reiseflughöhe (Werte in Metern).
+    const ALT_COLOR_STOPS = [[0, [47, 138, 85]], [2500, [201, 138, 0]], [5500, [214, 69, 47]], [8500, [176, 58, 145]], [12000, [75, 63, 196]]];
+    function altitudeColor(altM) {
+      const a = Math.max(0, altM ?? 0);
+      for (let i = 1; i < ALT_COLOR_STOPS.length; i++) {
+        const [a1, c1] = ALT_COLOR_STOPS[i];
+        if (a <= a1) {
+          const [a0, c0] = ALT_COLOR_STOPS[i - 1];
+          const f = (a - a0) / (a1 - a0);
+          return `rgb(${c0.map((v, k) => Math.round(v + (c1[k] - v) * f)).join(",")})`;
+        }
+      }
+      return `rgb(${ALT_COLOR_STOPS[ALT_COLOR_STOPS.length - 1][1].join(",")})`;
+    }
+
+    function setTrackLegend(visible) {
+      const legend = document.querySelector("#liveMap ~ .live-map-legend");
+      if (!legend) return;
+      let el = legend.querySelector(".track-legend");
+      if (!visible) { if (el) el.remove(); return; }
+      if (el) return;
+      el = document.createElement("span");
+      el.className = "track-legend";
+      el.innerHTML = `Flughöhe <span style="display:inline-block;width:90px;height:6px;border-radius:3px;background:linear-gradient(90deg,${ALT_COLOR_STOPS.map(([, c]) => `rgb(${c.join(",")})`).join(",")})"></span> 0–12 km`;
+      legend.appendChild(el);
+    }
+
     let routeRequestSeq = 0;
     async function drawSelectedRoute(item) {
       const seq = ++routeRequestSeq;
       liveMapRoute.clearLayers();
-      if (!item.callsign) return;
-      let route = null;
-      try {
-        const data = await fetchJson(`${API_BASE}/route?callsign=${encodeURIComponent(item.callsign)}`, { headers: { Accept: "application/json" } });
-        route = data?.route || null;
-      } catch (e) { return; }
-      if (seq !== routeRequestSeq || !route) return;
+      setTrackLegend(false);
+      const [routeData, trackData] = await Promise.all([
+        item.callsign ? fetchJson(`${API_BASE}/route?callsign=${encodeURIComponent(item.callsign)}`, { headers: { Accept: "application/json" } }).catch(() => null) : null,
+        item.hex ? fetchJson(`${API_BASE}/track?hex=${encodeURIComponent(item.hex)}`, { headers: { Accept: "application/json" } }).catch(() => null) : null,
+      ]);
+      if (seq !== routeRequestSeq) return;
+      const route = routeData?.route || null;
       const airport = (a) => {
         const lat = numericOrNullLoose(a?.latitude ?? a?.lat), lon = numericOrNullLoose(a?.longitude ?? a?.lon);
         return lat === null || lon === null ? null : { pos: [lat, lon], code: a.iata_code || a.icao_code || "", name: cityOnly(a.municipality || a.name || "") };
       };
-      const origin = airport(route.origin), dest = airport(route.destination);
+      const origin = route ? airport(route.origin) : null, dest = route ? airport(route.destination) : null;
       const here = [item.lat, item.lon];
-      if (origin) L.polyline(greatCirclePoints(origin.pos, here), { color: "#000000", weight: 2, opacity: 0.85, interactive: false }).addTo(liveMapRoute);
+      const hereAltM = item.altitude !== null ? item.altitude * 0.3048 : null;
+
+      const track = trackData?.found && Array.isArray(trackData.path) ? trackData.path : null;
+      if (track && track.length > 1) {
+        // Echte Spur: jedes Teilstück in der Farbe seiner Höhe, das letzte
+        // Stück vom jüngsten Wegpunkt bis zur aktuellen Position.
+        const pts = track.map((p) => ({ pos: [p.lat, p.lon], alt: p.onGround ? 0 : p.altM }));
+        pts.push({ pos: here, alt: hereAltM });
+        for (let i = 0; i < pts.length - 1; i++) {
+          L.polyline([pts[i].pos, pts[i + 1].pos], {
+            color: altitudeColor(((pts[i].alt ?? 0) + (pts[i + 1].alt ?? pts[i].alt ?? 0)) / 2),
+            weight: 3, opacity: 0.95, lineCap: "round", interactive: false,
+          }).addTo(liveMapRoute);
+        }
+        setTrackLegend(true);
+      } else if (origin) {
+        // Keine Spur verfügbar: Großkreis vom Startflughafen als Näherung
+        L.polyline(greatCirclePoints(origin.pos, here), { color: "#000000", weight: 2, opacity: 0.85, interactive: false }).addTo(liveMapRoute);
+      }
       if (dest) L.polyline(greatCirclePoints(here, dest.pos), { color: "#000000", weight: 1.5, opacity: 0.55, dashArray: "4 6", interactive: false }).addTo(liveMapRoute);
       [origin, dest].filter(Boolean).forEach((ap) => {
         L.circleMarker(ap.pos, { radius: 4, color: "#000000", weight: 1.5, fillColor: "#ffffff", fillOpacity: 1, interactive: false }).addTo(liveMapRoute);
@@ -1384,6 +1430,7 @@
       liveMapMarkers.clearLayers();
       liveMapRoute.clearLayers();
       routeRequestSeq++;
+      setTrackLegend(false);
       liveMapMarkerByIdx.clear();
       selectedFlightIdx = null;
       aircraft.forEach((item, i) => {

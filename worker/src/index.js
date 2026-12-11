@@ -148,6 +148,11 @@ export default {
         case "/flights/route":
           return await handleFlightProxy(request, env, "/route");
 
+        // Tatsächlich geflogene Spur des laufenden Flugs (OpenSky
+        // /tracks/all), nur für das im Desktop angeklickte Flugzeug.
+        case "/flights/track":
+          return await handleFlightTrack(request, env, ctx);
+
         case "/flights/airline-logo":
           return await handleFlightProxy(request, env, "/airline-logo");
 
@@ -284,7 +289,7 @@ export default {
           return jsonResponse(
             {
               error: "Not found",
-              endpoints: ["/paraglidable", "/holfuy", "/paragliders", "/flights/aircraft", "/flights/route", "/flights/airline-logo", "/flights/identify", "/flights/silhouette", "/avalanche", "/route", "/route/override", "/route/schedule", "/displays", "/displays/remove", "/location", "/channels", "/channels/remove", "/channels/reset", "/training", "/training/goal", "/pizza", "/flightalert", "/flightalert/check", "/flyingbulls/status", "/flyingbulls/archive", "/flyingbulls/backfill", "/flyingbulls/archive/import", "/training/debug", "/refresh", "/health"],
+              endpoints: ["/paraglidable", "/holfuy", "/paragliders", "/flights/aircraft", "/flights/route", "/flights/track", "/flights/airline-logo", "/flights/identify", "/flights/silhouette", "/avalanche", "/route", "/route/override", "/route/schedule", "/displays", "/displays/remove", "/location", "/channels", "/channels/remove", "/channels/reset", "/training", "/training/goal", "/pizza", "/flightalert", "/flightalert/check", "/flyingbulls/status", "/flyingbulls/archive", "/flyingbulls/backfill", "/flyingbulls/archive/import", "/training/debug", "/refresh", "/health"],
             },
             404,
             request
@@ -2983,6 +2988,57 @@ async function getOpenSkyToken(env) {
     openSkyTokenPromise.finally(() => { openSkyTokenPromise = null; });
   }
   return openSkyTokenPromise;
+}
+
+/**
+ * GET /flights/track?hex=3c6444
+ * Spur des aktuellen Flugs aus OpenSky (/tracks/all?time=0): markante
+ * Wegpunkte seit dem Start mit Höhe. 60 s im Edge-Cache, damit mehrfaches
+ * Anklicken kein OpenSky-Kontingent kostet. Antwort ohne Spur:
+ * { found: false } -- der Desktop zeichnet dann die Start-Ziel-Linie.
+ */
+async function handleFlightTrack(request, env, ctx) {
+  const url = new URL(request.url);
+  const hex = (url.searchParams.get("hex") || "").trim().toLowerCase();
+  if (!/^[0-9a-f]{6}$/.test(hex)) return jsonResponse({ found: false, error: "hex fehlt oder ungültig" }, 400, request);
+
+  const cacheKey = new Request(`https://rudi-cache.internal/flights/track/${hex}`);
+  const cached = await caches.default.match(cacheKey);
+  if (cached) {
+    const body = await cached.json();
+    return jsonResponse(body, 200, request);
+  }
+
+  let body;
+  try {
+    const token = await getOpenSkyToken(env);
+    const response = await fetch(`${OPENSKY_API}/tracks/all?icao24=${hex}&time=0`, {
+      headers: {
+        Authorization: `Bearer ${token}`,
+        Accept: "application/json",
+        "User-Agent": "RUDI-Weatherstation/1.0 (+https://hmmrmnn.github.io/r.u.d.i./)",
+      },
+      signal: AbortSignal.timeout(9000),
+    });
+    if (response.status === 404) {
+      body = { found: false, hex };
+    } else if (!response.ok) {
+      return jsonResponse({ found: false, hex, error: `OpenSky HTTP ${response.status}` }, 502, request);
+    } else {
+      const data = await response.json();
+      const path = (Array.isArray(data.path) ? data.path : [])
+        .filter((p) => Array.isArray(p) && Number.isFinite(p[1]) && Number.isFinite(p[2]))
+        .map((p) => ({ t: p[0], lat: p[1], lon: p[2], altM: Number.isFinite(p[3]) ? Math.round(p[3]) : null, onGround: Boolean(p[5]) }));
+      body = { found: path.length > 1, hex, callsign: (data.callsign || "").trim() || null, startTime: data.startTime ?? null, endTime: data.endTime ?? null, path };
+    }
+  } catch (error) {
+    return jsonResponse({ found: false, hex, error: errorMessage(error) }, 502, request);
+  }
+
+  ctx.waitUntil(caches.default.put(cacheKey, new Response(JSON.stringify(body), {
+    headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=60" },
+  })));
+  return jsonResponse(body, 200, request);
 }
 
 /**
