@@ -267,17 +267,6 @@
   .sw-bar-fill { height: 100%; display: flex; align-items: center; justify-content: flex-end; padding: 0 16px; border-radius: 999px; min-width: fit-content; white-space: nowrap; }
   .sw-bar-value { font-size: 18px; font-weight: 600; }
   .sw-bar-unit { font-size: 13px; font-weight: 700; opacity: 0.8; margin-left: 3px; }
-  .dhv-headliner { background: var(--panel); border-radius: var(--radius); padding: 22px 26px; }
-  .dhv-headliner-eyebrow { font-family: var(--mono); font-size: 11px; color: var(--ink-soft); margin: 0 0 6px; text-transform: uppercase; letter-spacing: 0.06em; }
-  .dhv-headliner-title { font-size: 22px; font-weight: 600; letter-spacing: -.02em; margin: 0; color: var(--ink); }
-  .dhv-headliner-desc { font-size: 13px; color: var(--ink-soft); margin: 8px 0 0; max-width: 640px; line-height: 1.5; }
-  .dhv-headliner-meta { display: flex; gap: 20px; margin-top: 14px; flex-wrap: wrap; }
-  .dhv-headliner-meta div { font-size: 13px; }
-  .dhv-headliner-meta span { display: block; font-family: var(--mono); font-size: 9px; color: var(--ink-soft); text-transform: uppercase; margin-bottom: 2px; }
-  .dhv-strip { display: flex; gap: 10px; margin-top: 18px; overflow-x: auto; padding-bottom: 2px; }
-  .dhv-strip-day { flex: 0 0 130px; background: var(--bg); border-radius: .75rem; padding: 10px 12px; }
-  .dhv-strip-date { font-family: var(--mono); font-size: 11px; color: var(--accent); font-weight: 700; }
-  .dhv-strip-headline { font-size: 13px; font-weight: 700; margin: 4px 0 6px; line-height: 1.3; }
   .dhv-strip-line { font-size: 11px; color: var(--ink-soft); line-height: 1.4; }
   .dhv-day-card { border-bottom: 1px solid var(--line-soft); padding: 12px 0; }
   .dhv-day-card:last-of-type { border-bottom: none; }
@@ -487,7 +476,7 @@
   .fb-aircraft-cell { display: flex; gap: 10px; align-items: center; }
   /* ---- Gleitschirm-Cockpit ---- */
   .pg-cockpit { display: grid; grid-template-columns: minmax(0, 1fr) 420px; gap: var(--gutter); align-items: stretch; }
-  .pg-map-shell { height: 560px; }
+  .pg-map-shell { height: auto; min-height: 560px; }
   .pg-side { display: flex; flex-direction: column; gap: 10px; padding-bottom: 0; }
   .pg-hours { display: grid; grid-template-columns: repeat(10, 1fr); gap: 4px; }
   .pg-hours button { font-family: var(--mono); font-size: 11px; padding: 4px 0; border-radius: 6px; border: 1px solid var(--line-soft); background: var(--bg); cursor: pointer; }
@@ -497,6 +486,12 @@
   .pg-site-row .pg-dot { width: 14px; height: 14px; border-radius: 50%; flex-shrink: 0; }
   .pg-site-row b { font-size: 13px; font-weight: 600; display: block; }
   .pg-site-row small { font-family: var(--mono); font-size: 11px; color: var(--ink-soft); }
+  .pg-site-row > div { min-width: 0; }
+  .pg-bahn { margin-left: auto; flex-shrink: 0; font-family: var(--mono); font-size: 10px; padding: 1px 7px; border-radius: 999px; background: var(--bg); color: var(--ink); white-space: nowrap; }
+  .pg-bahn.closed { background: var(--brick-soft); color: var(--brick); }
+  .pg-bahn.foot { color: var(--ink-soft); }
+  .bahn-cell { font-family: var(--mono); font-size: 11px; white-space: nowrap; }
+  .bahn-cell.closed { color: var(--brick); }
   .pg-c-good { background: #2f8a55; } .pg-c-warn { background: #e0a800; } .pg-c-bad { background: #d6452f; } .pg-c-none { background: #b0b0b0; } .pg-c-off { background: #e6e6e6; }
   .pg-strip { display: grid; grid-template-columns: 90px repeat(10, minmax(0, 1fr)); gap: 3px; align-items: stretch; font-family: var(--mono); font-size: 11px; }
   .pg-strip .pg-cell { border-radius: 4px; padding: 4px 2px; text-align: center; line-height: 1.25; color: #000; }
@@ -862,7 +857,7 @@
           <div class="entry-title"><span class="spaced">Gleitschirm</span><span class="caption">08</span></div>
           <div class="intro">
             <div class="c4"><h1 class="t-head">Gleitschirm &amp; Segelflug</h1><p class="t-sub">Startplätze · Thermik · Strecke</p></div>
-            <div class="c5 caption"><p>Startplatz-Ampel für heute bis übermorgen, Live-Wind, Thermik und Streckenflug, Emagramm, Bergbahnen und Regeln rund um Grassau.</p></div>
+            <div class="c5 caption"><p>Startplatz-Ampel mit Bergbahn-Betrieb für heute bis übermorgen, Live-Wind, Thermik und Strecke, Emagramm, 10-Tage-Ausblick und Wetterberichte rund um Grassau.</p></div>
             <div class="push caption"><span id="paraglidingStamp">Stand: lädt…</span></div>
           </div>
         </div>
@@ -895,29 +890,8 @@
         </div>
         <div class="panel" id="pgInfraPanel"><p class="panel-label">Bergbahnen, Landeplätze &amp; Regeln</p><div class="empty-note">Lädt…</div></div>
 
-        <div class="grid overview-grid" id="paraglidingStats" style="grid-template-columns: repeat(6, 1fr);">
-          <div class="panel stat-card"><p class="panel-label">Flugbedingungen</p><div class="empty-note">Lädt…</div></div>
-          <div class="panel stat-card"><p class="panel-label">Thermikhöhe</p><div class="empty-note">Lädt…</div></div>
-          <div class="panel stat-card"><p class="panel-label">Wind Grassau</p><div class="empty-note">Lädt…</div></div>
-          <div class="panel stat-card"><p class="panel-label">Bewölkung</p><div class="empty-note">Lädt…</div></div>
-          <div class="panel stat-card"><p class="panel-label">Wind in der Höhe</p><div class="empty-note">Lädt…</div></div>
-          <div class="panel stat-card"><p class="panel-label">Nullgradgrenze</p><div class="empty-note">Lädt…</div></div>
-        </div>
-
-        <div class="grid" style="grid-template-columns: 1fr 1fr; margin-top:18px; align-items:start;">
-          <div class="panel" id="paraglidingFoehnPanel"><p class="panel-label">Föhn-Heuristik (unvalidiert)</p><div class="empty-note">Lädt…</div></div>
-          <div class="panel" id="paraglidingWindTablePanel"><p class="panel-label">Wind im Tagesverlauf</p><div class="empty-note">Lädt…</div></div>
-        </div>
-
-        <div id="dhvHeadlinerWrap" style="margin-top:18px;"></div>
-
         <div class="grid" style="grid-template-columns: 1fr; margin-top:18px;">
-          <div class="panel" id="paraglidableChartPanel"><p class="panel-label">Paraglidable · 10-Tage-Fliegbarkeit (nächste Startplätze)</p><div class="empty-note">Lädt…</div></div>
-        </div>
-
-        <div class="grid" style="grid-template-columns: 1fr 1fr; margin-top:18px; align-items:start;">
-          <div class="panel" id="paraglidingStationsPanel"><p class="panel-label">Live-Windmessungen (Startplätze)</p><div class="empty-note">Lädt…</div></div>
-          <div class="panel" id="paraglidingWeekendPanel"><p class="panel-label">Wochenend-Ausblick · Hochplatte</p><div class="empty-note">Lädt…</div></div>
+          <div class="panel" id="paraglidableChartPanel"><p class="panel-label">Paraglidable · 10-Tage-Ausblick</p><div class="empty-note">Lädt…</div></div>
         </div>
 
         <div class="grid" style="grid-template-columns: 1fr 1fr; margin-top:18px; align-items:start;">
@@ -930,7 +904,7 @@
             <div class="empty-note">Lädt…</div>
           </div>
         </div>
-        <p class="footer-note">Wind-Vorhersage: Open-Meteo (ICON) · Live-Wind: Holfuy, LWD Tirol · Piloten: Open Glider Network · Startplatzdaten mit Quelle je Platz, verbindlich sind die Geländeblätter vor Ort.</p>
+        <p class="footer-note">Wind-Vorhersage: Open-Meteo (ICON) · Live-Wind: Holfuy, LWD Tirol · Piloten: Open Glider Network · 10-Tage-Ausblick: Paraglidable · Bergbahn-Zeiten aus Betreiber- und Drittquellen, Stand 11.12.2026 · Startplatzdaten mit Quelle je Platz, verbindlich sind die Geländeblätter vor Ort.</p>
       </section>
 
       <!-- ======================= SCHNEE ======================= -->
@@ -2204,52 +2178,10 @@
       `;
     }
 
-    // Süd-Referenz für den Föhn-Indikator (grob nach dem Prinzip des
-    // offiziellen Südtiroler Föhndiagramms, Bozen vs. Innsbruck -- hier
-    // vereinfacht: Bozen als Südseite, Grassau als Nordseite). Gleiche
-    // Heuristik wie paragliding.html (E-Ink-Seite).
+    // Süd-Referenz für den Föhn-Index: Luftdruck Bozen minus Grassau
+    // (vereinfachtes Prinzip des Südtiroler Föhndiagramms). Ab 3 hPa ist
+    // Föhn möglich, ab 6 hPa wahrscheinlich.
     const FOEHN_SOUTH = { lat: 46.4983, lon: 11.3548, name: "Bozen" };
-
-    function deriveFoehnIndicator(hourly, foehnData) {
-      if (!foehnData || !foehnData.hourly) return { label: "K.A.", hint: "Süd-Referenzdaten nicht verfügbar" };
-      const nowIso = new Date().toISOString().slice(0, 13);
-      let idxNorth = hourly.time.findIndex((t) => t.startsWith(nowIso));
-      let idxSouth = foehnData.hourly.time.findIndex((t) => t.startsWith(nowIso));
-      if (idxNorth < 0) idxNorth = 12;
-      if (idxSouth < 0) idxSouth = 12;
-      const pNorth = hourly.pressure_msl[idxNorth];
-      const pSouth = foehnData.hourly.pressure_msl[idxSouth];
-      if (pNorth === undefined || pSouth === undefined) return { label: "K.A.", hint: "Druckdaten unvollständig" };
-      const diff = pSouth - pNorth;
-      let label;
-      if (diff >= 6) label = "Deutet auf Föhn";
-      else if (diff >= 3) label = "Nicht auszuschließen";
-      else if (diff <= -3) label = "Eher Nordstau";
-      else label = "Kein Hinweis";
-      return { label, hint: `Δp ${diff.toFixed(1)} hPa (Bozen ./. Grassau)` };
-    }
-
-    function renderParaglidingWeekend(pgData) {
-      if (!pgData) return `<div class="empty-note">Gerade nicht verfügbar.</div>`;
-      const dates = Object.keys(pgData).sort().filter((dateStr) => {
-        const day = new Date(dateStr + "T12:00:00").getDay();
-        return day === 0 || day === 6;
-      }).slice(0, 2);
-      const rows = dates.map((dateStr) => {
-        const spots = pgData[dateStr];
-        const hochplatte = spots.find((s) => s.name.toLowerCase().includes("hochplatte"));
-        if (!hochplatte) return null;
-        const d = new Date(dateStr + "T12:00:00");
-        const dayLabel = d.toLocaleDateString("de-DE", { weekday: "long" });
-        const dateLabel = d.toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit" });
-        return { dayLabel, dateLabel, fly: Math.round(hochplatte.forecast.fly * 100), xc: Math.round(hochplatte.forecast.XC * 100) };
-      }).filter(Boolean);
-      if (!rows.length) return `<div class="empty-note">Keine Hochplatte-Daten fürs Wochenende.</div>`;
-      return `
-        <table class="flight-table"><thead><tr><th>Tag</th><th style="text-align:right">Fly</th><th style="text-align:right">XC</th></tr></thead>
-        <tbody>${rows.map((r) => `<tr><td>${r.dayLabel} <span class="stat-meta" style="display:inline;">${r.dateLabel}</span></td><td class="num-cell">${r.fly}%</td><td class="num-cell">${r.xc}%</td></tr>`).join("")}</tbody></table>
-      `;
-    }
 
     // =================================================================
     // Gleitschirm-Cockpit: Startplätze rund um Grassau mit Ampel je Stunde
@@ -2257,30 +2189,123 @@
     // Startrichtungen nur mit Beleg (siehe dirNote). Plätze ohne belegte
     // Startrichtung bekommen Wind- und Wetterwerte, aber keine Ampel.
     const PG_SITES = [
-      { id: "hochfelln", name: "Hochfelln Süd", lat: 47.762418, lon: 12.55931, elev: 1650, dirs: [[150, 240]], verified: false,
-        dirNote: "Startrichtung Süd abgeleitet aus dem Namen (Holfuy-Station „Hochfelln Süd“), Sektor angenommen – bitte bestätigen.",
-        bahn: "Hochfellnseilbahn (Bergen)", landing: "Bergen (Balsberg)", holfuy: 604 },
-      { id: "kampenwand", name: "Kampenwand Sonnenalm", lat: 47.755811, lon: 12.367497, elev: 1450, dirs: [[250, 335]], verified: true,
+      // Hochfelln: vier Naturstartplätze laut Hochfellnflieger Bergen (Vereinsseite). Sektorgrenzen aus der
+      // genannten Startrichtung abgeleitet; "avoid" = laut Verein verbotene
+      // Windrichtungen (sofort rot).
+      { id: "hochfelln-ski", bahnId: "hochfelln", name: "Hochfelln Skiabfahrt", lat: 47.7616, lon: 12.5612, elev: 1640, dirs: [[85, 160]], verified: true,
+        avoid: [[20, 70], [225, 315]],
+        dirNote: "Startrichtung (Süd-)Ost laut Hochfellnflieger Bergen (Vereinsseite). Nicht starten bei Nordost (Turbulenz an Bergstation und Grat) und bei Wind aus westlichen Richtungen. Nur extrem anspruchsvolle Naturstartplätze.",
+        bahn: "Hochfellnseilbahn (Bergen)", landing: "Bergen, ca. 6 km" },
+      { id: "hochfelln-sued", bahnId: "hochfelln", name: "Hochfelln Kirchlein (Süd)", lat: 47.7626, lon: 12.5598, elev: 1660, dirs: [[145, 215]], verified: true,
+        dirNote: "Startrichtung Süd laut Hochfellnflieger Bergen (Vereinsseite). Föhn: auch bei scheinbar fliegbaren Bedingungen schlagartig extreme Turbulenzen möglich – Lebensgefahr.",
+        bahn: "Hochfellnseilbahn (Bergen)", landing: "Bergen, ca. 6 km", holfuy: 604, foehnWarning: true },
+      { id: "hochfelln-nord", bahnId: "hochfelln", name: "Hochfelln Nord", lat: 47.7636, lon: 12.5590, elev: 1650, dirs: [[285, 345]], verified: true,
+        dirNote: "Startrichtung Nordwest laut Hochfellnflieger Bergen (Vereinsseite). Zwischen Seilbahnstation und Hochfellnhaus nördlich des Weges/der Treppe.",
+        bahn: "Hochfellnseilbahn (Bergen)", landing: "Bergen, ca. 6 km" },
+      { id: "hochfelln-west", bahnId: "hochfelln", name: "Hochfelln West", lat: 47.7624, lon: 12.5575, elev: 1640, dirs: [[240, 300]], verified: true,
+        dirNote: "Startrichtung West laut Hochfellnflieger Bergen (Vereinsseite), nur Gleitschirm. In der Senke zwischen Seilbahnstation und Feuerköpferl. Unter Grathöhe begrenzt die Materialseilbahn den Überflug nach Westen.",
+        bahn: "Hochfellnseilbahn (Bergen)", landing: "Bergen, ca. 6 km" },
+      { id: "kampenwand", bahnId: "kampenwand", name: "Kampenwand Sonnenalm", lat: 47.755811, lon: 12.367497, elev: 1450, dirs: [[250, 335]], verified: true,
         dirNote: "Startrichtung Westnordwest laut Startplatz-Info der Kampenwandbahn.", bahn: "Kampenwandbahn (Aschau)", landing: "Aschau",
         links: [["Startplätze (PDF)", "https://www.kampenwand.de/_Resources/Persistent/9/a/1/1/9a11b6e1b8d0b77e3efa460eeecba48815c19dd3/Startpl%C3%A4tze.pdf"], ["Landeplatz (PDF)", "https://www.kampenwand.de/_Resources/Persistent/e/7/9/f/e79f54af8b2a9e2b1746eb0b520ebd78d1431803/Landeplatz.pdf"]] },
-      { id: "hirschenstein", name: "Kampenwand Hirschenstein", lat: 47.7590, lon: 12.3700, elev: 1400, dirs: [[315, 45]], verified: true,
+      { id: "hirschenstein", bahnId: "kampenwand", name: "Kampenwand Hirschenstein", lat: 47.7590, lon: 12.3700, elev: 1400, dirs: [[315, 45]], verified: true,
         dirNote: "Startrichtung Nord laut Startplatz-Info der Kampenwandbahn. Lage und Höhe ungefähr.", bahn: "Kampenwandbahn (Aschau)", landing: "Aschau",
         links: [["Startplätze (PDF)", "https://www.kampenwand.de/_Resources/Persistent/9/a/1/1/9a11b6e1b8d0b77e3efa460eeecba48815c19dd3/Startpl%C3%A4tze.pdf"]] },
-      { id: "hochries-sued", name: "Hochries Süd", lat: 47.7456, lon: 12.2483, elev: 1550, dirs: [[170, 220]], verified: true,
+      { id: "hochries-sued", bahnId: "hochries", name: "Hochries Süd", lat: 47.7456, lon: 12.2483, elev: 1550, dirs: [[170, 220]], verified: true,
         dirNote: "Startrichtung Süd (170–220°) laut DHV-Geländegutachten 12/2024.", bahn: "Hochriesbahn (Samerberg)", landing: "Samerberg",
         links: [["DHV-Gutachten (PDF)", "https://service.dhv.de/dbfiles/managed/gelaende/2025/01/hochries_sd_ga_12.12.2024.pdf"]] },
-      { id: "hochries-nord", name: "Hochries Nord", lat: 47.7470, lon: 12.2480, elev: 1530, dirs: [[315, 45]], verified: false,
+      { id: "hochries-nord", bahnId: "hochries", name: "Hochries Nord", lat: 47.7470, lon: 12.2480, elev: 1530, dirs: [[315, 45]], verified: false,
         dirNote: "Startrichtung Nord abgeleitet aus dem Namen, Sektor angenommen – bitte bestätigen.", bahn: "Hochriesbahn (Samerberg)", landing: "Samerberg" },
-      { id: "hochplatte", name: "Hochplatte", lat: 47.750874, lon: 12.404959, elev: 1550, dirs: null,
+      { id: "hochplatte", bahnId: "hochplatte", name: "Hochplatte", lat: 47.750874, lon: 12.404959, elev: 1550, dirs: null,
         dirNote: "Startrichtung nicht belegt – bitte nachtragen.", bahn: "Hochplattenbahn (Marquartstein)", landing: "Wessner Hof (Marquartstein)", webcam: "webcam" },
-      { id: "unterberg", name: "Unterberghorn (Kössen)", lat: 47.62056, lon: 12.43611, elev: 1600, dirs: null,
+      { id: "unterberg", bahnId: "hochkoessen", name: "Unterberghorn (Kössen)", lat: 47.62056, lon: 12.43611, elev: 1600, dirs: null,
         dirNote: "Drei Startplätze je nach Windrichtung – Richtungen nicht belegt, bitte nachtragen.", bahn: "Gondelbahn Hochkössen", landing: "Talstation / Fliegerbar Kössen", holfuy: 1868 },
       { id: "hochgern", name: "Hochgern", lat: 47.750351, lon: 12.515429, elev: 1700, dirs: null,
         dirNote: "Hike & Fly, Startrichtung nicht belegt.", bahn: "keine (Aufstieg zu Fuß)", landing: "Unterwössen" },
       { id: "geigelstein", name: "Geigelstein", lat: 47.70774, lon: 12.334315, elev: 1700, dirs: null,
-        dirNote: "Hike & Fly. Steinadler-Schutzzone: nicht durchfliegen, nur auf Grathöhe (~1700 m) überfliegen.", bahn: "keine (Aufstieg zu Fuß)", landing: "Schleching / Sachrang" },
+        dirNote: "Hike & Fly, Startrichtung nicht belegt.", bahn: "keine (Aufstieg zu Fuß)", landing: "Schleching / Sachrang" },
     ];
     const PG_HOURS = [9, 10, 11, 12, 13, 14, 15, 16, 17, 18];
+
+    // ---- Bergbahnen: Saison und Fahrzeiten (Stand 11.12.2026) --------------
+    // Zeiträume als MM-TT, auch über den Jahreswechsel. days "we" = nur Sa/So.
+    // est = Zeitraum oder Uhrzeit geschätzt, weil keine Quelle es genau nennt.
+    // Feiertage und Wetterstopps (Sturm, Gewitter) kennt die Tabelle nicht.
+    const BAHNEN = {
+      kampenwand: {
+        name: "Kampenwandbahn (Aschau)",
+        season: "Winter 9–16:30, Frühjahr/Herbst 9–17, Sommer 9–18. Revision im Spätherbst, dann nur Sa/So.",
+        src: [["bahndampf.de", "https://www.bahndampf.de/erlebnisbahnen/deutschland/kampenwandbahn-aschau"], ["Betreiber", "https://www.kampenwand.de/"]],
+        rules: [
+          { from: "11-02", to: "11-30", days: "we", hours: "9:00–16:30", note: "Revision, nur Sa/So", est: true },
+          { from: "12-01", to: "12-24", days: "we", hours: "9:00–16:30", note: "Revision, nur Sa/So" },
+          { from: "12-25", to: "02-28", hours: "9:00–16:30" },
+          { from: "03-01", to: "04-30", hours: "9:00–17:00", est: true },
+          { from: "05-01", to: "09-30", hours: "9:00–18:00", est: true },
+          { from: "10-01", to: "11-01", hours: "9:00–17:00", est: true },
+        ],
+      },
+      hochfelln: {
+        name: "Hochfellnseilbahn (Bergen)", tel: "+49 8662 8511",
+        season: "Winter 24.12.–8.3. 9–16:30, Sommer 25.4.–8.11. ca. 9–17. Dazwischen Pause.",
+        src: [["bergfex", "https://www.bergfex.com/hochfelln/"], ["bahndampf.de", "https://www.bahndampf.de/erlebnisbahnen/deutschland/hochfelln-seilbahn"], ["Betreiber", "https://www.hochfellnseilbahn.de/"]],
+        rules: [
+          { from: "12-24", to: "03-08", hours: "9:00–16:30" },
+          { from: "04-25", to: "11-08", hours: "9:00–17:00", est: true },
+        ],
+      },
+      hochplatte: {
+        name: "Hochplattenbahn (Marquartstein)", tel: "+49 8641 7216",
+        season: "Sommer Mai–8.11. 9–17. Winter ab 16.1. Sa/So (und Ferien) 9:45–16:00. Letzte Bergfahrt 15 Min. vor Schluss.",
+        src: [["bahndampf.de", "https://www.bahndampf.de/erlebnisbahnen/deutschland/hochplattenbahn"], ["reitimwinkl.de", "https://www.reitimwinkl.de/en/hochplattenbahn-marquartstein"], ["Betreiber", "https://www.hochplattenbahn.de/"]],
+        rules: [
+          { from: "11-09", to: "01-15", closed: true, note: "Pause bis Sa 16.01." },
+          { from: "01-16", to: "03-14", days: "we", hours: "9:45–16:00", note: "Winter: Sa/So und Ferien", est: true },
+          { from: "05-01", to: "11-08", hours: "9:00–17:00", est: true },
+        ],
+      },
+      hochkoessen: {
+        name: "Gondelbahn Hochkössen (Kössen)",
+        season: "Winter ab 19.12. täglich 9–16 bis Ostermontag (29.3.), vorher je nach Schnee nur Sa/So. Sommer ca. Mai–26.10.",
+        src: [["skisport.com", "https://skisport.com/hochkoessen/en/summer/paragliding"], ["tirol.at", "https://www.tirol.at/reisefuehrer/sport/wandern/bergbahnen-im-sommer/a-gondelbahn-hochkoessen"]],
+        rules: [
+          { from: "12-05", to: "12-18", days: "we", hours: "9:00–16:00", note: "Saisonstart, je nach Schnee", est: true },
+          { from: "12-19", to: "03-29", hours: "9:00–16:00" },
+          { from: "05-01", to: "10-26", hours: "9:00–16:00", est: true },
+        ],
+      },
+      hochries: {
+        name: "Hochriesbahn (Samerberg)", tel: "+49 8032 97550",
+        season: "Ende März bis Ende Oktober: Sessellift ab 9:30, Gondel ab 10:00 halbstündlich, bis 17:00. Im Winter kein Betrieb.",
+        src: [["bahndampf.de", "https://www.bahndampf.de/erlebnisbahnen/deutschland/hochriesbahn"], ["Betreiber", "https://www.hochriesbahn.de/"]],
+        rules: [
+          { from: "03-31", to: "10-31", hours: "9:30–17:00", note: "Gondel ab 10:00" },
+        ],
+      },
+    };
+    const mdInRange = (md, from, to) => (from <= to ? md >= from && md <= to : md >= from || md <= to);
+    function pgBahnStatus(bahnId, dateStr) {
+      const b = BAHNEN[bahnId];
+      if (!b || !dateStr) return null;
+      const md = dateStr.slice(5, 10);
+      const dow = new Date(dateStr + "T12:00").getDay();
+      const rule = b.rules.find((r) => mdInRange(md, r.from, r.to));
+      if (!rule) return { open: false, short: "zu", text: "Saisonpause", est: false };
+      if (rule.closed) return { open: false, short: "zu", text: rule.note || "Saisonpause", est: Boolean(rule.est) };
+      if (rule.days === "we" && dow !== 0 && dow !== 6) return { open: false, short: "zu", text: rule.note || "nur Sa/So", est: Boolean(rule.est) };
+      const [o, c] = rule.hours.split("–").map((t) => { const [h, m] = t.split(":").map(Number); return h + (m || 0) / 60; });
+      return { open: true, short: rule.hours.replace(/:00/g, ""), text: rule.hours + (rule.note ? ` · ${rule.note}` : ""), est: Boolean(rule.est), from: o, to: c };
+    }
+    function pgBahnChip(site, dateStr) {
+      if (!site.bahnId) return `<span class="pg-bahn foot" title="Kein Lift, Aufstieg zu Fuß">zu Fuß</span>`;
+      const st = pgBahnStatus(site.bahnId, dateStr);
+      if (!st) return "";
+      const title = `${BAHNEN[site.bahnId].name}: ${st.text}${st.est ? " (geschätzt)" : ""}`;
+      return `<span class="pg-bahn${st.open ? "" : " closed"}" title="${escapeHtml(title)}">${st.open ? `Bahn ${st.short}${st.est ? "*" : ""}` : `Bahn zu${st.est ? "*" : ""}`}</span>`;
+    }
+    function berlinDateOffset(days) {
+      return new Date(Date.now() + days * 86400000).toLocaleDateString("sv-SE", { timeZone: "Europe/Berlin" });
+    }
     let pgState = { day: 0, hour: null, site: null, wx: null, sitesWx: [] };
 
     function angleDiffToSector(deg, [a, b]) {
@@ -2296,13 +2321,17 @@
       if (h.visibility !== null && h.visibility < 1500) return { c: "bad", why: "Wolken/Nebel am Start" };
       const wind = `${Math.round(h.wind)}/${Math.round(h.gust)} km/h ${compassLabel(h.dir)}`;
       if (h.gust > 38 || h.wind > 28) return { c: "bad", why: `zu viel Wind ${wind}` };
+      // Föhn: Druckunterschied Bozen minus Grassau (gleiche Schwellen wie die Föhn-Heuristik unten)
+      if (h.foehn !== null && h.foehn >= 6 && site.foehnWarning) return { c: "bad", why: `Föhn (Δp ${h.foehn.toFixed(1)} hPa) – Lebensgefahr` };
       if (!site.dirs) return { c: "none", why: `Wind ${wind}` };
+      if (site.avoid && h.wind >= 3 && site.avoid.some((sec) => angleDiffToSector(h.dir, sec) === 0)) return { c: "bad", why: `gefährliche Windrichtung ${wind}` };
       const off = Math.min(...site.dirs.map((sec) => angleDiffToSector(h.dir, sec)));
       if (h.wind < 5) return { c: h.gust > 25 ? "warn" : "good", why: `Schwachwind ${wind}` };
       if (off > 60) return { c: "bad", why: `Rücken-/Seitenwind ${wind}` };
       if (off > 30 && h.wind >= 8) return { c: "bad", why: `Wind passt nicht ${wind}` };
       if (off > 0 || h.wind > 20 || h.gust > 30) return { c: "warn", why: `grenzwertig ${wind}` };
       if (h.wind850 !== null && h.wind850 > 40) return { c: "warn", why: `starker Höhenwind ${Math.round(h.wind850)} km/h` };
+      if (h.foehn !== null && (h.foehn >= 6 || (h.foehn >= 3 && site.foehnWarning))) return { c: "warn", why: `Föhn möglich (Δp ${h.foehn.toFixed(1)} hPa)` };
       return { c: "good", why: `passt ${wind}` };
     }
     function pgHourData(siteWx, dayIdx, hour) {
@@ -2314,6 +2343,7 @@
         wind: H.wind_speed_10m[i] ?? 0, gust: H.wind_gusts_10m[i] ?? 0, dir: H.wind_direction_10m[i] ?? 0,
         precip: H.precipitation[i] ?? 0, visibility: H.visibility ? H.visibility[i] : null, isDay: Boolean(H.is_day[i]),
         wind850: H.wind_speed_850hPa ? H.wind_speed_850hPa[i] : null, cloudLow: H.cloud_cover_low ? H.cloud_cover_low[i] : null,
+        foehn: pgState.foehnByTime && pgState.foehnByTime[t] !== undefined ? pgState.foehnByTime[t] : null,
       };
     }
 
@@ -2362,7 +2392,7 @@
           .bindTooltip(`${escapeHtml(site.name)} · ${escapeHtml(v.why)}`, { direction: "top", offset: [0, -14] })
           .on("click", () => { pgState.site = k; pgRenderAll(); })
           .addTo(pgSiteLayers);
-        return `<div class="pg-site-row${pgState.site === k ? " active" : ""}" data-k="${k}"><span class="pg-dot pg-c-${v.c}"></span><div><b>${escapeHtml(site.name)}</b><small>${site.elev} m · ${escapeHtml(v.why)}</small></div></div>`;
+        return `<div class="pg-site-row${pgState.site === k ? " active" : ""}" data-k="${k}"><span class="pg-dot pg-c-${v.c}"></span><div><b>${escapeHtml(site.name)}</b><small>${site.elev} m · ${escapeHtml(v.why)}</small></div>${pgBahnChip(site, sitesWx[k].dayDates[day])}</div>`;
       }).join("");
       const list = document.getElementById("pgSiteList");
       list.innerHTML = rows;
@@ -2382,6 +2412,12 @@
       }).join("")).join("");
       const now = pgHourData(wx, pgState.day, pgState.hour);
       const dirText = site.dirs ? site.dirs.map(([a, b]) => `${a}–${b}°`).join(", ") : "nicht belegt";
+      const bst = site.bahnId ? pgBahnStatus(site.bahnId, wx.dayDates[pgState.day]) : null;
+      let bahnText = "";
+      if (bst) {
+        bahnText = `<br><b style="color:${bst.open ? "inherit" : "var(--brick)"}">${bst.open ? escapeHtml(bst.text) : `zu · ${escapeHtml(bst.text)}`}</b>${bst.est ? " (geschätzt)" : ""}`;
+        if (bst.open && (pgState.hour < bst.from || pgState.hour >= bst.to)) bahnText += `<br><small>um ${pgState.hour} Uhr fährt die Bahn nicht</small>`;
+      }
       el.innerHTML = `
         <p class="panel-label">Startplatz · ${escapeHtml(site.name)}</p>
         <div class="pg-strip"><div></div>${PG_HOURS.map((h) => `<div class="pg-head">${h}</div>`).join("")}${strip}</div>
@@ -2389,7 +2425,7 @@
         <div class="pg-facts">
           <div><span>Startrichtung</span>${escapeHtml(dirText)}${site.verified ? "" : " (Annahme)"}</div>
           <div><span>Höhe</span>${site.elev} m</div>
-          <div><span>Bahn / Aufstieg</span>${escapeHtml(site.bahn)}</div>
+          <div><span>Bahn / Aufstieg</span>${escapeHtml(site.bahn)}${bahnText}</div>
           <div><span>Landeplatz</span>${escapeHtml(site.landing)}</div>
           <div><span>Wind ${pgState.hour} Uhr</span>${now ? `${Math.round(now.wind)} km/h, Böen ${Math.round(now.gust)} · ${compassLabel(now.dir)}` : "–"}</div>
           <div><span>Höhenwind 850 hPa</span>${now && now.wind850 !== null ? `${Math.round(now.wind850)} km/h` : "–"}</div>
@@ -2409,20 +2445,39 @@
         hourly: ["wind_speed_10m", "wind_direction_10m", "wind_gusts_10m", "precipitation", "visibility", "is_day", "cloud_cover_low", "wind_speed_850hPa"].join(","),
         timezone: "Europe/Berlin", forecast_days: "3",
       });
+      // Föhn-Index je Stunde: Luftdruck Bozen minus Grassau
+      const foehnParams = new URLSearchParams({
+        latitude: `${FOEHN_SOUTH.lat},${LOCATION.lat}`, longitude: `${FOEHN_SOUTH.lon},${LOCATION.lon}`,
+        hourly: "pressure_msl", timezone: "Europe/Berlin", forecast_days: "3",
+      });
+      pgState.foehnReady = fetchJson(`${WEATHER_API}?${foehnParams.toString()}`).then((fd) => {
+        if (!Array.isArray(fd) || fd.length < 2) return;
+        const map = {};
+        fd[0].hourly.time.forEach((t, k) => {
+          const pS = fd[0].hourly.pressure_msl[k], pN = fd[1].hourly.pressure_msl[k];
+          if (pS !== null && pN !== null) map[t] = pS - pN;
+        });
+        pgState.foehnByTime = map;
+        pgRenderAll();
+      }).catch(() => {});
       try {
         const data = await fetchJson(`${WEATHER_API}?${params.toString()}`);
         const arr = Array.isArray(data) ? data : [data];
         pgState.sitesWx = arr.map((d) => ({ ...d, dayDates: [...new Set(d.hourly.time.map((t) => t.slice(0, 10)))].slice(0, 3) }));
+        const stampEl = document.getElementById("paraglidingStamp");
+        if (stampEl) stampEl.textContent = `Stand: ${new Date().toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" })} Uhr`;
         const nowH = Number(new Date().toLocaleString("en-GB", { hour: "2-digit", hour12: false, timeZone: "Europe/Berlin" }));
         pgState.day = nowH >= 18 ? 1 : 0;
         pgState.hour = nowH >= 18 || nowH < 9 ? 12 : Math.min(18, nowH);
-        if (pgState.site === null) pgState.site = 1;
+        if (pgState.site === null) pgState.site = Math.max(0, PG_SITES.findIndex((x) => x.id === "kampenwand"));
         const days = pgState.sitesWx[0].dayDates;
         document.getElementById("pgDaySteps").innerHTML = days.map((d, i) => `<button class="toggle-btn" data-day="${i}">${["Heute", "Morgen", "Übermorgen"][i]} ${new Date(d + "T12:00").toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit" })}</button>`).join("");
         document.getElementById("pgHourSteps").innerHTML = PG_HOURS.map((h) => `<button data-hour="${h}">${h}</button>`).join("");
         document.querySelectorAll("#pgDaySteps button").forEach((b) => b.addEventListener("click", () => { pgState.day = Number(b.dataset.day); pgRenderAll(); }));
         document.querySelectorAll("#pgHourSteps button").forEach((b) => b.addEventListener("click", () => { pgState.hour = Number(b.dataset.hour); pgRenderAll(); }));
         pgRenderAll();
+        // Die Karte wächst mit der Startplatzliste: Größe neu messen und Ausschnitt anpassen
+        requestAnimationFrame(() => { pgSiteMap.invalidateSize(); pgSiteMap.fitBounds(L.latLngBounds(PG_SITES.map((s) => [s.lat, s.lon])).pad(0.15)); });
       } catch (error) {
         console.error(error);
         document.getElementById("pgSiteList").innerHTML = `<div class="empty-note">Wind-Vorhersage gerade nicht verfügbar.</div>`;
@@ -2469,6 +2524,8 @@
         } else {
           listEl.innerHTML = `<div class="empty-note">OGN gerade nicht erreichbar.</div>`;
         }
+        // Liste kann die Seitenleiste verlängern, dann wächst die Karte mit
+        pgSiteMap.invalidateSize();
       });
     }
     setInterval(() => {
@@ -2484,6 +2541,8 @@
         "wind_speed_850hPa", "wind_direction_850hPa", "wind_speed_700hPa", "wind_direction_700hPa"];
       const params = new URLSearchParams({ latitude: "47.7756", longitude: "12.4552", hourly: hourly.join(","), timezone: "Europe/Berlin", forecast_days: "3" });
       const data = await fetchJson(`${WEATHER_API}?${params.toString()}`);
+      if (pgState.foehnReady) await pgState.foehnReady.catch(() => {});
+      const foehnMap = pgState.foehnByTime || {};
       const H = data.hourly;
       const days = [...new Set(H.time.map((t) => t.slice(0, 10)))].slice(0, 3);
       const idx = (d, h) => H.time.indexOf(`${d}T${String(h).padStart(2, "0")}:00`);
@@ -2507,8 +2566,14 @@
         if (cape >= 400 || li <= -1) tags.push(["warn", "Überentwicklung/Gewitter möglich"]);
         if (w700 > 30 || w850 > 30) tags.push(["warn", "starker Höhenwind"]);
         if (base < top) tags.push(["", "Basis unter Thermikobergrenze"]);
+        const dps = [9, 11, 13, 15, 17].map((h) => foehnMap[`${d}T${String(h).padStart(2, "0")}:00`]).filter(Number.isFinite);
+        if (dps.length) {
+          const dp = Math.max(...dps);
+          if (dp >= 6) tags.push(["warn", `Föhn (Δp ${dp.toFixed(1)} hPa)`]);
+          else if (dp >= 3) tags.push(["", `Föhn möglich (Δp ${dp.toFixed(1)} hPa)`]);
+        }
         return `<tr data-day="${di}">
-          <td>${new Date(d + "T12:00").toLocaleDateString("de-DE", { weekday: "short", day: "2-digit", month: "2-digit" })}</td>
+          <td style="white-space:nowrap">${new Date(d + "T12:00").toLocaleDateString("de-DE", { weekday: "short", day: "2-digit", month: "2-digit" })}</td>
           <td class="num-cell">${base.toLocaleString("de-DE")} m</td>
           <td class="num-cell">${top.toLocaleString("de-DE")} m</td>
           <td class="num-cell">${lapse.toFixed(2)} °/100 m</td>
@@ -2519,7 +2584,7 @@
       }).join("");
       document.getElementById("pgThermalPanel").innerHTML = `<p class="panel-label">Thermik &amp; Strecke · Grassau</p>
         <table class="flight-table"><thead><tr><th>Tag</th><th style="text-align:right">Wolkenbasis</th><th style="text-align:right">Thermik bis</th><th style="text-align:right">Gradient 850–700</th><th style="text-align:right">Wind 1500 / 3000 m</th><th style="text-align:right">Sonne</th><th>Einschätzung</th></tr></thead><tbody>${rows}</tbody></table>
-        <p class="pg-note" style="margin-top:8px;">Basis aus Taupunktdifferenz um 13 Uhr (Tal, 540 m), Thermikobergrenze aus der Grenzschichthöhe, Gradient ab 0,65 °/100 m gilt als gut. Wind in km/h um 13 Uhr. Einfache Regel, Modellwerte (Open-Meteo).</p>`;
+        <p class="pg-note" style="margin-top:8px;">Basis aus Taupunktdifferenz um 13 Uhr (Tal, 540 m), Thermikobergrenze aus der Grenzschichthöhe, Gradient ab 0,65 °/100 m gilt als gut. Wind in km/h um 13 Uhr. Föhn: Luftdruck Bozen minus Grassau, ab 3 hPa möglich, ab 6 hPa wahrscheinlich. Einfache Regeln, Modellwerte (Open-Meteo).</p>`;
       renderEmagram(H, days, 0);
       document.querySelectorAll("#pgThermalPanel tr[data-day]").forEach((tr) => { tr.style.cursor = "pointer"; tr.addEventListener("click", () => renderEmagram(H, days, Number(tr.dataset.day))); });
     }
@@ -2557,186 +2622,45 @@
 
     // ---- Bergbahnen, Landeplätze & Regeln (Stand 11.12.2026) ----------------
     function renderPgInfra() {
-      const rows = [
-        ["Kampenwandbahn (Aschau)", "Kampenwand Sonnenalm, Hirschenstein", "Revision, ab Fr 25.12. täglich 9–16:30 Uhr (Stand 11.12.)", "https://www.bahndampf.de/erlebnisbahnen/deutschland/kampenwandbahn-aschau"],
-        ["Hochfellnseilbahn (Bergen)", "Hochfelln", "Wintersaison 24.12.–08.03., 9–16:30 Uhr, wetterabhängig (Stand 11.12.)", "https://www.bergfex.com/hochfelln/"],
-        ["Hochplattenbahn (Marquartstein)", "Hochplatte", "Zeiten beim Betreiber prüfen", "https://www.chiemsee-chiemgau.info/en/hochplattenbahn-marquartstein"],
-        ["Gondelbahn Hochkössen", "Unterberghorn", "Zeiten beim Betreiber prüfen", "https://tyrol.com/activities/sport/hiking/mountain-lifts/gondelbahn-hochkoessen"],
-        ["Hochriesbahn (Samerberg)", "Hochries Süd/Nord", "Zeiten beim Betreiber prüfen", null],
-      ];
+      const dates = [0, 1, 2].map(berlinDateOffset);
+      const dayHead = dates.map((d, i) => `${["Heute", "Morgen", "Übermorgen"][i]} ${new Date(d + "T12:00").toLocaleDateString("de-DE", { weekday: "short" })}`);
+      const cell = (st) => st ? `<td class="bahn-cell${st.open ? "" : " closed"}">${st.open ? escapeHtml(st.text) : `zu · ${escapeHtml(st.text)}`}${st.est ? "*" : ""}</td>` : "<td>–</td>";
+      const rows = Object.entries(BAHNEN).map(([id, b]) => {
+        const sites = PG_SITES.filter((x) => x.bahnId === id).map((x) => x.name).join(", ");
+        const src = b.src.map(([t, u]) => `<a href="${u}" target="_blank" rel="noopener" style="color:inherit">${escapeHtml(t)}</a>`).join(" · ");
+        return `<tr><td><b>${escapeHtml(b.name)}</b><br><small class="pg-note">${escapeHtml(sites)}</small></td>${dates.map((d) => cell(pgBahnStatus(id, d))).join("")}<td><small>${escapeHtml(b.season)}</small><br><small class="pg-note">${src}${b.tel ? ` · ${escapeHtml(b.tel)}` : ""}</small></td></tr>`;
+      }).join("");
+      const foot = PG_SITES.filter((x) => !x.bahnId).map((x) => x.name).join(", ");
       document.getElementById("pgInfraPanel").innerHTML = `<p class="panel-label">Bergbahnen, Landeplätze &amp; Regeln</p>
-        <table class="flight-table"><thead><tr><th>Bahn</th><th>Startplätze</th><th>Betrieb</th></tr></thead>
-        <tbody>${rows.map(([b, s2, t, u]) => `<tr><td>${u ? `<a href="${u}" target="_blank" rel="noopener" style="color:inherit">${escapeHtml(b)}</a>` : escapeHtml(b)}</td><td>${escapeHtml(s2)}</td><td>${escapeHtml(t)}</td></tr>`).join("")}</tbody></table>
-        <div class="pg-facts" style="grid-template-columns: repeat(3, minmax(0,1fr)); margin-top:16px;">
-          <div><span>Schutzzone</span>Steinadler Geigelstein: nicht durchfliegen, nur auf Grathöhe (~1700 m) überfliegen · <a href="https://www.dhv.de/media/jahre/2025/news/04/schutzzone_plakat_A3_2025.pdf" target="_blank" rel="noopener" style="color:inherit">DHV-Plakat</a></div>
-          <div><span>Kampenwand</span><a href="https://www.kampenwand.de/_Resources/Persistent/e/7/9/f/e79f54af8b2a9e2b1746eb0b520ebd78d1431803/Landeplatz.pdf" target="_blank" rel="noopener" style="color:inherit">Landeplatz</a> · <a href="https://www.kampenwand.de/_Resources/Persistent/d/2/1/b/d21b851bafcdccc3b55af11b77c7c870f3131f76/Auf%20Strecke%20gehen.pdf" target="_blank" rel="noopener" style="color:inherit">Auf Strecke gehen</a> (PDF der Kampenwandbahn)</div>
-          <div><span>Geländeinfos</span>Verbindlich sind die Geländeblätter und Tafeln vor Ort (DHV-Geländedatenbank, Vereine).</div>
-        </div>
-        <p class="pg-note">Bergbahn-Zeiten aus Drittquellen (bahndampf.de, bergfex), Stand 11.12.2026 – vor der Anreise beim Betreiber prüfen.</p>`;
+        <table class="flight-table"><thead><tr><th>Bahn · Startplätze</th>${dayHead.map((h) => `<th>${escapeHtml(h)}</th>`).join("")}<th>Saison &amp; Quelle</th></tr></thead>
+        <tbody>${rows}<tr><td><b>Ohne Bahn (Hike &amp; Fly)</b><br><small class="pg-note">${escapeHtml(foot)}</small></td><td class="bahn-cell" colspan="3">Aufstieg zu Fuß, immer möglich</td><td></td></tr></tbody></table>
+        <p class="pg-note" style="margin-top:6px;">* geschätzt: Zeitraum oder Uhrzeit nicht genau veröffentlicht, aus Vorjahr und Drittquellen abgeleitet. Bei Sturm oder Gewitter stehen die Bahnen auch in der Saison. Stand 11.12.2026 – vor der Anreise beim Betreiber prüfen.</p>
+        <div class="pg-facts" style="grid-template-columns: repeat(3, minmax(0,1fr)); margin-top:16px; gap: 14px 24px;">
+          <div><span>Hochfelln · Naturschutz</span>Westen: unter Grathöhe begrenzt die Materialseilbahn, darüber nur mit deutlicher Überhöhung. Osten: Strohnschneid nicht überfliegen, mind. 300 m über dem Gelände. Süden: Gröhrkopf und Haaralmschneid mind. 200 m hoch, nur 10–14 Uhr. Keine Konturenflüge an den Startplätzen.</div>
+          <div><span>Hochfelln · Landen</span>Landeplatz ca. 6 km entfernt, mit genug Höhe wegfliegen. Im Seilbahntal keine Landeplätze; Notlandeplätze im Tal westlich: Kohlstatt, Sommerau, Pattenberg. Mit Lawinensprengbahnen rechnen.</div>
+          <div><span>Kampenwand</span><a href="https://www.kampenwand.de/_Resources/Persistent/e/7/9/f/e79f54af8b2a9e2b1746eb0b520ebd78d1431803/Landeplatz.pdf" target="_blank" rel="noopener" style="color:inherit">Landeplatz</a> · <a href="https://www.kampenwand.de/_Resources/Persistent/d/2/1/b/d21b851bafcdccc3b55af11b77c7c870f3131f76/Auf%20Strecke%20gehen.pdf" target="_blank" rel="noopener" style="color:inherit">Auf Strecke gehen</a> (PDF der Kampenwandbahn). Verbindlich sind die Geländeblätter und Tafeln vor Ort.</div>
+        </div>`;
     }
 
     async function loadParagliding() {
       loadPgCockpit();
-      loadPgThermal().catch((e) => { console.error(e); document.getElementById("pgThermalPanel").innerHTML = `<p class="panel-label">Thermik &amp; Strecke</p><div class="empty-note">Gerade nicht verfügbar.</div>`; document.getElementById("pgEmagramPanel").innerHTML = `<p class="panel-label">Emagramm</p><div class="empty-note">Gerade nicht verfügbar.</div>`; });
+      loadPgThermal().catch((e) => { console.error(e); document.getElementById("pgThermalPanel").innerHTML = `<p class="panel-label">Thermik &amp; Strecke</p><div class="empty-note">Gerade nicht verfügbar.</div>`; });
       renderPgInfra();
 
-      const statsEl = document.getElementById("paraglidingStats");
-      const cards = {};
-      let pgDataShared = null;
-
-      // ---- Kennzahlen: Ampel, Thermikhöhe, Wind, Bewölkung nach Höhe ----
-      try {
-        const url = `${WEATHER_API}?latitude=${LOCATION.lat}&longitude=${LOCATION.lon}` +
-          `&hourly=boundary_layer_height,cloud_cover_low,cloud_cover_mid,cloud_cover_high,cloud_cover,wind_speed_10m,wind_speed_80m,wind_direction_10m,wind_speed_850hPa,wind_direction_850hPa,freezing_level_height,pressure_msl` +
-          `&daily=windspeed_10m_max,precipitation_sum,cloudcover_mean&timezone=Europe%2FBerlin&forecast_days=1`;
-        const foehnUrl = `${WEATHER_API}?latitude=${FOEHN_SOUTH.lat}&longitude=${FOEHN_SOUTH.lon}&hourly=pressure_msl&timezone=Europe%2FBerlin&forecast_days=1`;
-        const [data, foehnData] = await Promise.all([fetchJson(url), fetchJson(foehnUrl).catch(() => null)]);
-        const windMax = data.daily.windspeed_10m_max[0], precip = data.daily.precipitation_sum[0];
-        const good = windMax < 20 && precip < 1;
-
-        // Tagesmaximum der Grenzschichthöhe (~ erreichbare Thermikhöhe),
-        // nur Stunden 8-19 Uhr betrachtet (Nachtwerte sind für Thermik irrelevant).
-        const dayHours = data.hourly.time.map((t, i) => ({ t, i })).filter(({ t }) => {
-          const h = new Date(t).getHours();
-          return h >= 8 && h <= 19;
-        });
-        const blhValues = dayHours.map(({ i }) => data.hourly.boundary_layer_height[i]).filter(Number.isFinite);
-        const maxBlh = blhValues.length ? Math.max(...blhValues) : null;
-
-        const currentHourIdx = dayHours.find(({ t }) => new Date(t) >= new Date())?.i ?? dayHours[0]?.i ?? 0;
-        const windNow = data.hourly.wind_speed_10m[currentHourIdx];
-        const cloudLow = data.hourly.cloud_cover_low[currentHourIdx];
-        const cloudMid = data.hourly.cloud_cover_mid[currentHourIdx];
-        const cloudHigh = data.hourly.cloud_cover_high[currentHourIdx];
-        const windAloft = data.hourly.wind_speed_850hPa?.[currentHourIdx];
-        const windAloftDir = data.hourly.wind_direction_850hPa?.[currentHourIdx];
-        const freezingLevel = data.hourly.freezing_level_height?.[currentHourIdx];
-
-        cards.rating = `<div class="panel stat-card ${good ? "accent" : ""}"><p class="panel-label">Flugbedingungen</p>
-          <div class="stat-value" style="font-size:22px;">${good ? "Fliegbar" : "Eingeschränkt"}</div>
-          <p class="stat-meta">Wind bis ${Math.round(windMax)} km/h · Regen ${Math.round(precip * 10) / 10} mm</p></div>`;
-        cards.thermal = `<div class="panel stat-card"><p class="panel-label">Thermikhöhe (Schätzung)</p>
-          <div class="stat-value">${maxBlh !== null ? Math.round(maxBlh) : "–"}<span class="stat-unit">m</span></div>
-          <p class="stat-meta">Grenzschicht-Maximum, 8-19 Uhr</p></div>`;
-        cards.wind = `<div class="panel stat-card"><p class="panel-label">Wind Grassau jetzt</p>
-          <div class="stat-value">${Number.isFinite(windNow) ? Math.round(windNow) : "–"}<span class="stat-unit">km/h</span></div>
-          <p class="stat-meta">10 m über Grund</p></div>`;
-        cards.cloud = `<div class="panel stat-card"><p class="panel-label">Bewölkung jetzt</p>
-          <div class="stat-value" style="font-size:18px;">${Math.round(cloudLow)}/${Math.round(cloudMid)}/${Math.round(cloudHigh)}<span class="stat-unit">%</span></div>
-          <p class="stat-meta">Tief / Mittel / Hoch</p></div>`;
-        cards.windAloft = `<div class="panel stat-card"><p class="panel-label">Wind in der Höhe</p>
-          <div class="stat-value">${Number.isFinite(windAloft) ? Math.round(windAloft) : "–"}<span class="stat-unit">km/h</span></div>
-          <p class="stat-meta">ca. 1.500 m${Number.isFinite(windAloftDir) ? ` · aus ${compassLabel(windAloftDir)}` : ""}</p></div>`;
-        cards.freezing = `<div class="panel stat-card"><p class="panel-label">Nullgradgrenze</p>
-          <div class="stat-value">${Number.isFinite(freezingLevel) ? Math.round(freezingLevel).toLocaleString("de-DE") : "–"}<span class="stat-unit">m</span></div>
-          <p class="stat-meta">Höhe über Meer</p></div>`;
-
-        const stampEl = document.getElementById("paraglidingStamp");
-        if (stampEl) stampEl.textContent = `Stand: ${new Date().toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" })} Uhr`;
-
-        // ---- Föhn-Heuristik ----
-        const foehn = deriveFoehnIndicator(data.hourly, foehnData);
-        document.getElementById("paraglidingFoehnPanel").innerHTML = `
-          <p class="panel-label">Föhn-Heuristik (unvalidiert)</p>
-          <div class="stat-value" style="font-size:18px;">${escapeHtml(foehn.label)}</div>
-          <p class="stat-meta">${escapeHtml(foehn.hint)}</p>
-        `;
-
-        // ---- Wind im Tagesverlauf (9/12/15/18 Uhr) ----
-        const todayStr = data.hourly.time[currentHourIdx]?.slice(0, 10) ?? new Date().toISOString().slice(0, 10);
-        const todayHours = data.hourly.time.map((t, i) => ({ t, i })).filter(({ t }) => t.startsWith(todayStr));
-        const flyingSlots = [9, 12, 15, 18].map((hour) => {
-          const found = todayHours.find(({ t }) => Number(t.slice(11, 13)) === hour);
-          if (!found) return null;
-          const i = found.i;
-          return {
-            hour,
-            wind10: Math.round(data.hourly.wind_speed_10m[i]),
-            wind80: Math.round(data.hourly.wind_speed_80m[i]),
-            dir: compassLabel(data.hourly.wind_direction_10m[i]),
-            cloud: Math.round(data.hourly.cloud_cover[i]),
-          };
-        }).filter(Boolean);
-        document.getElementById("paraglidingWindTablePanel").innerHTML = `
-          <p class="panel-label">Wind im Tagesverlauf</p>
-          ${flyingSlots.length ? `
-            <table class="flight-table"><thead><tr><th>Zeit</th><th style="text-align:right">Wind 10 m</th><th style="text-align:right">Wind 80 m</th><th style="text-align:right">Bewölkung</th></tr></thead>
-            <tbody>${flyingSlots.map((s) => `<tr><td>${s.hour}:00</td><td class="num-cell">${s.wind10} km/h ${s.dir}</td><td class="num-cell">${s.wind80} km/h</td><td class="num-cell">${s.cloud}%</td></tr>`).join("")}</tbody></table>
-          ` : `<div class="empty-note">Keine Daten für heute.</div>`}
-        `;
-      } catch (error) {
-        console.error(error);
-        document.getElementById("paraglidingFoehnPanel").innerHTML = `<p class="panel-label">Föhn-Heuristik (unvalidiert)</p><div class="empty-note">Gerade nicht verfügbar.</div>`;
-        document.getElementById("paraglidingWindTablePanel").innerHTML = `<p class="panel-label">Wind im Tagesverlauf</p><div class="empty-note">Gerade nicht verfügbar.</div>`;
-      }
-      const pgLabels = ["Flugbedingungen", "Thermikhöhe", "Wind Grassau", "Bewölkung", "Wind in der Höhe", "Nullgradgrenze"];
-      statsEl.innerHTML = [cards.rating, cards.thermal, cards.wind, cards.cloud, cards.windAloft, cards.freezing]
-        .map((c, i) => c || `<div class="panel stat-card"><p class="panel-label">${pgLabels[i]}</p><div class="empty-note">Gerade nicht verfügbar</div></div>`).join("");
-
-      // ---- Paraglidable 10-Tage-Gitter (Daten auch für Wochenend-Ausblick genutzt) ----
-      try {
-        const data = await fetchJson(`${RUDI_WORKER}/paraglidable`, { headers: { Accept: "application/json" } });
-        pgDataShared = data;
+      // ---- Paraglidable 10-Tage-Ausblick ----
+      fetchJson(`${RUDI_WORKER}/paraglidable`, { headers: { Accept: "application/json" } }).then((data) => {
         document.getElementById("paraglidableChartPanel").innerHTML = `
-          <p class="panel-label">Paraglidable · 10-Tage-Fliegbarkeit (nächste Startplätze)</p>
+          <p class="panel-label">Paraglidable · 10-Tage-Ausblick</p>
           ${renderParaglidableChart(data)}
         `;
-      } catch (error) {
+      }).catch((error) => {
         console.error(error);
-        document.getElementById("paraglidableChartPanel").innerHTML = `<p class="panel-label">Paraglidable · 10-Tage-Fliegbarkeit</p><div class="empty-note">Gerade nicht verfügbar.</div>`;
-      }
+        document.getElementById("paraglidableChartPanel").innerHTML = `<p class="panel-label">Paraglidable · 10-Tage-Ausblick</p><div class="empty-note">Gerade nicht verfügbar.</div>`;
+      });
 
-      document.getElementById("paraglidingWeekendPanel").innerHTML = `
-        <p class="panel-label">Wochenend-Ausblick · Hochplatte</p>
-        ${renderParaglidingWeekend(pgDataShared)}
-      `;
-
-      // ---- Live-Windstationen ----
-      try {
-        const data = await fetchJson(`${RUDI_WORKER}/holfuy`, { headers: { Accept: "application/json" } });
-        const stations = (data.stations || []).filter((s) => !s.error && s.wind !== null && s.wind !== undefined);
-        if (!stations.length) throw new Error("keine Stationen");
-        document.getElementById("paraglidingStationsPanel").innerHTML = `
-          <p class="panel-label">Live-Windmessungen (Startplätze)</p>
-          <table class="flight-table"><thead><tr><th>Station</th><th style="text-align:right">Wind</th><th style="text-align:right">Böen</th></tr></thead>
-          <tbody>${stations.map((s) => `<tr><td>${escapeHtml(s.label || "Station")}</td><td class="num-cell">${s.wind} km/h</td><td class="num-cell">${s.gust ?? "-"} km/h</td></tr>`).join("")}</tbody></table>
-        `;
-      } catch (error) {
-        document.getElementById("paraglidingStationsPanel").innerHTML = `<p class="panel-label">Live-Windmessungen (Startplätze)</p><div class="empty-note">Gerade nicht verfügbar.</div>`;
-      }
-
-      // ---- DHV-Wetterbericht Nordalpen: Headliner + strukturierte Tage ----
-      try {
-        const data = await fetchJson(`${RUDI_WORKER}/dhv/nordalpen`, { headers: { Accept: "application/json" } });
+      // ---- DHV-Wetterbericht Nordalpen ----
+      fetchJson(`${RUDI_WORKER}/dhv/nordalpen`, { headers: { Accept: "application/json" } }).then((data) => {
         const days = data.days || [];
-        const headlinerWrap = document.getElementById("dhvHeadlinerWrap");
-
-        if (days.length) {
-          const today = days[0];
-          const upcoming = days.slice(1, 5);
-          headlinerWrap.innerHTML = `
-            <div class="dhv-headliner">
-              <p class="dhv-headliner-eyebrow">DHV Nordalpen · ${escapeHtml(today.weekday)}. ${escapeHtml(today.date)}</p>
-              <p class="dhv-headliner-title">${escapeHtml(today.headline)}</p>
-              <p class="dhv-headliner-desc">${escapeHtml(today.description)}</p>
-              <div class="dhv-headliner-meta">
-                ${today.thermik ? `<div><span>Thermik</span>${escapeHtml(today.thermik)}</div>` : ""}
-                <div><span>Wind</span>${escapeHtml(today.wind)}</div>
-              </div>
-              ${upcoming.length ? `<div class="dhv-strip">${upcoming.map((d) => `
-                <div class="dhv-strip-day">
-                  <div class="dhv-strip-date">${escapeHtml(d.weekday)}. ${escapeHtml(d.date.slice(0, 5))}</div>
-                  <div class="dhv-strip-headline">${escapeHtml(d.headline)}</div>
-                  ${d.thermik ? `<div class="dhv-strip-line">Thermik: ${escapeHtml(d.thermik)}</div>` : ""}
-                  <div class="dhv-strip-line">Wind: ${escapeHtml(d.wind)}</div>
-                </div>
-              `).join("")}</div>` : ""}
-            </div>
-          `;
-        } else {
-          headlinerWrap.innerHTML = "";
-        }
-
         const dayCardsHtml = days.length
           ? days.map((d) => `
               <div class="dhv-day-card">
@@ -2747,27 +2671,25 @@
               </div>
             `).join("")
           : `<div class="report-text">${escapeHtml(data.text)}</div>`;
-
         document.getElementById("dhvNordalpenPanel").innerHTML = `
-          <p class="panel-label">DHV-Wetterbericht · Nordalpen · alle Tage</p>
+          <p class="panel-label">DHV-Wetterbericht · Nordalpen</p>
           ${dayCardsHtml}
           <p class="report-meta">${data.stand ? `Stand: ${escapeHtml(data.stand)}` : ""}${data.naechsteAktualisierung ? ` · Nächste Aktualisierung: ${escapeHtml(data.naechsteAktualisierung)}` : ""}</p>
         `;
-      } catch (error) {
+      }).catch(() => {
         document.getElementById("dhvNordalpenPanel").innerHTML = `<p class="panel-label">DHV-Wetterbericht · Nordalpen</p><div class="empty-note">Gerade nicht verfügbar.</div>`;
-      }
+      });
 
       // ---- DWD-Segelflugwetter ----
-      try {
-        const data = await fetchJson(`${RUDI_WORKER}/dwd/segelflugwetter`, { headers: { Accept: "application/json" } });
+      fetchJson(`${RUDI_WORKER}/dwd/segelflugwetter`, { headers: { Accept: "application/json" } }).then((data) => {
         document.getElementById("dwdSegelflugPanel").innerHTML = `
           <p class="panel-label">DWD-Segelflugwetter · Süddeutschland/Alpen</p>
           <div class="report-text">${escapeHtml(data.text)}</div>
           <p class="report-meta">Quelle: ${escapeHtml(data.source)}</p>
         `;
-      } catch (error) {
+      }).catch(() => {
         document.getElementById("dwdSegelflugPanel").innerHTML = `<p class="panel-label">DWD-Segelflugwetter · Süddeutschland/Alpen</p><div class="empty-note">Gerade nicht verfügbar.</div>`;
-      }
+      });
     }
 
     // ---------------------------------------------------------------
