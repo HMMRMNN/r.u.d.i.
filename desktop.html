@@ -2294,6 +2294,7 @@
       if (!site.dirs) return { c: "none", why: `Wind ${wind}` };
       const off = Math.min(...site.dirs.map((sec) => angleDiffToSector(h.dir, sec)));
       if (h.wind < 5) return { c: h.gust > 25 ? "warn" : "good", why: `Schwachwind ${wind}` };
+      if (off > 60) return { c: "bad", why: `Rücken-/Seitenwind ${wind}` };
       if (off > 30 && h.wind >= 8) return { c: "bad", why: `Wind passt nicht ${wind}` };
       if (off > 0 || h.wind > 20 || h.gust > 30) return { c: "warn", why: `grenzwertig ${wind}` };
       if (h.wind850 !== null && h.wind850 > 40) return { c: "warn", why: `starker Höhenwind ${Math.round(h.wind850)} km/h` };
@@ -2483,8 +2484,8 @@
       const idx = (d, h) => H.time.indexOf(`${d}T${String(h).padStart(2, "0")}:00`);
       const rows = days.map((d, di) => {
         const hrs = [11, 12, 13, 14, 15, 16].map((h) => idx(d, h)).filter((i) => i >= 0);
-        const i14 = idx(d, 14), i13 = idx(d, 13);
-        const base = Math.round((VALLEY_ELEV + 125 * (H.temperature_2m[i14] - H.dew_point_2m[i14])) / 50) * 50;
+        const i13 = idx(d, 13);
+        const base = Math.round((VALLEY_ELEV + 125 * (H.temperature_2m[i13] - H.dew_point_2m[i13])) / 50) * 50;
         const blh = Math.max(...hrs.map((i) => H.boundary_layer_height[i] ?? 0));
         const top = Math.round((VALLEY_ELEV + blh) / 50) * 50;
         const lapse = ((H.temperature_850hPa[i13] - H.temperature_700hPa[i13]) / (H.geopotential_height_700hPa[i13] - H.geopotential_height_850hPa[i13])) * 100;
@@ -2513,7 +2514,7 @@
       }).join("");
       document.getElementById("pgThermalPanel").innerHTML = `<p class="panel-label">Thermik &amp; Strecke · Grassau</p>
         <table class="flight-table"><thead><tr><th>Tag</th><th style="text-align:right">Wolkenbasis</th><th style="text-align:right">Thermik bis</th><th style="text-align:right">Gradient 850–700</th><th style="text-align:right">Wind 1500 / 3000 m</th><th style="text-align:right">Sonne</th><th>Einschätzung</th></tr></thead><tbody>${rows}</tbody></table>
-        <p class="pg-note" style="margin-top:8px;">Basis aus Taupunktdifferenz um 14 Uhr (Tal, 540 m), Thermikobergrenze aus der Grenzschichthöhe, Gradient ab 0,65 °/100 m gilt als gut. Wind in km/h um 13 Uhr. Einfache Regel, Modellwerte (Open-Meteo).</p>`;
+        <p class="pg-note" style="margin-top:8px;">Basis aus Taupunktdifferenz um 13 Uhr (Tal, 540 m), Thermikobergrenze aus der Grenzschichthöhe, Gradient ab 0,65 °/100 m gilt als gut. Wind in km/h um 13 Uhr. Einfache Regel, Modellwerte (Open-Meteo).</p>`;
       renderEmagram(H, days, 0);
       document.querySelectorAll("#pgThermalPanel tr[data-day]").forEach((tr) => { tr.style.cursor = "pointer"; tr.addEventListener("click", () => renderEmagram(H, days, Number(tr.dataset.day))); });
     }
