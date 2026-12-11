@@ -2,3 +2,13 @@
 **R**adar, **U**pdates, **D**isplay &ndash; **I**nfotafel
 
 Sammlung statischer HTML-Seiten (800&times;480, schwarz/wei&szlig; optimiert) f&uuml;r ein E-Ink-Display (TRMNL DIY Kit / Waveshare 7.5").
+
+## Datenquellen & Lizenzen
+
+- **Flugdaten** (Flugradar, Militär, Flying Bulls, Übersicht, Telegram-Meldungen): [adsb.lol](https://adsb.lol), bereitgestellt unter der [Open Database License (ODbL) 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Alle Seiten und Meldungen mit diesen Daten tragen einen entsprechenden Hinweis.
+- **Flying-Bulls-Archiv** (`https://rudi.marvinradar.workers.dev/flyingbulls/archive`): eine aus den adsb.lol-Positionen abgeleitete Datenbank. Sie steht ebenfalls unter der **ODbL 1.0** und ist offen als JSON abrufbar. Ältere Einträge stammen zum Teil aus dem [OpenSky Network](https://opensky-network.org).
+- **Routen und Flugzeugdaten:** [adsbdb.com](https://www.adsbdb.com).
+- **Flugzeugsymbole:** [tar1090](https://github.com/wiedehopf/tar1090), GPL-2.0 oder später, siehe `vendor/tar1090/`.
+- **Lawinenlage und Messstationen:** Lawinenwarndienst Bayern und Lawinenwarndienst Tirol über [avalanche.report](https://avalanche.report) (EAWS).
+- **Wetter:** [Open-Meteo](https://open-meteo.com), Deutscher Wetterdienst.
+- **Webcams:** [terra-hd.com](https://terra-hd.com).

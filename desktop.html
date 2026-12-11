@@ -485,6 +485,27 @@
   .fb-pill { font-family: var(--mono); font-size: 9px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-soft); }
   .fb-pill.airborne { color: var(--brick); }
   .fb-aircraft-cell { display: flex; gap: 10px; align-items: center; }
+  /* ---- Gleitschirm-Cockpit ---- */
+  .pg-cockpit { display: grid; grid-template-columns: minmax(0, 1fr) 420px; gap: var(--gutter); align-items: stretch; }
+  .pg-map-shell { height: 560px; }
+  .pg-side { display: flex; flex-direction: column; gap: 10px; padding-bottom: 0; }
+  .pg-hours { display: grid; grid-template-columns: repeat(10, 1fr); gap: 4px; }
+  .pg-hours button { font-family: var(--mono); font-size: 11px; padding: 4px 0; border-radius: 6px; border: 1px solid var(--line-soft); background: var(--bg); cursor: pointer; }
+  .pg-hours button.active { background: var(--ink); color: var(--accent-ink); border-color: var(--ink); }
+  .pg-site-row { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: .6rem; background: var(--panel); cursor: pointer; margin-bottom: 6px; }
+  .pg-site-row.active { box-shadow: 0 0 0 1px var(--ink) inset; }
+  .pg-site-row .pg-dot { width: 14px; height: 14px; border-radius: 50%; flex-shrink: 0; }
+  .pg-site-row b { font-size: 13px; font-weight: 600; display: block; }
+  .pg-site-row small { font-family: var(--mono); font-size: 11px; color: var(--ink-soft); }
+  .pg-c-good { background: #2f8a55; } .pg-c-warn { background: #e0a800; } .pg-c-bad { background: #d6452f; } .pg-c-none { background: #b0b0b0; } .pg-c-off { background: #e6e6e6; }
+  .pg-strip { display: grid; grid-template-columns: 90px repeat(10, minmax(0, 1fr)); gap: 3px; align-items: stretch; font-family: var(--mono); font-size: 11px; }
+  .pg-strip .pg-cell { border-radius: 4px; padding: 4px 2px; text-align: center; line-height: 1.25; color: #000; }
+  .pg-strip .pg-cell.pg-c-good, .pg-strip .pg-cell.pg-c-bad { color: #fff; }
+  .pg-strip .pg-head { color: var(--ink-soft); text-align: center; }
+  .pg-facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 18px; margin: 12px 0; font-size: 13px; }
+  .pg-facts span { display: block; font-family: var(--mono); font-size: 9px; letter-spacing: .04em; text-transform: uppercase; color: var(--ink-soft); }
+  .pg-note { font-family: var(--mono); font-size: 11px; color: var(--ink-soft); line-height: 1.5; }
+  .pg-site-label { font-family: var(--mono); font-size: 11px; color: var(--ink); background: none; border: none; box-shadow: none; padding: 0; }
   .pg-pilot-idx { width: 28px; height: 28px; border-radius: 999px; background: var(--ink); color: var(--accent-ink); flex-shrink: 0;
     display: flex; align-items: center; justify-content: center; font-family: var(--mono); font-size: 11px; }
   .pg-site-label { font-family: var(--mono); font-size: 11px; color: var(--ink); background: none; border: none; box-shadow: none; padding: 0; }
@@ -499,6 +520,7 @@
   .webcam-panel { padding: 0; overflow: hidden; width: min(100%, calc((100vh - 320px) * 16 / 9)); min-width: 640px; }
   .webcam-img { width: 100%; height: auto; display: block; aspect-ratio: 16 / 9; object-fit: cover; background: var(--panel); }
 
+  .footer-note a { color: inherit; }
   .footer-note { margin-top: 40px; font-family: var(--mono); font-size: 11px; letter-spacing: .05em; text-transform: uppercase; color: var(--ink); border-top: 1px solid var(--line); padding-top: 16px; }
 
   /* ---- Kacheln: hellgrau und gerundet wie die Bildkacheln bei H&S ---- */
@@ -545,7 +567,6 @@
         <button class="nav-item" data-page="wetterlage">Wetterlage &amp; Fronten</button>
         <button class="nav-item" data-page="chiemsee">Chiemsee</button>
         <button class="nav-item" data-page="paragliding">Gleitschirm</button>
-        <button class="nav-item" data-page="pglive">Gleitschirm Live</button>
         <button class="nav-item" data-page="snow">Schneebericht</button>
         <button class="nav-item" data-page="warnings">Wetterwarnung</button>
       </nav>
@@ -597,6 +618,7 @@
           <div class="panel stat-card"><p class="panel-label">Besondere Flugzeuge</p><div class="empty-note">Lädt…</div></div>
           <div class="panel stat-card"><p class="panel-label">Flying Bulls</p><div class="empty-note">Lädt…</div></div>
         </div>
+        <p class="footer-note">Flugdaten in „Besondere Flugzeuge“ und „Flying Bulls“: <a href="https://adsb.lol" target="_blank" rel="noopener">adsb.lol</a>, <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">ODbL 1.0</a>.</p>
       </section>
 
       <!-- ======================= FLUGRADAR ======================= -->
@@ -631,6 +653,7 @@
             <div class="flight-strip" id="flightStrip"><div class="empty-note">Lädt…</div></div>
           </div>
         </div>
+        <p class="footer-note">Flugdaten: <a href="https://adsb.lol" target="_blank" rel="noopener">adsb.lol</a>, bereitgestellt unter der <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">Open Database License (ODbL) 1.0</a>. Routen: adsbdb.com.</p>
       </section>
 
       <!-- ======================= MILITÄR ======================= -->
@@ -658,6 +681,7 @@
             </div>
           </div>
         </div>
+        <p class="footer-note">Flugdaten: <a href="https://adsb.lol" target="_blank" rel="noopener">adsb.lol</a>, bereitgestellt unter der <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">Open Database License (ODbL) 1.0</a>.</p>
       </section>
 
       <!-- ======================= FLYING BULLS ======================= -->
@@ -687,6 +711,7 @@
           <p class="panel-label">Archiv · abgeschlossene Flüge</p>
           <div id="fbArchive"><div class="empty-note">Lädt…</div></div>
         </div>
+        <p class="footer-note">Flugdaten: <a href="https://adsb.lol" target="_blank" rel="noopener">adsb.lol</a>, bereitgestellt unter der <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">Open Database License (ODbL) 1.0</a>. Das daraus erstellte Flug-Archiv steht ebenfalls unter der ODbL; ältere Flüge zum Teil aus dem OpenSky Network.</p>
       </section>
 
       <!-- ======================= WETTER ======================= -->
@@ -767,7 +792,7 @@
       <!-- ======================= WEBCAM STAFFN-ALM ======================= -->
       <section class="page" id="page-webcam">
         <div class="page-head">
-          <div class="entry-title"><span class="spaced">Webcam Staffn-Alm</span><span class="caption">12</span></div>
+          <div class="entry-title"><span class="spaced">Webcam Staffn-Alm</span><span class="caption">11</span></div>
           <div class="intro">
             <div class="c4"><h1 class="t-head">Webcam Staffn-Alm</h1><p class="t-sub">terra-hd Fotowebcam</p></div>
             <div class="c5 caption"><p>Blick von der Staffn-Alm ins Achental mit Marquartstein, Hochgern und Hochfelln. Neues Bild alle 15 Minuten.</p></div>
@@ -783,7 +808,7 @@
       <!-- ======================= WEBCAM ZEPPELINHÖHE ======================= -->
       <section class="page" id="page-webcamZeppelin">
         <div class="page-head">
-          <div class="entry-title"><span class="spaced">Webcam Zeppelinhöhe</span><span class="caption">13</span></div>
+          <div class="entry-title"><span class="spaced">Webcam Zeppelinhöhe</span><span class="caption">12</span></div>
           <div class="intro">
             <div class="c4"><h1 class="t-head">Webcam Zeppelinhöhe</h1><p class="t-sub">terra-hd Fotowebcam</p></div>
             <div class="c5 caption"><p>Blick von der Zeppelinhöhe über Grassau im Achental, im Hintergrund das Bergener Moos.</p></div>
@@ -799,7 +824,7 @@
       <!-- ======================= WEBCAM REIFINGER SEE ======================= -->
       <section class="page" id="page-webcamReifinger">
         <div class="page-head">
-          <div class="entry-title"><span class="spaced">Webcam Reifinger See</span><span class="caption">14</span></div>
+          <div class="entry-title"><span class="spaced">Webcam Reifinger See</span><span class="caption">13</span></div>
           <div class="intro">
             <div class="c4"><h1 class="t-head">Webcam Reifinger See</h1><p class="t-sub">terra-hd Fotowebcam</p></div>
             <div class="c5 caption"><p>Blick über den Reifinger See nach Südosten ins Achental, im Hintergrund der Schnappen.</p></div>
@@ -836,11 +861,39 @@
         <div class="page-head">
           <div class="entry-title"><span class="spaced">Gleitschirm</span><span class="caption">08</span></div>
           <div class="intro">
-            <div class="c4"><h1 class="t-head">Gleitschirm &amp; Segelflug</h1><p class="t-sub">Paraglidable · Holfuy · Open-Meteo · DHV · DWD</p></div>
-            <div class="c5 caption"><p>Flugbedingungen, Thermik und der Wochenend-Ausblick für die Hochplatte.</p></div>
+            <div class="c4"><h1 class="t-head">Gleitschirm &amp; Segelflug</h1><p class="t-sub">Startplätze · Thermik · Strecke</p></div>
+            <div class="c5 caption"><p>Startplatz-Ampel für heute bis übermorgen, Live-Wind, Thermik und Streckenflug, Emagramm, Bergbahnen und Regeln rund um Grassau.</p></div>
             <div class="push caption"><span id="paraglidingStamp">Stand: lädt…</span></div>
           </div>
         </div>
+
+        <!-- Startplatz-Ampel -->
+        <div class="pg-cockpit">
+          <div class="panel live-map-shell pg-map-shell">
+            <div id="pgSiteMap" class="live-map"></div>
+            <div class="live-map-legend">
+              <span><span class="legend-swatch" style="background:#2f8a55"></span>passt</span>
+              <span><span class="legend-swatch" style="background:#e0a800"></span>grenzwertig</span>
+              <span><span class="legend-swatch" style="background:#d6452f"></span>nicht fliegbar</span>
+              <span><span class="legend-swatch" style="background:#b0b0b0"></span>ohne Startrichtung</span>
+              <span>▲ Live-Wind</span>
+            </div>
+          </div>
+          <div class="panel pg-side">
+            <p class="panel-label">Startplatz-Ampel</p>
+            <div class="map-steps" id="pgDaySteps"></div>
+            <div class="pg-hours" id="pgHourSteps"></div>
+            <div id="pgSiteList"><div class="empty-note">Lädt…</div></div>
+            <p class="panel-label" style="margin-top:6px;">In der Luft · OGN, 15 km um Grassau (<span id="pgPilotCount">0</span>)</p>
+            <div id="pgPilotList"><div class="empty-note">Lädt…</div></div>
+          </div>
+        </div>
+        <div class="panel" id="pgSiteDetail"><p class="panel-label">Startplatz</p><div class="empty-note">Startplatz auf der Karte oder in der Liste wählen.</div></div>
+        <div class="grid" style="grid-template-columns: 3fr 2fr; align-items:start;">
+          <div class="panel" id="pgThermalPanel"><p class="panel-label">Thermik &amp; Strecke</p><div class="empty-note">Lädt…</div></div>
+          <div class="panel" id="pgEmagramPanel"><p class="panel-label">Emagramm</p><div class="empty-note">Lädt…</div></div>
+        </div>
+        <div class="panel" id="pgInfraPanel"><p class="panel-label">Bergbahnen, Landeplätze &amp; Regeln</p><div class="empty-note">Lädt…</div></div>
 
         <div class="grid overview-grid" id="paraglidingStats" style="grid-template-columns: repeat(6, 1fr);">
           <div class="panel stat-card"><p class="panel-label">Flugbedingungen</p><div class="empty-note">Lädt…</div></div>
@@ -877,35 +930,13 @@
             <div class="empty-note">Lädt…</div>
           </div>
         </div>
-      </section>
-
-      <!-- ======================= GLEITSCHIRM LIVE ======================= -->
-      <section class="page" id="page-pglive">
-        <div class="page-head">
-          <div class="entry-title"><span class="spaced">Gleitschirm Live</span><span class="caption">09</span></div>
-          <div class="intro">
-            <div class="c4"><h1 class="t-head">Gleitschirm Live</h1><p class="t-sub">Open Glider Network</p></div>
-            <div class="c5 caption"><p>Wer gerade im Umkreis von 15 km um Grassau in der Luft ist: Position, Höhe und Steigen aus dem OGN-Tracking. Aktualisiert jede Minute.</p></div>
-            <div class="push caption"><span id="pgliveStamp">Stand: lädt…</span></div>
-          </div>
-        </div>
-        <div class="fb-layout">
-          <div class="panel live-map-shell fb-map-shell">
-            <div id="pgliveMap" class="live-map"></div>
-            <div class="live-map-legend" id="pgliveLegend">Lädt…</div>
-          </div>
-          <div class="panel fb-status-wrap">
-            <p class="panel-label">Piloten in der Luft (<span id="pgliveCount">0</span>)</p>
-            <div class="flight-strip" id="pgliveList"><div class="empty-note">Lädt…</div></div>
-          </div>
-        </div>
-        <p class="footer-note">Daten: Open Glider Network · nur Tracker, die als Gleitschirm gemeldet sind und sich bewegen · Dreiecke sind Startplätze.</p>
+        <p class="footer-note">Wind-Vorhersage: Open-Meteo (ICON) · Live-Wind: Holfuy, LWD Tirol · Piloten: Open Glider Network · Startplatzdaten mit Quelle je Platz, verbindlich sind die Geländeblätter vor Ort.</p>
       </section>
 
       <!-- ======================= SCHNEE ======================= -->
       <section class="page" id="page-snow">
         <div class="page-head">
-          <div class="entry-title"><span class="spaced">Schneebericht</span><span class="caption">10</span></div>
+          <div class="entry-title"><span class="spaced">Schneebericht</span><span class="caption">09</span></div>
           <div class="intro">
             <div class="c4"><h1 class="t-head">Schneebericht</h1><p class="t-sub">Skitour &amp; Freeride</p></div>
             <div class="c5 caption"><p>Lawinenlage der Warndienste Bayern und Tirol, Tourenwetter am Berg, Messstationen und Schneehöhen rund um Grassau.</p></div>
@@ -935,7 +966,7 @@
       <!-- ======================= WARNUNGEN ======================= -->
       <section class="page" id="page-warnings">
         <div class="page-head">
-          <div class="entry-title"><span class="spaced">Wetterwarnung</span><span class="caption">11</span></div>
+          <div class="entry-title"><span class="spaced">Wetterwarnung</span><span class="caption">10</span></div>
           <div class="intro">
             <div class="c4"><h1 class="t-head">Wetterwarnung</h1><p class="t-sub">DWD · Landkreis Traunstein</p></div>
             <div class="c5 caption"><p>Amtliche DWD-Warnungen für den Landkreis Traunstein.</p></div>
@@ -948,7 +979,7 @@
       <!-- ======================= PIZZA ======================= -->
       <section class="page" id="page-pizza">
         <div class="page-head">
-          <div class="entry-title"><span class="spaced">Pizza-Bilanz</span><span class="caption">15</span></div>
+          <div class="entry-title"><span class="spaced">Pizza-Bilanz</span><span class="caption">14</span></div>
           <div class="intro">
             <div class="c4"><h1 class="t-head">Pizza-Bilanz</h1><p class="t-sub">Rennrad · intervals.icu</p></div>
             <div class="c5 caption"><p>Was die Radfahrten diesen Monat verbrannt haben, umgerechnet in Pizzastücke.</p></div>
@@ -961,7 +992,7 @@
       <!-- ======================= TRAINING ======================= -->
       <section class="page" id="page-training">
         <div class="page-head">
-          <div class="entry-title"><span class="spaced">Training</span><span class="caption">16</span></div>
+          <div class="entry-title"><span class="spaced">Training</span><span class="caption">15</span></div>
           <div class="intro">
             <div class="c4"><h1 class="t-head">Training</h1><p class="t-sub">intervals.icu</p></div>
             <div class="c5 caption"><p>Radfahrten, Distanzen und der Fortschritt zum Jahresziel.</p></div>
@@ -1025,7 +1056,7 @@
         if (pageId === "flightradar" && liveMap) liveMap.invalidateSize();
         if (pageId === "flyingbulls" && fbMap) fbMap.invalidateSize();
         if (pageId === "military" && milMap) { milMap.invalidateSize(); if (milBounds) milMap.fitBounds(milBounds, { padding: [24, 24] }); }
-        if (pageId === "pglive" && pgMap) { pgMap.invalidateSize(); if (pgBounds) pgMap.fitBounds(pgBounds); }
+        if (pageId === "paragliding" && pgSiteMap) pgSiteMap.invalidateSize();
       });
       if (pageLoaders[pageId] && (forceRefresh || !pageLoaders[pageId].loaded)) {
         pageLoaders[pageId].loaded = true;
@@ -2220,7 +2251,335 @@
       `;
     }
 
+    // =================================================================
+    // Gleitschirm-Cockpit: Startplätze rund um Grassau mit Ampel je Stunde
+    // =================================================================
+    // Startrichtungen nur mit Beleg (siehe dirNote). Plätze ohne belegte
+    // Startrichtung bekommen Wind- und Wetterwerte, aber keine Ampel.
+    const PG_SITES = [
+      { id: "hochfelln", name: "Hochfelln Süd", lat: 47.762418, lon: 12.55931, elev: 1650, dirs: [[150, 240]], verified: false,
+        dirNote: "Startrichtung Süd abgeleitet aus dem Namen (Holfuy-Station „Hochfelln Süd“), Sektor angenommen – bitte bestätigen.",
+        bahn: "Hochfellnseilbahn (Bergen)", landing: "Bergen (Balsberg)", holfuy: 604 },
+      { id: "kampenwand", name: "Kampenwand Sonnenalm", lat: 47.755811, lon: 12.367497, elev: 1450, dirs: [[250, 335]], verified: true,
+        dirNote: "Startrichtung Westnordwest laut Startplatz-Info der Kampenwandbahn.", bahn: "Kampenwandbahn (Aschau)", landing: "Aschau",
+        links: [["Startplätze (PDF)", "https://www.kampenwand.de/_Resources/Persistent/9/a/1/1/9a11b6e1b8d0b77e3efa460eeecba48815c19dd3/Startpl%C3%A4tze.pdf"], ["Landeplatz (PDF)", "https://www.kampenwand.de/_Resources/Persistent/e/7/9/f/e79f54af8b2a9e2b1746eb0b520ebd78d1431803/Landeplatz.pdf"]] },
+      { id: "hirschenstein", name: "Kampenwand Hirschenstein", lat: 47.7590, lon: 12.3700, elev: 1400, dirs: [[315, 45]], verified: true,
+        dirNote: "Startrichtung Nord laut Startplatz-Info der Kampenwandbahn. Lage und Höhe ungefähr.", bahn: "Kampenwandbahn (Aschau)", landing: "Aschau",
+        links: [["Startplätze (PDF)", "https://www.kampenwand.de/_Resources/Persistent/9/a/1/1/9a11b6e1b8d0b77e3efa460eeecba48815c19dd3/Startpl%C3%A4tze.pdf"]] },
+      { id: "hochries-sued", name: "Hochries Süd", lat: 47.7456, lon: 12.2483, elev: 1550, dirs: [[170, 220]], verified: true,
+        dirNote: "Startrichtung Süd (170–220°) laut DHV-Geländegutachten 12/2024.", bahn: "Hochriesbahn (Samerberg)", landing: "Samerberg",
+        links: [["DHV-Gutachten (PDF)", "https://service.dhv.de/dbfiles/managed/gelaende/2025/01/hochries_sd_ga_12.12.2024.pdf"]] },
+      { id: "hochries-nord", name: "Hochries Nord", lat: 47.7470, lon: 12.2480, elev: 1530, dirs: [[315, 45]], verified: false,
+        dirNote: "Startrichtung Nord abgeleitet aus dem Namen, Sektor angenommen – bitte bestätigen.", bahn: "Hochriesbahn (Samerberg)", landing: "Samerberg" },
+      { id: "hochplatte", name: "Hochplatte", lat: 47.750874, lon: 12.404959, elev: 1550, dirs: null,
+        dirNote: "Startrichtung nicht belegt – bitte nachtragen.", bahn: "Hochplattenbahn (Marquartstein)", landing: "Wessner Hof (Marquartstein)", webcam: "webcam" },
+      { id: "unterberg", name: "Unterberghorn (Kössen)", lat: 47.62056, lon: 12.43611, elev: 1600, dirs: null,
+        dirNote: "Drei Startplätze je nach Windrichtung – Richtungen nicht belegt, bitte nachtragen.", bahn: "Gondelbahn Hochkössen", landing: "Talstation / Fliegerbar Kössen", holfuy: 1868 },
+      { id: "hochgern", name: "Hochgern", lat: 47.750351, lon: 12.515429, elev: 1700, dirs: null,
+        dirNote: "Hike & Fly, Startrichtung nicht belegt.", bahn: "keine (Aufstieg zu Fuß)", landing: "Unterwössen" },
+      { id: "geigelstein", name: "Geigelstein", lat: 47.70774, lon: 12.334315, elev: 1700, dirs: null,
+        dirNote: "Hike & Fly. Steinadler-Schutzzone: nicht durchfliegen, nur auf Grathöhe (~1700 m) überfliegen.", bahn: "keine (Aufstieg zu Fuß)", landing: "Schleching / Sachrang" },
+    ];
+    const PG_HOURS = [9, 10, 11, 12, 13, 14, 15, 16, 17, 18];
+    let pgState = { day: 0, hour: null, site: null, wx: null, sitesWx: [] };
+
+    function angleDiffToSector(deg, [a, b]) {
+      const inSector = a <= b ? deg >= a && deg <= b : deg >= a || deg <= b;
+      if (inSector) return 0;
+      const d = (x, y) => Math.min(Math.abs(x - y), 360 - Math.abs(x - y));
+      return Math.min(d(deg, a), d(deg, b));
+    }
+    function pgVerdict(site, h) {
+      if (!h) return { c: "off", why: "–" };
+      if (!h.isDay) return { c: "off", why: "Nacht" };
+      if (h.precip >= 0.2) return { c: "bad", why: `Regen ${h.precip.toFixed(1)} mm` };
+      if (h.visibility !== null && h.visibility < 1500) return { c: "bad", why: "Wolken/Nebel am Start" };
+      const wind = `${Math.round(h.wind)}/${Math.round(h.gust)} km/h ${compassLabel(h.dir)}`;
+      if (h.gust > 38 || h.wind > 28) return { c: "bad", why: `zu viel Wind ${wind}` };
+      if (!site.dirs) return { c: "none", why: `Wind ${wind}` };
+      const off = Math.min(...site.dirs.map((sec) => angleDiffToSector(h.dir, sec)));
+      if (h.wind < 5) return { c: h.gust > 25 ? "warn" : "good", why: `Schwachwind ${wind}` };
+      if (off > 60) return { c: "bad", why: `Rücken-/Seitenwind ${wind}` };
+      if (off > 30 && h.wind >= 8) return { c: "bad", why: `Wind passt nicht ${wind}` };
+      if (off > 0 || h.wind > 20 || h.gust > 30) return { c: "warn", why: `grenzwertig ${wind}` };
+      if (h.wind850 !== null && h.wind850 > 40) return { c: "warn", why: `starker Höhenwind ${Math.round(h.wind850)} km/h` };
+      return { c: "good", why: `passt ${wind}` };
+    }
+    function pgHourData(siteWx, dayIdx, hour) {
+      const t = siteWx.dayDates[dayIdx] + `T${String(hour).padStart(2, "0")}:00`;
+      const i = siteWx.hourly.time.indexOf(t);
+      if (i < 0) return null;
+      const H = siteWx.hourly;
+      return {
+        wind: H.wind_speed_10m[i] ?? 0, gust: H.wind_gusts_10m[i] ?? 0, dir: H.wind_direction_10m[i] ?? 0,
+        precip: H.precipitation[i] ?? 0, visibility: H.visibility ? H.visibility[i] : null, isDay: Boolean(H.is_day[i]),
+        wind850: H.wind_speed_850hPa ? H.wind_speed_850hPa[i] : null, cloudLow: H.cloud_cover_low ? H.cloud_cover_low[i] : null,
+      };
+    }
+
+    let pgSiteMap = null, pgSiteLayers = null, pgLiveLayer = null;
+    function pgSiteIcon(site, verdictClass, selected) {
+      const color = { good: "#2f8a55", warn: "#e0a800", bad: "#d6452f", none: "#b0b0b0", off: "#cfcfcf" }[verdictClass] || "#b0b0b0";
+      const size = selected ? 46 : 38, c = size / 2, r = c - 3;
+      const wedge = (a, b) => {
+        const p = (deg) => { const rad = ((deg - 90) * Math.PI) / 180; return `${(c + r * Math.cos(rad)).toFixed(1)},${(c + r * Math.sin(rad)).toFixed(1)}`; };
+        const span = (b - a + 360) % 360 || 360;
+        return `<path d="M${c},${c} L${p(a)} A${r},${r} 0 ${span > 180 ? 1 : 0} 1 ${p(b)} Z" fill="${color}" opacity="0.55"/>`;
+      };
+      const wedges = site.dirs ? site.dirs.map(([a, b]) => wedge(a, b)).join("") : "";
+      return L.divIcon({
+        className: "", iconSize: [size, size], iconAnchor: [c, c],
+        html: `<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">${wedges}<circle cx="${c}" cy="${c}" r="7" fill="${color}" stroke="${selected ? "#000" : "#fff"}" stroke-width="${selected ? 2 : 1.5}"/></svg>`,
+      });
+    }
+    function initPgSiteMap() {
+      if (pgSiteMap) return;
+      pgSiteMap = L.map("pgSiteMap", { attributionControl: true, zoomControl: false }).setView([47.72, 12.42], 10);
+      L.control.zoom({ position: "topright" }).addTo(pgSiteMap);
+      L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}", { maxZoom: 16, attribution: "Tiles &copy; Esri" }).addTo(pgSiteMap);
+      L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}", { maxZoom: 16 }).addTo(pgSiteMap);
+      pgLiveLayer = L.layerGroup().addTo(pgSiteMap);
+      pgSiteLayers = L.layerGroup().addTo(pgSiteMap);
+      pgSiteMap.fitBounds(L.latLngBounds(PG_SITES.map((s) => [s.lat, s.lon])).pad(0.15));
+    }
+    function windArrowIcon(dirDeg, speed, color = "#000") {
+      // Pfeil zeigt, wohin der Wind weht (Windrichtung + 180°)
+      return L.divIcon({ className: "", iconSize: [64, 22], iconAnchor: [11, 11],
+        html: `<div style="display:flex;align-items:center;gap:3px;font:600 11px var(--mono);color:${color};white-space:nowrap"><svg width="22" height="22" viewBox="0 0 22 22"><g transform="rotate(${(dirDeg ?? 0) + 180} 11 11)"><path d="M11 2 L16 15 L11 12 L6 15 Z" fill="${color}" stroke="#fff" stroke-width="1"/></g></svg>${speed !== null && speed !== undefined ? Math.round(speed) : "–"}</div>` });
+    }
+
+    function pgRenderAll() {
+      const { day, hour, sitesWx } = pgState;
+      if (!sitesWx.length) return;
+      // Tag-/Stundenknöpfe
+      document.querySelectorAll("#pgDaySteps button").forEach((b) => b.classList.toggle("active", Number(b.dataset.day) === day));
+      document.querySelectorAll("#pgHourSteps button").forEach((b) => b.classList.toggle("active", Number(b.dataset.hour) === hour));
+      // Karte + Liste
+      pgSiteLayers.clearLayers();
+      const rows = PG_SITES.map((site, k) => {
+        const v = pgVerdict(site, pgHourData(sitesWx[k], day, hour));
+        L.marker([site.lat, site.lon], { icon: pgSiteIcon(site, v.c, pgState.site === k), zIndexOffset: pgState.site === k ? 1000 : 0 })
+          .bindTooltip(`${escapeHtml(site.name)} · ${escapeHtml(v.why)}`, { direction: "top", offset: [0, -14] })
+          .on("click", () => { pgState.site = k; pgRenderAll(); })
+          .addTo(pgSiteLayers);
+        return `<div class="pg-site-row${pgState.site === k ? " active" : ""}" data-k="${k}"><span class="pg-dot pg-c-${v.c}"></span><div><b>${escapeHtml(site.name)}</b><small>${site.elev} m · ${escapeHtml(v.why)}</small></div></div>`;
+      }).join("");
+      const list = document.getElementById("pgSiteList");
+      list.innerHTML = rows;
+      list.querySelectorAll(".pg-site-row").forEach((el) => el.addEventListener("click", () => { pgState.site = Number(el.dataset.k); pgRenderAll(); }));
+      pgRenderDetail();
+    }
+
+    function pgRenderDetail() {
+      const el = document.getElementById("pgSiteDetail");
+      const k = pgState.site;
+      if (k === null) return;
+      const site = PG_SITES[k], wx = pgState.sitesWx[k];
+      const dayNames = wx.dayDates.map((d) => new Date(d + "T12:00").toLocaleDateString("de-DE", { weekday: "short", day: "2-digit", month: "2-digit" }));
+      const strip = wx.dayDates.map((d, di) => `<div class="pg-head" style="text-align:left">${escapeHtml(dayNames[di])}</div>` + PG_HOURS.map((h) => {
+        const hd = pgHourData(wx, di, h), v = pgVerdict(site, hd);
+        return `<div class="pg-cell pg-c-${v.c}" title="${escapeHtml(v.why)}">${hd ? `${Math.round(hd.wind)}<br>${hd.isDay ? compassLabel(hd.dir) : ""}` : "–"}</div>`;
+      }).join("")).join("");
+      const now = pgHourData(wx, pgState.day, pgState.hour);
+      const dirText = site.dirs ? site.dirs.map(([a, b]) => `${a}–${b}°`).join(", ") : "nicht belegt";
+      el.innerHTML = `
+        <p class="panel-label">Startplatz · ${escapeHtml(site.name)}</p>
+        <div class="pg-strip"><div></div>${PG_HOURS.map((h) => `<div class="pg-head">${h}</div>`).join("")}${strip}</div>
+        <p class="pg-note" style="margin-top:6px;">Zahl = mittlerer Wind in Starthöhe (km/h), darunter Windrichtung. Farbe: Ampel für Startrichtung ${escapeHtml(dirText)}.</p>
+        <div class="pg-facts">
+          <div><span>Startrichtung</span>${escapeHtml(dirText)}${site.verified ? "" : " (Annahme)"}</div>
+          <div><span>Höhe</span>${site.elev} m</div>
+          <div><span>Bahn / Aufstieg</span>${escapeHtml(site.bahn)}</div>
+          <div><span>Landeplatz</span>${escapeHtml(site.landing)}</div>
+          <div><span>Wind ${pgState.hour} Uhr</span>${now ? `${Math.round(now.wind)} km/h, Böen ${Math.round(now.gust)} · ${compassLabel(now.dir)}` : "–"}</div>
+          <div><span>Höhenwind 850 hPa</span>${now && now.wind850 !== null ? `${Math.round(now.wind850)} km/h` : "–"}</div>
+          <div><span>Tiefe Wolken</span>${now && now.cloudLow !== null ? `${Math.round(now.cloudLow)} %` : "–"}</div>
+          <div><span>Sicht</span>${now && now.visibility !== null ? `${(now.visibility / 1000).toFixed(1)} km` : "–"}</div>
+        </div>
+        <p class="pg-note">${escapeHtml(site.dirNote)}${site.links ? " · " + site.links.map(([t, u]) => `<a href="${u}" target="_blank" rel="noopener" style="color:inherit">${escapeHtml(t)}</a>`).join(" · ") : ""}${site.webcam ? ` · <a href="#" data-goto="${site.webcam}" style="color:inherit">Webcam Staffn-Alm</a>` : ""}</p>`;
+      el.querySelectorAll("[data-goto]").forEach((a) => a.addEventListener("click", (e) => { e.preventDefault(); activatePage(a.dataset.goto); }));
+    }
+
+    async function loadPgCockpit() {
+      initPgSiteMap();
+      requestAnimationFrame(() => pgSiteMap.invalidateSize());
+      const params = new URLSearchParams({
+        latitude: PG_SITES.map((s) => s.lat).join(","), longitude: PG_SITES.map((s) => s.lon).join(","),
+        elevation: PG_SITES.map((s) => s.elev).join(","),
+        hourly: ["wind_speed_10m", "wind_direction_10m", "wind_gusts_10m", "precipitation", "visibility", "is_day", "cloud_cover_low", "wind_speed_850hPa"].join(","),
+        timezone: "Europe/Berlin", forecast_days: "3",
+      });
+      try {
+        const data = await fetchJson(`${WEATHER_API}?${params.toString()}`);
+        const arr = Array.isArray(data) ? data : [data];
+        pgState.sitesWx = arr.map((d) => ({ ...d, dayDates: [...new Set(d.hourly.time.map((t) => t.slice(0, 10)))].slice(0, 3) }));
+        const nowH = Number(new Date().toLocaleString("en-GB", { hour: "2-digit", hour12: false, timeZone: "Europe/Berlin" }));
+        pgState.day = nowH >= 18 ? 1 : 0;
+        pgState.hour = nowH >= 18 || nowH < 9 ? 12 : Math.min(18, nowH);
+        if (pgState.site === null) pgState.site = 1;
+        const days = pgState.sitesWx[0].dayDates;
+        document.getElementById("pgDaySteps").innerHTML = days.map((d, i) => `<button class="toggle-btn" data-day="${i}">${["Heute", "Morgen", "Übermorgen"][i]} ${new Date(d + "T12:00").toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit" })}</button>`).join("");
+        document.getElementById("pgHourSteps").innerHTML = PG_HOURS.map((h) => `<button data-hour="${h}">${h}</button>`).join("");
+        document.querySelectorAll("#pgDaySteps button").forEach((b) => b.addEventListener("click", () => { pgState.day = Number(b.dataset.day); pgRenderAll(); }));
+        document.querySelectorAll("#pgHourSteps button").forEach((b) => b.addEventListener("click", () => { pgState.hour = Number(b.dataset.hour); pgRenderAll(); }));
+        pgRenderAll();
+      } catch (error) {
+        console.error(error);
+        document.getElementById("pgSiteList").innerHTML = `<div class="empty-note">Wind-Vorhersage gerade nicht verfügbar.</div>`;
+      }
+
+      refreshPgLive();
+    }
+
+    // Live-Wind (Holfuy + Tiroler Stationen) und Piloten in der Luft (OGN),
+    // jede Minute neu, solange die Gleitschirmseite offen ist.
+    function refreshPgLive() {
+      if (!pgLiveLayer) return;
+      return Promise.allSettled([
+        fetchJson(`${RUDI_WORKER}/holfuy`, { headers: { Accept: "application/json" } }),
+        fetchJson(`${RUDI_WORKER}/snow/stations`, { headers: { Accept: "application/json" } }),
+        fetchJson(`${RUDI_WORKER}/paragliders`, { headers: { Accept: "application/json" } }),
+      ]).then(([holfuy, stations, pilots]) => {
+        pgLiveLayer.clearLayers();
+        if (holfuy.status === "fulfilled") {
+          (holfuy.value.stations || []).forEach((st) => {
+            const site = PG_SITES.find((s) => s.holfuy === st.id);
+            if (!site || st.wind === null) return;
+            L.marker([site.lat + 0.004, site.lon + 0.006], { icon: windArrowIcon(st.direction, st.wind, "#3a78c2"), interactive: true })
+              .bindTooltip(`Holfuy ${escapeHtml(st.label)}: ${st.wind} km/h, Böen ${st.gust} · ${compassLabel(st.direction)}`).addTo(pgLiveLayer);
+          });
+        }
+        if (stations.status === "fulfilled") {
+          (stations.value.stations || []).filter((s) => s.windKmh !== null).forEach((s) => {
+            L.marker([s.lat, s.lon], { icon: windArrowIcon(s.windDirDeg, s.windKmh, "#3a78c2") })
+              .bindTooltip(`${escapeHtml(s.name)} (${Math.round(s.elevation)} m): ${Math.round(s.windKmh)} km/h ${s.windDirDeg !== null ? compassLabel(s.windDirDeg) : ""}`).addTo(pgLiveLayer);
+          });
+        }
+        const listEl = document.getElementById("pgPilotList");
+        if (pilots.status === "fulfilled") {
+          const list = pilots.value.pilots || [];
+          document.getElementById("pgPilotCount").textContent = list.length;
+          list.forEach((p, i) => {
+            const icon = L.divIcon({ className: "", iconSize: [22, 22], iconAnchor: [11, 11], html: `<div class="pg-pilot-idx" style="width:22px;height:22px;background:#d6452f;">${i + 1}</div>` });
+            L.marker([p.lat, p.lon], { icon, zIndexOffset: 2000 })
+              .bindTooltip(`${escapeHtml(p.callsign || "?")} · ${p.altitude ?? "–"} m · ${pgClimb(p.climbRate)}`).addTo(pgLiveLayer);
+          });
+          listEl.innerHTML = list.length ? list.map((p, i) => `<div class="pg-site-row" style="cursor:default"><span class="pg-pilot-idx" style="background:#d6452f;width:22px;height:22px;">${i + 1}</span><div><b>${p.altitude ?? "–"} m · ${pgClimb(p.climbRate)}</b><small>${escapeHtml(p.callsign || "?")} · ${p.distanceKm} km ${compassLabel(p.bearingDeg)}${p.speedKmh != null ? ` · ${p.speedKmh} km/h` : ""}</small></div></div>`).join("")
+            : `<div class="empty-note">Gerade niemand in der Luft.</div>`;
+        } else {
+          listEl.innerHTML = `<div class="empty-note">OGN gerade nicht erreichbar.</div>`;
+        }
+      });
+    }
+    setInterval(() => {
+      if (document.getElementById("page-paragliding").classList.contains("active")) refreshPgLive();
+    }, 60000);
+
+    // ---- Thermik & Strecke + Emagramm (Tal Grassau, Druckflächen) ----------
+    const PG_LEVELS = [1000, 950, 925, 900, 850, 800, 700, 600, 500];
+    const VALLEY_ELEV = 540;
+    async function loadPgThermal() {
+      const hourly = ["temperature_2m", "dew_point_2m", "boundary_layer_height", "cape", "lifted_index", "precipitation", "sunshine_duration", "cloud_cover",
+        ...PG_LEVELS.flatMap((p) => [`temperature_${p}hPa`, `dew_point_${p}hPa`, `geopotential_height_${p}hPa`]),
+        "wind_speed_850hPa", "wind_direction_850hPa", "wind_speed_700hPa", "wind_direction_700hPa"];
+      const params = new URLSearchParams({ latitude: "47.7756", longitude: "12.4552", hourly: hourly.join(","), timezone: "Europe/Berlin", forecast_days: "3" });
+      const data = await fetchJson(`${WEATHER_API}?${params.toString()}`);
+      const H = data.hourly;
+      const days = [...new Set(H.time.map((t) => t.slice(0, 10)))].slice(0, 3);
+      const idx = (d, h) => H.time.indexOf(`${d}T${String(h).padStart(2, "0")}:00`);
+      const rows = days.map((d, di) => {
+        const hrs = [11, 12, 13, 14, 15, 16].map((h) => idx(d, h)).filter((i) => i >= 0);
+        const i13 = idx(d, 13);
+        const base = Math.round((VALLEY_ELEV + 125 * (H.temperature_2m[i13] - H.dew_point_2m[i13])) / 50) * 50;
+        const blh = Math.max(...hrs.map((i) => H.boundary_layer_height[i] ?? 0));
+        const top = Math.round((VALLEY_ELEV + blh) / 50) * 50;
+        const lapse = ((H.temperature_850hPa[i13] - H.temperature_700hPa[i13]) / (H.geopotential_height_700hPa[i13] - H.geopotential_height_850hPa[i13])) * 100;
+        const cape = Math.max(...hrs.map((i) => H.cape[i] ?? 0)), li = Math.min(...hrs.map((i) => H.lifted_index[i] ?? 99));
+        const rain = hrs.reduce((s2, i) => s2 + (H.precipitation[i] ?? 0), 0);
+        const sun = days ? [9, 10, 11, 12, 13, 14, 15, 16, 17].map((h) => idx(d, h)).filter((i) => i >= 0).reduce((s2, i) => s2 + (H.sunshine_duration[i] ?? 0), 0) / 3600 : 0;
+        const w850 = H.wind_speed_850hPa[i13], w700 = H.wind_speed_700hPa[i13];
+        const workTop = Math.min(base, top);
+        let xc = "schwach", cls = "";
+        if (rain >= 1 || sun < 2) { xc = "kaum Thermik"; cls = "warn"; }
+        else if (workTop >= 2000 && lapse >= 0.65 && w700 <= 25 && sun >= 5) { xc = "gut für Strecke"; cls = "good"; }
+        else if (workTop >= 1700 && lapse >= 0.55 && w700 <= 30) { xc = "brauchbar"; cls = ""; }
+        const tags = [];
+        if (cape >= 400 || li <= -1) tags.push(["warn", "Überentwicklung/Gewitter möglich"]);
+        if (w700 > 30 || w850 > 30) tags.push(["warn", "starker Höhenwind"]);
+        if (base < top) tags.push(["", "Basis unter Thermikobergrenze"]);
+        return `<tr data-day="${di}">
+          <td>${new Date(d + "T12:00").toLocaleDateString("de-DE", { weekday: "short", day: "2-digit", month: "2-digit" })}</td>
+          <td class="num-cell">${base.toLocaleString("de-DE")} m</td>
+          <td class="num-cell">${top.toLocaleString("de-DE")} m</td>
+          <td class="num-cell">${lapse.toFixed(2)} °/100 m</td>
+          <td class="num-cell">${Math.round(w850)} ${compassLabel(H.wind_direction_850hPa[i13])} / ${Math.round(w700)} ${compassLabel(H.wind_direction_700hPa[i13])}</td>
+          <td class="num-cell">${sun.toFixed(1)} h</td>
+          <td><span class="tour-tag ${cls}">${xc}</span>${tags.map(([c, t]) => `<span class="tour-tag ${c}">${t}</span>`).join("")}</td>
+        </tr>`;
+      }).join("");
+      document.getElementById("pgThermalPanel").innerHTML = `<p class="panel-label">Thermik &amp; Strecke · Grassau</p>
+        <table class="flight-table"><thead><tr><th>Tag</th><th style="text-align:right">Wolkenbasis</th><th style="text-align:right">Thermik bis</th><th style="text-align:right">Gradient 850–700</th><th style="text-align:right">Wind 1500 / 3000 m</th><th style="text-align:right">Sonne</th><th>Einschätzung</th></tr></thead><tbody>${rows}</tbody></table>
+        <p class="pg-note" style="margin-top:8px;">Basis aus Taupunktdifferenz um 13 Uhr (Tal, 540 m), Thermikobergrenze aus der Grenzschichthöhe, Gradient ab 0,65 °/100 m gilt als gut. Wind in km/h um 13 Uhr. Einfache Regel, Modellwerte (Open-Meteo).</p>`;
+      renderEmagram(H, days, 0);
+      document.querySelectorAll("#pgThermalPanel tr[data-day]").forEach((tr) => { tr.style.cursor = "pointer"; tr.addEventListener("click", () => renderEmagram(H, days, Number(tr.dataset.day))); });
+    }
+
+    function renderEmagram(H, days, di) {
+      const el = document.getElementById("pgEmagramPanel");
+      const i = H.time.indexOf(`${days[di]}T13:00`);
+      if (i < 0) return;
+      const levels = PG_LEVELS.map((p) => ({ z: H[`geopotential_height_${p}hPa`][i], t: H[`temperature_${p}hPa`][i], td: H[`dew_point_${p}hPa`][i] }))
+        .filter((l) => l.z !== null && l.z >= VALLEY_ELEV - 50 && l.z <= 5600).sort((a, b) => a.z - b.z);
+      const sfc = { z: VALLEY_ELEV, t: H.temperature_2m[i], td: H.dew_point_2m[i] };
+      const prof = [sfc, ...levels.filter((l) => l.z > VALLEY_ELEV)];
+      const W = innerWidthOf(el, 420), Hh = 300, padL = 40, padR = 10, padT = 10, padB = 28;
+      const zMax = 5500, tMin = Math.floor(Math.min(...prof.map((l) => l.td)) / 5) * 5 - 5, tMax = Math.ceil(sfc.t / 5) * 5 + 10;
+      const x = (t) => padL + ((t - tMin) / (tMax - tMin)) * (W - padL - padR);
+      const y = (z) => padT + (1 - (z - 0) / zMax) * (Hh - padT - padB);
+      const line = (pts, key) => pts.map((p, k) => `${k ? "L" : "M"}${x(p[key]).toFixed(1)},${y(p.z).toFixed(1)}`).join(" ");
+      // Aufsteigende Luftblase: trockenadiabatisch bis zur Basis, danach feuchtadiabatisch (~0,6 °/100 m)
+      const baseZ = VALLEY_ELEV + 125 * (sfc.t - sfc.td);
+      const parcel = [];
+      for (let z = VALLEY_ELEV; z <= zMax; z += 100) parcel.push({ z, t: z <= baseZ ? sfc.t - 0.98 * (z - VALLEY_ELEV) / 100 : sfc.t - 0.98 * (baseZ - VALLEY_ELEV) / 100 - 0.6 * (z - baseZ) / 100 });
+      let grid = "";
+      for (let z = 1000; z <= zMax; z += 1000) grid += `<line x1="${padL}" x2="${W - padR}" y1="${y(z)}" y2="${y(z)}" stroke="#e3e3e3"/><text x="${padL - 4}" y="${y(z) + 4}" font-size="10" text-anchor="end" fill="#8a8a8a" font-family="Geist Mono, monospace">${z / 1000}k</text>`;
+      for (let t = tMin; t <= tMax; t += 10) grid += `<line x1="${x(t)}" x2="${x(t)}" y1="${padT}" y2="${Hh - padB}" stroke="#eeeeee"/><text x="${x(t)}" y="${Hh - padB + 14}" font-size="10" text-anchor="middle" fill="#8a8a8a" font-family="Geist Mono, monospace">${t}°</text>`;
+      el.innerHTML = `<p class="panel-label">Emagramm · ${new Date(days[di] + "T12:00").toLocaleDateString("de-DE", { weekday: "short", day: "2-digit", month: "2-digit" })}, 13 Uhr</p>
+        <svg viewBox="0 0 ${W} ${Hh}" width="${W}" height="${Hh}" style="width:100%;height:auto;display:block" xmlns="http://www.w3.org/2000/svg">
+          ${grid}
+          ${baseZ < zMax ? `<line x1="${padL}" x2="${W - padR}" y1="${y(baseZ)}" y2="${y(baseZ)}" stroke="#3a78c2" stroke-dasharray="4 4"/><text x="${W - padR}" y="${y(baseZ) - 4}" font-size="10" text-anchor="end" fill="#3a78c2" font-family="Geist Mono, monospace">Basis ~${Math.round(baseZ / 50) * 50} m</text>` : ""}
+          <path d="${line(parcel, "t")}" fill="none" stroke="#d6452f" stroke-width="1.2" stroke-dasharray="3 3"/>
+          <path d="${line(prof, "td")}" fill="none" stroke="#3a78c2" stroke-width="1.5"/>
+          <path d="${line(prof, "t")}" fill="none" stroke="#000" stroke-width="1.5"/>
+        </svg>
+        <p class="pg-note">Schwarz: Temperatur · Blau: Taupunkt · Rot gestrichelt: aufsteigende Luft vom Tal (540 m). Wo Rot rechts von Schwarz liegt, steigt die Luft (Thermik). Zeile in der Tabelle anklicken für einen anderen Tag.</p>`;
+    }
+
+    // ---- Bergbahnen, Landeplätze & Regeln (Stand 11.12.2026) ----------------
+    function renderPgInfra() {
+      const rows = [
+        ["Kampenwandbahn (Aschau)", "Kampenwand Sonnenalm, Hirschenstein", "Revision, ab Fr 25.12. täglich 9–16:30 Uhr (Stand 11.12.)", "https://www.bahndampf.de/erlebnisbahnen/deutschland/kampenwandbahn-aschau"],
+        ["Hochfellnseilbahn (Bergen)", "Hochfelln", "Wintersaison 24.12.–08.03., 9–16:30 Uhr, wetterabhängig (Stand 11.12.)", "https://www.bergfex.com/hochfelln/"],
+        ["Hochplattenbahn (Marquartstein)", "Hochplatte", "Zeiten beim Betreiber prüfen", "https://www.chiemsee-chiemgau.info/en/hochplattenbahn-marquartstein"],
+        ["Gondelbahn Hochkössen", "Unterberghorn", "Zeiten beim Betreiber prüfen", "https://tyrol.com/activities/sport/hiking/mountain-lifts/gondelbahn-hochkoessen"],
+        ["Hochriesbahn (Samerberg)", "Hochries Süd/Nord", "Zeiten beim Betreiber prüfen", null],
+      ];
+      document.getElementById("pgInfraPanel").innerHTML = `<p class="panel-label">Bergbahnen, Landeplätze &amp; Regeln</p>
+        <table class="flight-table"><thead><tr><th>Bahn</th><th>Startplätze</th><th>Betrieb</th></tr></thead>
+        <tbody>${rows.map(([b, s2, t, u]) => `<tr><td>${u ? `<a href="${u}" target="_blank" rel="noopener" style="color:inherit">${escapeHtml(b)}</a>` : escapeHtml(b)}</td><td>${escapeHtml(s2)}</td><td>${escapeHtml(t)}</td></tr>`).join("")}</tbody></table>
+        <div class="pg-facts" style="grid-template-columns: repeat(3, minmax(0,1fr)); margin-top:16px;">
+          <div><span>Schutzzone</span>Steinadler Geigelstein: nicht durchfliegen, nur auf Grathöhe (~1700 m) überfliegen · <a href="https://www.dhv.de/media/jahre/2025/news/04/schutzzone_plakat_A3_2025.pdf" target="_blank" rel="noopener" style="color:inherit">DHV-Plakat</a></div>
+          <div><span>Kampenwand</span><a href="https://www.kampenwand.de/_Resources/Persistent/e/7/9/f/e79f54af8b2a9e2b1746eb0b520ebd78d1431803/Landeplatz.pdf" target="_blank" rel="noopener" style="color:inherit">Landeplatz</a> · <a href="https://www.kampenwand.de/_Resources/Persistent/d/2/1/b/d21b851bafcdccc3b55af11b77c7c870f3131f76/Auf%20Strecke%20gehen.pdf" target="_blank" rel="noopener" style="color:inherit">Auf Strecke gehen</a> (PDF der Kampenwandbahn)</div>
+          <div><span>Geländeinfos</span>Verbindlich sind die Geländeblätter und Tafeln vor Ort (DHV-Geländedatenbank, Vereine).</div>
+        </div>
+        <p class="pg-note">Bergbahn-Zeiten aus Drittquellen (bahndampf.de, bergfex), Stand 11.12.2026 – vor der Anreise beim Betreiber prüfen.</p>`;
+    }
+
     async function loadParagliding() {
+      loadPgCockpit();
+      loadPgThermal().catch((e) => { console.error(e); document.getElementById("pgThermalPanel").innerHTML = `<p class="panel-label">Thermik &amp; Strecke</p><div class="empty-note">Gerade nicht verfügbar.</div>`; document.getElementById("pgEmagramPanel").innerHTML = `<p class="panel-label">Emagramm</p><div class="empty-note">Gerade nicht verfügbar.</div>`; });
+      renderPgInfra();
+
       const statsEl = document.getElementById("paraglidingStats");
       const cards = {};
       let pgDataShared = null;
@@ -3375,82 +3734,11 @@
     const loadWebcamZeppelin = () => loadTerraWebcam("grassau-zeppelin", "webcamZeppelinImg", "webcamZeppelinStamp");
     const loadWebcamReifinger = () => loadTerraWebcam("grassau-reifinger-see", "webcamReifingerImg", "webcamReifingerStamp");
 
-    // ---------------------------------------------------------------
-    // Gleitschirm Live (OGN, 15 km um Grassau)
-    // ---------------------------------------------------------------
-    let pgMap = null;
-    let pgLayers = null;
-    let pgBounds = null;
-    function initPgMap() {
-      if (pgMap) return;
-      pgMap = L.map("pgliveMap", { attributionControl: true, zoomControl: true }).setView([47.7756, 12.4552], 11);
-      L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}", { maxZoom: 16, attribution: "Tiles &copy; Esri" }).addTo(pgMap);
-      L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}", { maxZoom: 16 }).addTo(pgMap);
-      pgLayers = L.layerGroup().addTo(pgMap);
-    }
-
     function pgClimb(rate) {
       if (rate == null) return "–";
       const arrow = rate >= 1.5 ? "↑↑" : rate >= 0.3 ? "↑" : rate <= -1.5 ? "↓↓" : rate <= -0.3 ? "↓" : "→";
       return `${arrow} ${rate > 0 ? "+" : ""}${rate.toFixed(1)} m/s`;
     }
-
-    async function loadParaglidersLive() {
-      const stampEl = document.getElementById("pgliveStamp");
-      const listEl = document.getElementById("pgliveList");
-      const legendEl = document.getElementById("pgliveLegend");
-      try {
-        const data = await fetchJson(`${RUDI_WORKER}/paragliders`, { headers: { Accept: "application/json" }, cache: "no-store" });
-        if (data.error) throw new Error(data.detail || data.error);
-        initPgMap();
-        pgLayers.clearLayers();
-        const center = [data.center.lat, data.center.lon];
-        L.circle(center, { radius: data.radiusKm * 1000, color: "#000000", weight: 1, dashArray: "3 5", fill: false, interactive: false }).addTo(pgLayers);
-        L.circleMarker(center, { radius: 4, color: "#000000", fillColor: "#000000", fillOpacity: 1, weight: 1 }).bindTooltip(data.center.label).addTo(pgLayers);
-        (data.launchSites || []).forEach((site) => {
-          const icon = L.divIcon({ className: "", iconSize: [14, 14], iconAnchor: [7, 9],
-            html: `<svg width="14" height="14" viewBox="0 0 14 14"><path d="M7 1 L13 12 L1 12 Z" fill="#ffffff" stroke="#000000" stroke-width="1"/></svg>` });
-          L.marker([site.lat, site.lon], { icon, interactive: false }).addTo(pgLayers);
-          L.tooltip({ permanent: true, direction: "right", offset: [8, 0], className: "pg-site-label" })
-            .setLatLng([site.lat, site.lon]).setContent(escapeHtml(site.name)).addTo(pgLayers);
-        });
-        const pilots = data.pilots || [];
-        pilots.forEach((pilot, i) => {
-          const icon = L.divIcon({ className: "", iconSize: [24, 24], iconAnchor: [12, 12],
-            html: `<div class="pg-pilot-idx" style="width:24px;height:24px;background:#d6452f;">${i + 1}</div>` });
-          L.marker([pilot.lat, pilot.lon], { icon, zIndexOffset: 1000 })
-            .bindTooltip(`${escapeHtml(pilot.callsign || "?")} · ${pilot.altitude ?? "–"} m · ${pgClimb(pilot.climbRate)}`)
-            .addTo(pgLayers);
-        });
-        pgBounds = L.latLng(center).toBounds(data.radiusKm * 2200);
-        pgMap.invalidateSize();
-        pgMap.fitBounds(pgBounds);
-
-        document.getElementById("pgliveCount").textContent = pilots.length;
-        legendEl.innerHTML = pilots.length
-          ? `<b>${pilots.length}</b>&nbsp;Gleitschirm${pilots.length === 1 ? "" : "e"} in der Luft`
-          : "Gerade niemand in der Luft";
-        listEl.innerHTML = pilots.length ? pilots.map((pilot, i) => `
-          <div class="flight-chip" style="cursor:default;">
-            <span class="pg-pilot-idx" style="background:#d6452f;">${i + 1}</span>
-            <div class="flight-chip-body">
-              <div class="flight-chip-id">${pilot.altitude ?? "–"} m · ${pgClimb(pilot.climbRate)}</div>
-              <div class="flight-chip-meta">${escapeHtml(pilot.callsign || "?")} · ${pilot.distanceKm} km ${compassLabel(pilot.bearingDeg)}${pilot.speedKmh != null ? ` · ${pilot.speedKmh} km/h` : ""}</div>
-            </div>
-          </div>`).join("")
-          : `<div class="empty-note">Keine Gleitschirme im Umkreis erkannt.</div>`;
-        stampEl.textContent = `Stand: ${fbTime(data.fetchedAt ? new Date(data.fetchedAt) : Date.now())} Uhr`;
-      } catch (error) {
-        console.error(error);
-        listEl.innerHTML = `<div class="empty-note">Gerade nicht verfügbar (OGN nicht erreichbar).</div>`;
-        legendEl.textContent = "Keine Daten";
-        stampEl.textContent = `Stand: ${fbTime(Date.now())} Uhr`;
-      }
-    }
-    // Live-Tracking: jede Minute neu laden, solange die Seite offen ist.
-    setInterval(() => {
-      if (document.getElementById("page-pglive").classList.contains("active")) loadParaglidersLive();
-    }, 60000);
 
     // ---------------------------------------------------------------
     // Start
@@ -3458,7 +3746,6 @@
     pageLoaders.flyingbulls = { loaded: false, fn: loadFlyingBulls };
     pageLoaders.wetterlage = { loaded: false, fn: loadWetterlage };
     pageLoaders.webcam = { loaded: false, fn: loadWebcam };
-    pageLoaders.pglive = { loaded: false, fn: loadParaglidersLive };
     pageLoaders.webcamZeppelin = { loaded: false, fn: loadWebcamZeppelin };
     pageLoaders.webcamReifinger = { loaded: false, fn: loadWebcamReifinger };
     pageLoaders.military = { loaded: false, fn: loadMilitary };

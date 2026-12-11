@@ -2375,6 +2375,16 @@ const FLYING_BULLS_PATH_MAX_POINTS = 400;
 // unser Symptom bei einem anderen Nutzer). Telegram Bot API ist
 // dauerhaft kostenlos, kein Nachrichtenlimit für normale Nutzung, und
 // nutzt einen echten Bot-Token statt einer geteilten IP-Adresse.
+// Quellenhinweis für alles, was aus adsb.lol-Flugdaten entsteht
+// (Open Database License 1.0, § 4.3 Hinweis auf Produced Works,
+// § 4.4 Share-Alike für das daraus abgeleitete Flying-Bulls-Archiv).
+const ADSB_LOL_ATTRIBUTION = {
+  attribution: "Enthält Daten von adsb.lol, bereitgestellt unter der Open Database License (ODbL) 1.0",
+  source: "https://adsb.lol",
+  license: "ODbL-1.0",
+  licenseUrl: "https://opendatacommons.org/licenses/odbl/1-0/",
+};
+
 async function sendTelegram(env, { title, body }) {
   if (!env.TELEGRAM_BOT_TOKEN || !env.TELEGRAM_CHAT_ID) {
     throw new Error("TELEGRAM_BOT_TOKEN oder TELEGRAM_CHAT_ID fehlt");
@@ -2490,6 +2500,7 @@ async function checkForFlyingBulls(env, aircraft) {
             origin ? `Gestartet in ${origin}.` : null,
             destination ? `Ziel: ${destination}.` : null,
             "Live verfolgen: https://hmmrmnn.github.io/r.u.d.i./flyingbulls.html",
+            "(Daten: adsb.lol, ODbL)",
           ].filter(Boolean).join(" "),
         });
         logEvent("flyingbulls_notified", { registration: reg, type, origin, destination });
@@ -2813,7 +2824,7 @@ async function handleFlyingBullsStatus(request, env) {
   const stored = (await env.RUDI_KV.get("flyingbulls:status", "json")) || [];
   const { items, changed } = await enrichMissingPhotos(env, stored);
   if (changed) await env.RUDI_KV.put("flyingbulls:status", JSON.stringify(items));
-  return jsonResponse({ aircraft: items }, 200, request);
+  return jsonResponse({ aircraft: items, ...ADSB_LOL_ATTRIBUTION }, 200, request);
 }
 
 /**
@@ -2841,7 +2852,15 @@ async function handleFlyingBullsArchive(request, env) {
   if (photoChanged) await env.RUDI_KV.put("flyingbulls:archive", JSON.stringify(items));
   const limitParam = Number(new URL(request.url).searchParams.get("limit"));
   const limit = Number.isFinite(limitParam) && limitParam > 0 ? Math.floor(limitParam) : items.length;
-  return jsonResponse({ flights: items.slice(0, limit) }, 200, request);
+  // Das Archiv ist eine aus adsb.lol-Positionen abgeleitete Datenbank und
+  // wird deshalb selbst offen unter der ODbL 1.0 angeboten (Share-Alike).
+  // Einzelne ältere Einträge stammen aus dem OpenSky-Network-Nachladen.
+  return jsonResponse({
+    flights: items.slice(0, limit),
+    ...ADSB_LOL_ATTRIBUTION,
+    databaseLicense: "Dieses Archiv steht unter der Open Database License (ODbL) 1.0: https://opendatacommons.org/licenses/odbl/1-0/",
+    additionalSources: ["The OpenSky Network, https://opensky-network.org (Nachladen älterer Flüge)"],
+  }, 200, request);
 }
 
 // Aus "path" abgeleitete Gesamt-Flugdistanz -- nutzt das schon
@@ -2914,7 +2933,7 @@ function computeFlyingBullsStats(archive) {
 async function handleFlyingBullsStats(request, env) {
   requireKv(env);
   const archive = await getCleanFlyingBullsArchive(env);
-  return jsonResponse(computeFlyingBullsStats(archive), 200, request);
+  return jsonResponse({ ...computeFlyingBullsStats(archive), ...ADSB_LOL_ATTRIBUTION }, 200, request);
 }
 
 /* =========================================================
