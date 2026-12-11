@@ -427,6 +427,28 @@
   .calm-status { font-size: 15px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; margin: 0 0 2px; color: var(--ink); }
 
   /* Schnee */
+  /* ---- Lawinenlage (EAWS-Farben für die Gefahrenstufen) ---- */
+  .lwd-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--gutter); }
+  .lwd-region { background: var(--panel); border-radius: var(--radius); padding: 1rem 1.1rem; display: flex; flex-direction: column; gap: .7rem; }
+  .lwd-region h3 { margin: 0; font-size: 15px; font-weight: 600; }
+  .lwd-region .lwd-src { font-family: var(--mono); font-size: 9px; letter-spacing: .04em; text-transform: uppercase; color: var(--ink-soft); }
+  .lwd-rating { display: flex; align-items: center; gap: 10px; font-size: 13px; }
+  .lwd-level { width: 30px; height: 30px; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 15px; flex-shrink: 0; }
+  .lwd-l1 { background: #ccff66; } .lwd-l2 { background: #ffff00; } .lwd-l3 { background: #ff9900; }
+  .lwd-l4 { background: #ff0000; color: #fff; } .lwd-l5 { background: #000; color: #ff0000; }
+  .lwd-highlight { font-size: 13px; font-weight: 600; margin: 0; line-height: 1.4; }
+  .lwd-problems { display: flex; flex-direction: column; gap: 6px; }
+  .lwd-problem { display: flex; align-items: center; gap: 10px; font-size: 13px; }
+  .lwd-problem svg { flex-shrink: 0; }
+  .lwd-problem small { display: block; font-family: var(--mono); font-size: 11px; color: var(--ink-soft); }
+  .lwd-region details { font-size: 13px; line-height: 1.5; }
+  .lwd-region summary { cursor: pointer; font-family: var(--mono); font-size: 11px; letter-spacing: .05em; text-transform: uppercase; }
+  .lwd-region details p { margin: 6px 0 0; }
+  .lwd-meta { font-family: var(--mono); font-size: 11px; color: var(--ink-soft); margin-top: auto; }
+  .lwd-meta a { color: inherit; }
+  .tour-tag { display: inline-block; font-family: var(--mono); font-size: 11px; padding: 1px 8px; border-radius: 999px; background: var(--panel); margin: 2px 4px 2px 0; white-space: nowrap; }
+  .tour-tag.warn { background: var(--brick-soft); color: var(--brick); }
+  .tour-tag.good { background: var(--forest-soft); color: var(--forest); }
   .avalanche-badge { display: inline-flex; align-items: center; gap: 10px; padding: 10px 16px; border-radius: .75rem; font-weight: 600; font-size: 22px; }
   .avalanche-badge .lvl-desc { font-size: 13px; font-weight: 500; font-family: "Geist", sans-serif; opacity: 0.85; }
   .avalanche-1 { background: var(--forest-soft); color: var(--forest); }
@@ -885,9 +907,9 @@
         <div class="page-head">
           <div class="entry-title"><span class="spaced">Schneebericht</span><span class="caption">10</span></div>
           <div class="intro">
-            <div class="c4"><h1 class="t-head">Schneebericht</h1><p class="t-sub">Open-Meteo · Lawinenwarndienst Bayern</p></div>
-            <div class="c5 caption"><p>Schneehöhen im Chiemgau, Lawinenwarnstufe und die Vorhersage fürs Tal.</p></div>
-            <div class="push caption"></div>
+            <div class="c4"><h1 class="t-head">Schneebericht</h1><p class="t-sub">Skitour &amp; Freeride</p></div>
+            <div class="c5 caption"><p>Lawinenlage der Warndienste Bayern und Tirol, Tourenwetter am Berg, Messstationen und Schneehöhen rund um Grassau.</p></div>
+            <div class="push caption"><span id="snowStamp">Stand: lädt…</span></div>
           </div>
         </div>
         <div class="grid overview-grid" id="snowStats" style="grid-template-columns: repeat(4, 1fr);">
@@ -896,8 +918,10 @@
           <div class="panel stat-card"><p class="panel-label">Neuschnee Berg 24h</p><div class="empty-note">Lädt…</div></div>
           <div class="panel stat-card"><p class="panel-label">Nullgradgrenze</p><div class="empty-note">Lädt…</div></div>
         </div>
-        <div class="grid" style="grid-template-columns: 1fr 1fr; margin-top:18px;">
-          <div class="panel" id="snowAvalanchePanel"><p class="panel-label">Lawinenwarnstufe</p><div class="empty-note">Lädt…</div></div>
+        <div class="panel" id="snowAvalanchePanel" style="margin-top:18px;"><p class="panel-label">Lawinenlage</p><div class="empty-note">Lädt…</div></div>
+        <div class="panel" id="snowTourPanel"><p class="panel-label">Tourenwetter · Gipfellagen 1600 m</p><div class="empty-note">Lädt…</div></div>
+        <div class="grid" style="grid-template-columns: 2fr 1fr; align-items:start;">
+          <div class="panel" id="snowStationsPanel"><p class="panel-label">Messstationen in der Nähe</p><div class="empty-note">Lädt…</div></div>
           <div class="panel" id="snowFoehnPanel"><p class="panel-label">Föhn &amp; Nassschnee</p><div class="empty-note">Lädt…</div></div>
         </div>
         <div class="grid" style="grid-template-columns: 1fr; margin-top:18px;">
@@ -2423,6 +2447,100 @@
       };
     }
 
+    // ---- Lawinenlage: drei Regionen rund um Grassau ------------------------
+    const DANGER_NAMES = { 1: "gering", 2: "mäßig", 3: "erheblich", 4: "groß", 5: "sehr groß" };
+    const ASPECTS = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
+    function aspectRose(active, size = 34) {
+      const c = 17, r1 = 4, r2 = 15;
+      const pt = (deg, rad) => { const a = ((deg - 90) * Math.PI) / 180; return `${(c + rad * Math.cos(a)).toFixed(2)},${(c + rad * Math.sin(a)).toFixed(2)}`; };
+      const wedges = ASPECTS.map((asp, i) => {
+        const a0 = i * 45 - 22.5, a1 = i * 45 + 22.5;
+        const on = active.includes(asp);
+        return `<path d="M${pt(a0, r1)} L${pt(a0, r2)} A${r2},${r2} 0 0 1 ${pt(a1, r2)} L${pt(a1, r1)} A${r1},${r1} 0 0 0 ${pt(a0, r1)} Z" fill="${on ? "#000000" : "#ffffff"}" stroke="#8a8a8a" stroke-width="0.6"/>`;
+      }).join("");
+      return `<svg width="${size}" height="${size}" viewBox="0 0 34 34" role="img" aria-label="Expositionen ${active.join(", ")}">${wedges}<text x="17" y="4.2" font-size="4.2" text-anchor="middle" font-family="Geist Mono, monospace" fill="#8a8a8a">N</text></svg>`;
+    }
+    function renderAvalancheRegions(regions) {
+      const fmt = (iso) => iso ? new Date(iso).toLocaleString("de-DE", { weekday: "short", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" }) : "–";
+      const cardsHtml = regions.map((reg) => `
+        <div class="lwd-region">
+          <div><h3>${escapeHtml(reg.name)}</h3><span class="lwd-src">${escapeHtml(reg.provider || "")}</span></div>
+          ${reg.ratings.map((d) => `<div class="lwd-rating"><span class="lwd-level lwd-l${d.level}">${d.level}</span><span><strong>${DANGER_NAMES[d.level] || ""}</strong>${d.elevation ? ` · ${escapeHtml(d.elevation)}` : ""}${d.period !== "all_day" ? ` · ${d.period === "earlier" ? "vormittags" : "nachmittags"}` : ""}</span></div>`).join("")}
+          ${reg.highlights ? `<p class="lwd-highlight">${escapeHtml(reg.highlights)}</p>` : ""}
+          ${reg.problems.length ? `<div class="lwd-problems">${reg.problems.map((pr) => `<div class="lwd-problem">${aspectRose(pr.aspects)}<span><strong>${escapeHtml(pr.label)}</strong><small>${pr.elevation ? escapeHtml(pr.elevation) : "alle Höhen"} · ${pr.aspects.length === 8 ? "alle Expositionen" : escapeHtml(pr.aspects.join(" "))}</small></span></div>`).join("")}</div>` : ""}
+          ${reg.tendency?.text ? `<p class="stat-meta" style="margin:0;">Tendenz${reg.tendency.type ? ` (${escapeHtml(reg.tendency.type)})` : ""}: ${escapeHtml(reg.tendency.text)}</p>` : ""}
+          ${reg.activity ? `<details><summary>Gefahrenbeurteilung</summary><p>${escapeHtml(reg.activity)}</p></details>` : ""}
+          ${reg.snowpack ? `<details><summary>Schneedecke</summary><p>${escapeHtml(reg.snowpack)}</p></details>` : ""}
+          <p class="lwd-meta">Gültig bis ${fmt(reg.validTo)} · ausgegeben ${fmt(reg.published)} · <a href="${escapeHtml(reg.link)}" target="_blank" rel="noopener">voller Bericht</a></p>
+        </div>`).join("");
+      return `<p class="panel-label">Lawinenlage · Skitour &amp; Freeride</p><div class="lwd-grid">${cardsHtml}</div>
+        <p class="stat-meta" style="margin-top:10px;">Exposition: schwarz = betroffene Hangrichtung (Norden oben). Die Lawinenwarnstufe ersetzt keine eigene Beurteilung im Gelände.</p>`;
+    }
+
+    // ---- Tourenwetter: Gipfellagen der Chiemgauer Alpen (1600 m) ----------
+    const TOUR_POINT = { lat: 47.7509, lon: 12.4050, elevation: 1600, label: "Hochplatte/Kampenwand, 1600 m" };
+    async function loadTourWeather() {
+      const params = new URLSearchParams({
+        latitude: TOUR_POINT.lat, longitude: TOUR_POINT.lon, elevation: TOUR_POINT.elevation,
+        daily: ["snowfall_sum", "rain_sum", "temperature_2m_min", "temperature_2m_max", "wind_speed_10m_max", "wind_gusts_10m_max", "wind_direction_10m_dominant", "sunshine_duration"].join(","),
+        hourly: ["freezing_level_height", "cloud_cover"].join(","),
+        timezone: "Europe/Berlin", past_days: "2", forecast_days: "4",
+      });
+      const data = await fetchJson(`${WEATHER_API}?${params.toString()}`);
+      const d = data.daily, h = data.hourly;
+      const todayIdx = 2; // past_days=2
+      const rows = [];
+      for (let i = todayIdx; i < d.time.length; i++) {
+        const snow = d.snowfall_sum[i] ?? 0, snowPrev = d.snowfall_sum[i - 1] ?? 0, snow72 = (d.snowfall_sum[i] ?? 0) + (d.snowfall_sum[i - 1] ?? 0) + (d.snowfall_sum[i - 2] ?? 0);
+        const rain = d.rain_sum[i] ?? 0, gust = d.wind_gusts_10m_max[i] ?? 0, wind = d.wind_speed_10m_max[i] ?? 0;
+        const tMin = d.temperature_2m_min[i], tMax = d.temperature_2m_max[i], sunH = (d.sunshine_duration[i] ?? 0) / 3600;
+        const dayHours = h.time.map((t, k) => (t.startsWith(d.time[i]) ? k : -1)).filter((k) => k >= 0);
+        const fl = dayHours.map((k) => h.freezing_level_height[k]).filter((v) => v !== null);
+        const cloud = dayHours.filter((k) => { const hr = Number(h.time[k].slice(11, 13)); return hr >= 8 && hr <= 16; }).map((k) => h.cloud_cover[k]);
+        const cloudAvg = cloud.length ? cloud.reduce((a, b) => a + b, 0) / cloud.length : null;
+        const tags = [];
+        if (snow72 >= 2 && gust >= 40) tags.push(["warn", `Triebschnee (Wind aus ${compassLabel(d.wind_direction_10m_dominant[i])})`]);
+        if (rain >= 1 && Math.max(...fl) > TOUR_POINT.elevation) tags.push(["warn", "Regen bis in Gipfellagen"]);
+        if (snow >= 10 && tMax <= -2) tags.push(["good", "Pulverschnee"]);
+        if (snow < 1 && snowPrev < 1 && tMin <= -1 && sunH >= 5) tags.push(["good", "Firnchance (Nachtfrost + Sonne)"]);
+        if (tMax >= 3 && sunH >= 4) tags.push(["warn", "Nassschnee ab Mittag"]);
+        if (cloudAvg !== null && cloudAvg >= 85) tags.push(["", "schlechte Sicht"]);
+        if (gust >= 70) tags.push(["warn", "Sturm am Grat"]);
+        rows.push(`<tr>
+          <td>${new Date(d.time[i] + "T12:00").toLocaleDateString("de-DE", { weekday: "short", day: "2-digit", month: "2-digit" })}</td>
+          <td class="num-cell">${snow.toFixed(snow < 10 ? 1 : 0)} cm<br><small class="stat-meta">72 h: ${snow72.toFixed(0)} cm</small></td>
+          <td class="num-cell">${Math.round(tMin)}° / ${Math.round(tMax)}°</td>
+          <td class="num-cell">${fl.length ? `${Math.round(Math.min(...fl) / 100) * 100}–${Math.round(Math.max(...fl) / 100) * 100} m` : "–"}</td>
+          <td class="num-cell">${Math.round(wind)} / ${Math.round(gust)} km/h ${compassLabel(d.wind_direction_10m_dominant[i])}</td>
+          <td class="num-cell">${sunH.toFixed(1)} h</td>
+          <td>${tags.map(([cls, t]) => `<span class="tour-tag ${cls}">${escapeHtml(t)}</span>`).join("") || '<span class="stat-meta">–</span>'}</td>
+        </tr>`);
+      }
+      return `<p class="panel-label">Tourenwetter · ${escapeHtml(TOUR_POINT.label)}</p>
+        <table class="flight-table"><thead><tr><th>Tag</th><th style="text-align:right">Neuschnee</th><th style="text-align:right">Temp. min/max</th><th style="text-align:right">Nullgradgrenze</th><th style="text-align:right">Wind / Böen</th><th style="text-align:right">Sonne</th><th>Einschätzung</th></tr></thead>
+        <tbody>${rows.join("")}</tbody></table>
+        <p class="stat-meta" style="margin-top:10px;">Open-Meteo-Modell für 1600 m. Einschätzung ist eine einfache Regel aus Neuschnee, Wind, Temperatur und Sonne, kein Ersatz für den Lagebericht.</p>`;
+    }
+
+    // ---- Messstationen (Tirol, avalanche.report) --------------------------
+    function renderSnowStations(stations) {
+      const list = stations.filter((s) => s.snowCm !== null || s.windKmh !== null).slice(0, 9);
+      const t = (iso) => iso ? new Date(iso).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" }) : "–";
+      const v = (x, unit, digits = 0) => (x === null || x === undefined ? "–" : `${Number(x).toFixed(digits)} ${unit}`);
+      return `<p class="panel-label">Messstationen in der Nähe · gemessen</p>
+        <table class="flight-table"><thead><tr><th>Station</th><th style="text-align:right">Höhe</th><th style="text-align:right">Schnee</th><th style="text-align:right">24 h</th><th style="text-align:right">Temp.</th><th style="text-align:right">Wind</th><th style="text-align:right">Zeit</th></tr></thead>
+        <tbody>${list.map((s) => `<tr>
+          <td>${escapeHtml(s.name)}<br><small class="stat-meta">${s.distanceKm} km · ${escapeHtml(s.operator || "")}</small></td>
+          <td class="num-cell">${s.elevation ? Math.round(s.elevation) + " m" : "–"}</td>
+          <td class="num-cell">${v(s.snowCm, "cm")}</td>
+          <td class="num-cell">${s.newSnow24Cm !== null ? (s.newSnow24Cm > 0 ? "+" : "") + Math.round(s.newSnow24Cm) + " cm" : "–"}</td>
+          <td class="num-cell">${v(s.tempC, "°", 1)}</td>
+          <td class="num-cell">${s.windKmh !== null ? Math.round(s.windKmh) + " km/h " + (s.windDirDeg !== null ? compassLabel(s.windDirDeg) : "") : "–"}</td>
+          <td class="num-cell">${t(s.time)}</td>
+        </tr>`).join("")}</tbody></table>
+        <p class="stat-meta" style="margin-top:10px;">Stationen von LWD Tirol und Hydrografischem Dienst Tirol über avalanche.report (Kaisergebirge, Kitzbüheler Alpen). Für die bayerische Seite gibt es keine offene Stationsquelle.</p>`;
+    }
+
     async function loadSnow() {
       const statsEl = document.getElementById("snowStats");
       const cards = {};
@@ -2473,7 +2591,6 @@
         const rating = avgSnow >= 40 ? { cls: "", label: "Gut" } : avgSnow >= 15 ? { cls: "medium", label: "Mäßig" } : { cls: "low", label: "Schlecht" };
         const sunrise = new Date(dataArray[0].daily.sunrise[0]).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
         const sunset = new Date(dataArray[0].daily.sunset[0]).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
-        const hasUnclearResorts = resortData.some((r) => r.avalancheRegion === "unklar");
 
         document.getElementById("snowResortsPanel").innerHTML = `
           <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
@@ -2486,14 +2603,14 @@
           <table class="flight-table">
             <thead><tr><th>Gebiet</th><th style="text-align:right">Gipfel</th><th style="text-align:right">Schnee</th><th style="text-align:right">Neu</th><th style="text-align:right">Wind</th></tr></thead>
             <tbody>${resortData.map((r) => `<tr>
-              <td>${escapeHtml(r.name)}${r.avalancheRegion === "unklar" ? " *" : ""}</td>
+              <td>${escapeHtml(r.name)}</td>
               <td class="num-cell">${r.elevation} m</td>
               <td class="num-cell">${r.snowDepthCm} cm</td>
               <td class="num-cell">+${r.newSnow24hCm} cm</td>
               <td class="num-cell">${r.wind} km/h ${compassLabel(r.windDir)}</td>
             </tr>`).join("")}</tbody>
           </table>
-          ${hasUnclearResorts ? `<p class="stat-meta" style="margin-top:12px; line-height:1.5;">* Winklmoos-Steinplatte &amp; Unternberg: Zuordnung zur Lawinenregion (West/Ost) nicht verifiziert – die Warnstufe unten gilt nachweislich <strong>nicht</strong> für diese beiden Gebiete. Vor jeder Tour dort separat den vollständigen Lagebericht auf lawinenwarndienst.bayern.de prüfen. Schneehöhe, Wind &amp; Neuschnee sind Wettermodell-Schätzungen (Open-Meteo) an geschätzten Gipfelkoordinaten, keine offizielle Pistenmeldung.</p>` : ""}
+          <p class="stat-meta" style="margin-top:12px; line-height:1.5;">Schneehöhe, Neuschnee und Wind sind Modellwerte (Open-Meteo) an den Gipfelkoordinaten, keine offizielle Pistenmeldung. Lawinenlage für Chiemgau West und Ost steht oben.</p>
         `;
 
         document.getElementById("snowForecastPanel").innerHTML = `
@@ -2501,7 +2618,7 @@
           <table class="flight-table"><thead><tr><th>Tag</th><th style="text-align:right">Neuschnee</th><th style="text-align:right">Temp. min/max</th><th style="text-align:right">Wind max.</th></tr></thead>
           <tbody>${dataArray[0].daily.time.map((d,i) => `<tr>
             <td>${new Date(d).toLocaleDateString("de-DE",{weekday:"short"})}</td>
-            <td class="num-cell">${dataArray[0].daily.snowfall_sum[i]} cm</td>
+            <td class="num-cell">${Number(dataArray[0].daily.snowfall_sum[i]).toFixed(1)} cm</td>
             <td class="num-cell">${Math.round(dataArray[0].daily.temperature_2m_min[i])}° / ${Math.round(dataArray[0].daily.temperature_2m_max[i])}°</td>
             <td class="num-cell">${Math.round(dataArray[0].daily.windspeed_10m_max[i])} km/h</td>
           </tr>`).join("")}</tbody></table>
@@ -2513,17 +2630,25 @@
         document.getElementById("snowForecastPanel").innerHTML = `<p class="panel-label">Schneevorhersage · Tal Grassau</p><div class="empty-note">Gerade nicht verfügbar.</div>`;
       }
 
-      try {
-        const data = await fetchJson(`${RUDI_WORKER}/avalanche`, { headers: { Accept: "application/json" } });
-        if (!data.available || !data.dangerLevel) throw new Error("nicht verfügbar");
-        const desc = AVALANCHE_LEVELS[data.dangerLevel] || "";
-        cards.avalanche = `<p class="panel-label">Lawinenwarnstufe (Chiemgau West)</p>
-          <div class="avalanche-badge avalanche-${data.dangerLevel}">Stufe ${data.dangerLevel}<span class="lvl-desc">${escapeHtml(desc)}</span></div>
-          <p class="stat-meta" style="margin-top:10px;">${data.region ? escapeHtml(data.region) + " · " : ""}Gilt nur für Hochfelln/Kampenwand (Region West, verifiziert)</p>`;
-      } catch (error) {
-        cards.avalanche = `<p class="panel-label">Lawinenwarnstufe</p><div class="empty-note">Gerade nicht verfügbar (evtl. außerhalb der Saison) · siehe lawinenwarndienst.bayern.de</div>`;
-      }
-      document.getElementById("snowAvalanchePanel").innerHTML = cards.avalanche;
+      const [avalancheResult, tourResult, stationsResult] = await Promise.allSettled([
+        fetchJson(`${RUDI_WORKER}/avalanche`, { headers: { Accept: "application/json" } }),
+        loadTourWeather(),
+        fetchJson(`${RUDI_WORKER}/snow/stations`, { headers: { Accept: "application/json" } }),
+      ]);
+      const avalancheEl = document.getElementById("snowAvalanchePanel");
+      const avData = avalancheResult.status === "fulfilled" ? avalancheResult.value : null;
+      avalancheEl.innerHTML = avData?.regions?.length
+        ? renderAvalancheRegions(avData.regions)
+        : `<p class="panel-label">Lawinenlage</p><div class="empty-note">Gerade kein Lagebericht verfügbar · lawinenwarndienst.bayern.de · lawinen.report</div>`;
+      document.getElementById("snowTourPanel").innerHTML = tourResult.status === "fulfilled"
+        ? tourResult.value
+        : `<p class="panel-label">Tourenwetter · Gipfellagen 1600 m</p><div class="empty-note">Gerade nicht verfügbar.</div>`;
+      const stData = stationsResult.status === "fulfilled" ? stationsResult.value : null;
+      document.getElementById("snowStationsPanel").innerHTML = stData?.stations?.length
+        ? renderSnowStations(stData.stations)
+        : `<p class="panel-label">Messstationen in der Nähe</p><div class="empty-note">Gerade nicht verfügbar.</div>`;
+      const stampEl = document.getElementById("snowStamp");
+      if (stampEl) stampEl.textContent = `Stand: ${fbTime(Date.now())} Uhr`;
 
       const snowLabels = ["Schneehöhe Tal", "Schneehöhe Berg", "Neuschnee Berg 24h", "Nullgradgrenze"];
       statsEl.innerHTML = [cards.depth, cards.depthMountain, cards.newSnow, cards.freezing]

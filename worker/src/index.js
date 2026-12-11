@@ -185,6 +185,12 @@ export default {
         case "/avalanche":
           return await handleAvalanche(request, env);
 
+        // Messstationen (Schneehöhe, Neuschnee, Temperatur, Wind) im
+        // Umkreis von Grassau, aus dem offenen Stationsnetz von
+        // avalanche.report (LWD Tirol, Hydrografischer Dienst Tirol).
+        case "/snow/stations":
+          return await handleSnowStations(request, env);
+
         // Additiv: Steuerungs-/Zeitplan-System, damit der Screenshot-
         // Workflow nicht mehr fest verdrahtet ist. /route entscheidet
         // bei jedem Lauf, welche Seite gerade dran ist.
@@ -289,7 +295,7 @@ export default {
           return jsonResponse(
             {
               error: "Not found",
-              endpoints: ["/paraglidable", "/holfuy", "/paragliders", "/flights/aircraft", "/flights/route", "/flights/track", "/flights/airline-logo", "/flights/identify", "/flights/silhouette", "/avalanche", "/route", "/route/override", "/route/schedule", "/displays", "/displays/remove", "/location", "/channels", "/channels/remove", "/channels/reset", "/training", "/training/goal", "/pizza", "/flightalert", "/flightalert/check", "/flyingbulls/status", "/flyingbulls/archive", "/flyingbulls/backfill", "/flyingbulls/archive/import", "/training/debug", "/refresh", "/health"],
+              endpoints: ["/paraglidable", "/holfuy", "/paragliders", "/flights/aircraft", "/flights/route", "/flights/track", "/flights/airline-logo", "/flights/identify", "/flights/silhouette", "/avalanche", "/snow/stations", "/route", "/route/override", "/route/schedule", "/displays", "/displays/remove", "/location", "/channels", "/channels/remove", "/channels/reset", "/training", "/training/goal", "/pizza", "/flightalert", "/flightalert/check", "/flyingbulls/status", "/flyingbulls/archive", "/flyingbulls/backfill", "/flyingbulls/archive/import", "/training/debug", "/refresh", "/health"],
             },
             404,
             request
@@ -1299,25 +1305,87 @@ async function handleHolfuy(request, env) {
    Live-Test in der nächsten Wintersaison verifiziert werden.
    ========================================================= */
 
-const AVALANCHE_SOURCE_URL = "https://static.lawinen-warnung.eu/bulletins/latest/DE-BY_de.xml";
-// Exakte Regionsnamen (kein vages Pattern) -- Bayern hat "Chiemgauer
-// Alpen" seit der 10er-Unterteilung in West/Ost getrennt. Zuordnung
-// nach bestem geografischem Wissen, aber OHNE verifizierte Grenzkarte:
-//   West: Hochfelln, Kampenwand (Achental, eindeutig Richtung Inntal)
-//   Ost:  Winklmoos-Steinplatte, Unternberg -- geografisch weiter
-//         östlich, Zuordnung zu West/Ost hier NICHT verifiziert.
-const AVALANCHE_REGIONS = {
-  west: /Chiemgauer\s+Alpen\s+West/i,
-  ost: /Chiemgauer\s+Alpen\s+Ost/i,
+// Quellen (seit Dezember 2026 umgestellt, die alte XML-Adresse liefert
+// nichts mehr): Lageberichte im CAAMLv6-JSON-Format über den
+// EAWS-Verteiler von avalanche.report -- Bayern als Tagesdatei, Tirol
+// (Euregio) als "latest". Beide deutschsprachig.
+const AVALANCHE_BY_URL = (date) => `https://static.avalanche.report/eaws_bulletins/${date}/${date}-DE-BY.de.json`;
+const AVALANCHE_TIROL_URL = "https://static.avalanche.report/bulletins/latest/AT-07_de_CAAMLv6.json";
+// Regionen rund um Grassau: Chiemgauer Alpen West (Hochplatte,
+// Kampenwand, Hochgern, Hochfelln), Ost (Winklmoos, Unternberg) und
+// auf Tiroler Seite Kaisergebirge/Waidringer Alpen (Kössen, Unterberg).
+const AVALANCHE_REGION_IDS = [
+  { id: "DE-BY-51", name: "Chiemgauer Alpen West", link: "https://lawinenwarndienst.bayern.de/" },
+  { id: "DE-BY-52", name: "Chiemgauer Alpen Ost", link: "https://lawinenwarndienst.bayern.de/" },
+  { id: "AT-07-06", name: "Kaisergebirge – Waidringer Alpen", link: "https://lawinen.report/bulletin/latest" },
+];
+const DANGER_LEVEL = { low: 1, moderate: 2, considerable: 3, high: 4, very_high: 5 };
+const AVALANCHE_PROBLEM_DE = {
+  new_snow: "Neuschnee",
+  wind_slab: "Triebschnee",
+  persistent_weak_layers: "Altschnee",
+  wet_snow: "Nassschnee",
+  gliding_snow: "Gleitschnee",
+  cornices: "Wechten",
+  favourable_situation: "Günstige Situation",
+  no_distinct_avalanche_problem: "Kein ausgeprägtes Lawinenproblem",
 };
+const TENDENCY_DE = { increasing: "zunehmend", steady: "gleichbleibend", decreasing: "abnehmend" };
+
+function berlinDateOffset(days) {
+  const d = new Date(Date.now() + days * 86400000);
+  return d.toLocaleDateString("sv-SE", { timeZone: "Europe/Berlin" });
+}
+
+async function fetchJsonOrNull(url) {
+  const response = await fetch(url, { headers: { Accept: "application/json" }, cf: { cacheTtl: 0 } });
+  if (!response.ok) return null;
+  return response.json();
+}
+
+function elevationLabel(elevation) {
+  if (!elevation) return null;
+  const fmt = (v) => (v === "treeline" ? "Waldgrenze" : `${v} m`);
+  if (elevation.lowerBound && elevation.upperBound) return `${fmt(elevation.lowerBound)}–${fmt(elevation.upperBound)}`;
+  if (elevation.lowerBound) return `über ${fmt(elevation.lowerBound)}`;
+  if (elevation.upperBound) return `unter ${fmt(elevation.upperBound)}`;
+  return null;
+}
+
+function summarizeBulletin(bulletin, region) {
+  const ratings = (bulletin.dangerRatings || []).map((d) => ({
+    level: DANGER_LEVEL[d.mainValue] ?? null,
+    elevation: elevationLabel(d.elevation),
+    period: d.validTimePeriod || "all_day",
+  })).filter((d) => d.level);
+  const tendency = Array.isArray(bulletin.tendency) ? bulletin.tendency[0] : null;
+  return {
+    id: region.id,
+    name: region.name,
+    link: region.link,
+    maxLevel: ratings.length ? Math.max(...ratings.map((d) => d.level)) : null,
+    ratings,
+    problems: (bulletin.avalancheProblems || []).map((p) => ({
+      type: p.problemType,
+      label: AVALANCHE_PROBLEM_DE[p.problemType] || p.problemType,
+      aspects: p.aspects || [],
+      elevation: elevationLabel(p.elevation),
+      period: p.validTimePeriod || "all_day",
+    })),
+    highlights: bulletin.highlights || bulletin.avalancheActivity?.highlights || null,
+    activity: bulletin.avalancheActivity?.comment || null,
+    snowpack: bulletin.snowpackStructure?.comment || null,
+    tendency: tendency ? { type: TENDENCY_DE[tendency.tendencyType] || null, text: tendency.highlights || tendency.comment || null } : null,
+    validFrom: bulletin.validTime?.startTime || null,
+    validTo: bulletin.validTime?.endTime || null,
+    published: bulletin.publicationTime || null,
+    provider: bulletin.source?.provider?.name || (region.id.startsWith("AT-07") ? "Lawinenwarndienst Tirol" : "Lawinenwarndienst Bayern"),
+  };
+}
 
 async function handleAvalanche(request, env) {
   const cache = caches.default;
-  const cacheKey = new Request(
-    `${new URL(request.url).origin}/__rudi_cache/avalanche`,
-    { method: "GET" }
-  );
-
+  const cacheKey = new Request(`${new URL(request.url).origin}/__rudi_cache/avalanche-v2`, { method: "GET" });
   const cached = await cache.match(cacheKey);
   if (cached) {
     const headers = new Headers(cached.headers);
@@ -1327,103 +1395,103 @@ async function handleAvalanche(request, env) {
   }
 
   let payload;
-
   try {
-    const response = await fetch(AVALANCHE_SOURCE_URL, {
-      headers: { Accept: "application/xml" },
-    });
-
-    if (response.status === 404) {
-      // Außerhalb der Wintersaison -- kein Fehler, einfach keine
-      // aktuelle Warnung verfügbar.
-      payload = {
-        available: false,
-        reason: "Keine aktuelle Ausgabe (vermutlich außerhalb der Wintersaison)",
-        region: "Chiemgauer Alpen",
-      };
-    } else if (!response.ok) {
-      payload = { available: false, reason: `HTTP ${response.status}`, region: "Chiemgauer Alpen" };
-    } else {
-      const xml = await response.text();
-      payload = parseAvalancheCaaml(xml);
+    // Bayern veröffentlicht am Nachmittag schon die Datei für morgen --
+    // die jüngste vorhandene Tagesdatei nehmen.
+    let bavaria = null;
+    for (const offset of [1, 0, -1]) {
+      bavaria = await fetchJsonOrNull(AVALANCHE_BY_URL(berlinDateOffset(offset))).catch(() => null);
+      if (bavaria?.bulletins?.length) break;
     }
+    const tirol = await fetchJsonOrNull(AVALANCHE_TIROL_URL).catch(() => null);
+    const all = [...(bavaria?.bulletins || []), ...(tirol?.bulletins || [])];
+    const regions = AVALANCHE_REGION_IDS.map((region) => {
+      const bulletin = all.find((b) => (b.regions || []).some((r) => r.regionID === region.id));
+      return bulletin ? summarizeBulletin(bulletin, region) : null;
+    }).filter(Boolean);
+
+    const west = regions.find((r) => r.id === "DE-BY-51");
+    payload = regions.length
+      ? {
+          available: Boolean(west?.maxLevel),
+          // Rückwärtskompatibel (snow.html, Übersicht): eine Stufe für
+          // Chiemgauer Alpen West, jeweils die höchste des Tages.
+          dangerLevel: west?.maxLevel ?? null,
+          region: "Chiemgauer Alpen West",
+          regions,
+          source: "Lawinenwarndienst Bayern / Lawinenwarndienst Tirol (EAWS, avalanche.report)",
+        }
+      : { available: false, reason: "Kein aktueller Lagebericht (evtl. außerhalb der Saison)", region: "Chiemgauer Alpen", regions: [] };
   } catch (error) {
-    payload = { available: false, reason: errorMessage(error), region: "Chiemgauer Alpen" };
+    payload = { available: false, reason: errorMessage(error), region: "Chiemgauer Alpen", regions: [] };
   }
 
   const cacheResponse = new Response(JSON.stringify(payload), {
     status: 200,
-    headers: {
-      "Content-Type": "application/json; charset=utf-8",
-      // Lagebericht wird max. 1-2x täglich aktualisiert -- 30 Min Cache
-      "Cache-Control": "public, max-age=1800",
-    },
+    headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "public, max-age=900" },
   });
-
   await cache.put(cacheKey, cacheResponse.clone());
-
   const headers = new Headers(cacheResponse.headers);
   Object.entries(corsHeaders(request)).forEach(([k, v]) => headers.set(k, v));
   headers.set("X-RUDI-Cache", "MISS");
-
   return new Response(cacheResponse.body, { status: 200, headers });
 }
 
 /**
- * Simpler Regex-basierter CAAML-Parser (kein volles XML-DOM im Worker
- * nötig). Sucht gezielt nach den EXAKTEN Regionsnamen "Chiemgauer
- * Alpen West" und "Chiemgauer Alpen Ost" (getrennt, kein Sammel-Match
- * auf "chiemgau") und liest jeweils die zugehörige Gefahrenstufe aus.
- *
- * WICHTIG: Nie gegen echte Daten getestet (Quelle war 404, Sommerpause)
- * -- beim ersten Live-Test in der Wintersaison verifizieren, ob die
- * Regionsnamen in der echten XML-Datei exakt so geschrieben sind.
+ * GET /snow/stations -- Messstationen im Umkreis von 45 km um Grassau
+ * (offenes Stationsnetz von avalanche.report: LWD Tirol, Hydrografischer
+ * Dienst Tirol u. a.). HS = Schneehöhe, HSD24 = Schneehöhendifferenz
+ * 24 h (Neuschnee), LT = Lufttemperatur, WG/WR/WG_BOE = Wind.
  */
-function parseAvalancheCaaml(xml) {
-  const regionBlocks = xml.split(/<bulletin[ >]/i).slice(1);
-  const result = { west: null, ost: null };
-
-  for (const block of regionBlocks) {
-    const head = block.slice(0, 2000);
-
-    let key = null;
-    if (AVALANCHE_REGIONS.west.test(head)) key = "west";
-    else if (AVALANCHE_REGIONS.ost.test(head)) key = "ost";
-    else continue;
-
-    const dangerMatch = block.match(/<mainValue>\s*(\d)\s*<\/mainValue>/i)
-      || block.match(/dangerRatingValue="(\d)"/i);
-    const validTimeMatch = block.match(/<startTime>([^<]+)<\/startTime>/i);
-
-    if (dangerMatch) {
-      result[key] = {
-        dangerLevel: Number(dangerMatch[1]),
-        validFrom: validTimeMatch ? validTimeMatch[1] : null,
+const SNOW_STATIONS_URL = "https://static.avalanche.report/weather_stations/stations.geojson";
+async function handleSnowStations(request, env) {
+  const cache = caches.default;
+  const cacheKey = new Request(`${new URL(request.url).origin}/__rudi_cache/snow-stations`, { method: "GET" });
+  const cached = await cache.match(cacheKey);
+  if (cached) {
+    const headers = new Headers(cached.headers);
+    Object.entries(corsHeaders(request)).forEach(([k, v]) => headers.set(k, v));
+    return new Response(cached.body, { status: 200, headers });
+  }
+  let payload;
+  try {
+    const data = await fetchJsonOrNull(SNOW_STATIONS_URL);
+    if (!data?.features) throw new Error("Stationsdaten nicht verfügbar");
+    const num = (v) => (Number.isFinite(Number(v)) && v !== null ? Number(v) : null);
+    const stations = data.features.map((f) => {
+      const [lon, lat, elevation] = f.geometry?.coordinates || [];
+      const p = f.properties || {};
+      return {
+        name: p.name,
+        lat, lon, elevation: num(elevation),
+        distanceKm: Math.round(haversineKm(GRASSAU_CENTER.lat, GRASSAU_CENTER.lon, lat, lon) * 10) / 10,
+        region: p["LWD-Region"] || null,
+        snowCm: num(p.HS),
+        newSnow24Cm: num(p.HSD24),
+        newSnow48Cm: num(p.HSD48),
+        tempC: num(p.LT),
+        windKmh: num(p.WG),
+        gustKmh: num(p.WG_BOE),
+        windDirDeg: num(p.WR),
+        time: p.date || null,
+        operator: p.operator || null,
       };
-    }
+    })
+      .filter((s) => Number.isFinite(s.distanceKm) && s.distanceKm <= 45)
+      .filter((s) => s.snowCm !== null || s.windKmh !== null)
+      .sort((a, b) => a.distanceKm - b.distanceKm);
+    payload = { available: stations.length > 0, stations, source: "avalanche.report (LWD Tirol u. a.)" };
+  } catch (error) {
+    payload = { available: false, reason: errorMessage(error), stations: [] };
   }
-
-  if (!result.west && !result.ost) {
-    return {
-      available: false,
-      reason: "Weder 'Chiemgauer Alpen West' noch 'Ost' im Lagebericht gefunden -- Regionsname evtl. anders geschrieben, Parser prüfen",
-      region: "Chiemgauer Alpen",
-    };
-  }
-
-  return {
-    available: true,
-    // "west" ist die verifizierte Zuordnung für Hochfelln/Kampenwand.
-    // Für Rückwärtskompatibilität mit der bisherigen Anzeige (ein
-    // einzelner Wert) wird primär West gezeigt.
-    dangerLevel: result.west?.dangerLevel ?? result.ost?.dangerLevel ?? null,
-    region: "Chiemgauer Alpen West",
-    regions: {
-      "Chiemgauer Alpen West": result.west,
-      "Chiemgauer Alpen Ost": result.ost,
-    },
-    source: "Lawinenwarndienst Bayern",
-  };
+  const cacheResponse = new Response(JSON.stringify(payload), {
+    status: 200,
+    headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "public, max-age=900" },
+  });
+  await cache.put(cacheKey, cacheResponse.clone());
+  const headers = new Headers(cacheResponse.headers);
+  Object.entries(corsHeaders(request)).forEach(([k, v]) => headers.set(k, v));
+  return new Response(cacheResponse.body, { status: 200, headers });
 }
 
 /* =========================================================
