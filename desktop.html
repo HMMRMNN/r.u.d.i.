@@ -2257,9 +2257,22 @@
     // Startrichtungen nur mit Beleg (siehe dirNote). Plätze ohne belegte
     // Startrichtung bekommen Wind- und Wetterwerte, aber keine Ampel.
     const PG_SITES = [
-      { id: "hochfelln", name: "Hochfelln Süd", lat: 47.762418, lon: 12.55931, elev: 1650, dirs: [[150, 240]], verified: false,
-        dirNote: "Startrichtung Süd abgeleitet aus dem Namen (Holfuy-Station „Hochfelln Süd“), Sektor angenommen – bitte bestätigen.",
-        bahn: "Hochfellnseilbahn (Bergen)", landing: "Bergen (Balsberg)", holfuy: 604 },
+      // Hochfelln: vier Naturstartplätze laut Hochfellnflieger Bergen (Vereinsseite). Sektorgrenzen aus der
+      // genannten Startrichtung abgeleitet; "avoid" = laut Verein verbotene
+      // Windrichtungen (sofort rot).
+      { id: "hochfelln-ski", name: "Hochfelln Skiabfahrt", lat: 47.7616, lon: 12.5612, elev: 1640, dirs: [[85, 160]], verified: true,
+        avoid: [[20, 70], [225, 315]],
+        dirNote: "Startrichtung (Süd-)Ost laut Hochfellnflieger Bergen (Vereinsseite). Nicht starten bei Nordost (Turbulenz an Bergstation und Grat) und bei Wind aus westlichen Richtungen. Nur extrem anspruchsvolle Naturstartplätze.",
+        bahn: "Hochfellnseilbahn (Bergen)", landing: "Bergen, ca. 6 km" },
+      { id: "hochfelln-sued", name: "Hochfelln Kirchlein (Süd)", lat: 47.7626, lon: 12.5598, elev: 1660, dirs: [[145, 215]], verified: true,
+        dirNote: "Startrichtung Süd laut Hochfellnflieger Bergen (Vereinsseite). Föhn: auch bei scheinbar fliegbaren Bedingungen schlagartig extreme Turbulenzen möglich – Lebensgefahr.",
+        bahn: "Hochfellnseilbahn (Bergen)", landing: "Bergen, ca. 6 km", holfuy: 604, foehnWarning: true },
+      { id: "hochfelln-nord", name: "Hochfelln Nord", lat: 47.7636, lon: 12.5590, elev: 1650, dirs: [[285, 345]], verified: true,
+        dirNote: "Startrichtung Nordwest laut Hochfellnflieger Bergen (Vereinsseite). Zwischen Seilbahnstation und Hochfellnhaus nördlich des Weges/der Treppe.",
+        bahn: "Hochfellnseilbahn (Bergen)", landing: "Bergen, ca. 6 km" },
+      { id: "hochfelln-west", name: "Hochfelln West", lat: 47.7624, lon: 12.5575, elev: 1640, dirs: [[240, 300]], verified: true,
+        dirNote: "Startrichtung West laut Hochfellnflieger Bergen (Vereinsseite), nur Gleitschirm. In der Senke zwischen Seilbahnstation und Feuerköpferl. Unter Grathöhe begrenzt die Materialseilbahn den Überflug nach Westen.",
+        bahn: "Hochfellnseilbahn (Bergen)", landing: "Bergen, ca. 6 km" },
       { id: "kampenwand", name: "Kampenwand Sonnenalm", lat: 47.755811, lon: 12.367497, elev: 1450, dirs: [[250, 335]], verified: true,
         dirNote: "Startrichtung Westnordwest laut Startplatz-Info der Kampenwandbahn.", bahn: "Kampenwandbahn (Aschau)", landing: "Aschau",
         links: [["Startplätze (PDF)", "https://www.kampenwand.de/_Resources/Persistent/9/a/1/1/9a11b6e1b8d0b77e3efa460eeecba48815c19dd3/Startpl%C3%A4tze.pdf"], ["Landeplatz (PDF)", "https://www.kampenwand.de/_Resources/Persistent/e/7/9/f/e79f54af8b2a9e2b1746eb0b520ebd78d1431803/Landeplatz.pdf"]] },
@@ -2296,13 +2309,17 @@
       if (h.visibility !== null && h.visibility < 1500) return { c: "bad", why: "Wolken/Nebel am Start" };
       const wind = `${Math.round(h.wind)}/${Math.round(h.gust)} km/h ${compassLabel(h.dir)}`;
       if (h.gust > 38 || h.wind > 28) return { c: "bad", why: `zu viel Wind ${wind}` };
+      // Föhn: Druckunterschied Bozen minus Grassau (gleiche Schwellen wie die Föhn-Heuristik unten)
+      if (h.foehn !== null && h.foehn >= 6 && site.foehnWarning) return { c: "bad", why: `Föhn (Δp ${h.foehn.toFixed(1)} hPa) – Lebensgefahr` };
       if (!site.dirs) return { c: "none", why: `Wind ${wind}` };
+      if (site.avoid && h.wind >= 3 && site.avoid.some((sec) => angleDiffToSector(h.dir, sec) === 0)) return { c: "bad", why: `gefährliche Windrichtung ${wind}` };
       const off = Math.min(...site.dirs.map((sec) => angleDiffToSector(h.dir, sec)));
       if (h.wind < 5) return { c: h.gust > 25 ? "warn" : "good", why: `Schwachwind ${wind}` };
       if (off > 60) return { c: "bad", why: `Rücken-/Seitenwind ${wind}` };
       if (off > 30 && h.wind >= 8) return { c: "bad", why: `Wind passt nicht ${wind}` };
       if (off > 0 || h.wind > 20 || h.gust > 30) return { c: "warn", why: `grenzwertig ${wind}` };
       if (h.wind850 !== null && h.wind850 > 40) return { c: "warn", why: `starker Höhenwind ${Math.round(h.wind850)} km/h` };
+      if (h.foehn !== null && (h.foehn >= 6 || (h.foehn >= 3 && site.foehnWarning))) return { c: "warn", why: `Föhn möglich (Δp ${h.foehn.toFixed(1)} hPa)` };
       return { c: "good", why: `passt ${wind}` };
     }
     function pgHourData(siteWx, dayIdx, hour) {
@@ -2314,6 +2331,7 @@
         wind: H.wind_speed_10m[i] ?? 0, gust: H.wind_gusts_10m[i] ?? 0, dir: H.wind_direction_10m[i] ?? 0,
         precip: H.precipitation[i] ?? 0, visibility: H.visibility ? H.visibility[i] : null, isDay: Boolean(H.is_day[i]),
         wind850: H.wind_speed_850hPa ? H.wind_speed_850hPa[i] : null, cloudLow: H.cloud_cover_low ? H.cloud_cover_low[i] : null,
+        foehn: pgState.foehnByTime && pgState.foehnByTime[t] !== undefined ? pgState.foehnByTime[t] : null,
       };
     }
 
@@ -2409,6 +2427,21 @@
         hourly: ["wind_speed_10m", "wind_direction_10m", "wind_gusts_10m", "precipitation", "visibility", "is_day", "cloud_cover_low", "wind_speed_850hPa"].join(","),
         timezone: "Europe/Berlin", forecast_days: "3",
       });
+      // Föhn-Index je Stunde: Luftdruck Bozen minus Grassau
+      const foehnParams = new URLSearchParams({
+        latitude: `${FOEHN_SOUTH.lat},${LOCATION.lat}`, longitude: `${FOEHN_SOUTH.lon},${LOCATION.lon}`,
+        hourly: "pressure_msl", timezone: "Europe/Berlin", forecast_days: "3",
+      });
+      fetchJson(`${WEATHER_API}?${foehnParams.toString()}`).then((fd) => {
+        if (!Array.isArray(fd) || fd.length < 2) return;
+        const map = {};
+        fd[0].hourly.time.forEach((t, k) => {
+          const pS = fd[0].hourly.pressure_msl[k], pN = fd[1].hourly.pressure_msl[k];
+          if (pS !== null && pN !== null) map[t] = pS - pN;
+        });
+        pgState.foehnByTime = map;
+        pgRenderAll();
+      }).catch(() => {});
       try {
         const data = await fetchJson(`${WEATHER_API}?${params.toString()}`);
         const arr = Array.isArray(data) ? data : [data];
@@ -2416,7 +2449,7 @@
         const nowH = Number(new Date().toLocaleString("en-GB", { hour: "2-digit", hour12: false, timeZone: "Europe/Berlin" }));
         pgState.day = nowH >= 18 ? 1 : 0;
         pgState.hour = nowH >= 18 || nowH < 9 ? 12 : Math.min(18, nowH);
-        if (pgState.site === null) pgState.site = 1;
+        if (pgState.site === null) pgState.site = Math.max(0, PG_SITES.findIndex((x) => x.id === "kampenwand"));
         const days = pgState.sitesWx[0].dayDates;
         document.getElementById("pgDaySteps").innerHTML = days.map((d, i) => `<button class="toggle-btn" data-day="${i}">${["Heute", "Morgen", "Übermorgen"][i]} ${new Date(d + "T12:00").toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit" })}</button>`).join("");
         document.getElementById("pgHourSteps").innerHTML = PG_HOURS.map((h) => `<button data-hour="${h}">${h}</button>`).join("");
@@ -2559,7 +2592,7 @@
     function renderPgInfra() {
       const rows = [
         ["Kampenwandbahn (Aschau)", "Kampenwand Sonnenalm, Hirschenstein", "Revision, ab Fr 25.12. täglich 9–16:30 Uhr (Stand 11.12.)", "https://www.bahndampf.de/erlebnisbahnen/deutschland/kampenwandbahn-aschau"],
-        ["Hochfellnseilbahn (Bergen)", "Hochfelln", "Wintersaison 24.12.–08.03., 9–16:30 Uhr, wetterabhängig (Stand 11.12.)", "https://www.bergfex.com/hochfelln/"],
+        ["Hochfellnseilbahn (Bergen)", "Hochfelln Skiabfahrt, Kirchlein, Nord, West", "Wintersaison 24.12.–08.03., 9–16:30 Uhr, wetterabhängig (Stand 11.12.)", "https://www.bergfex.com/hochfelln/"],
         ["Hochplattenbahn (Marquartstein)", "Hochplatte", "Zeiten beim Betreiber prüfen", "https://www.chiemsee-chiemgau.info/en/hochplattenbahn-marquartstein"],
         ["Gondelbahn Hochkössen", "Unterberghorn", "Zeiten beim Betreiber prüfen", "https://tyrol.com/activities/sport/hiking/mountain-lifts/gondelbahn-hochkoessen"],
         ["Hochriesbahn (Samerberg)", "Hochries Süd/Nord", "Zeiten beim Betreiber prüfen", null],
@@ -2567,12 +2600,14 @@
       document.getElementById("pgInfraPanel").innerHTML = `<p class="panel-label">Bergbahnen, Landeplätze &amp; Regeln</p>
         <table class="flight-table"><thead><tr><th>Bahn</th><th>Startplätze</th><th>Betrieb</th></tr></thead>
         <tbody>${rows.map(([b, s2, t, u]) => `<tr><td>${u ? `<a href="${u}" target="_blank" rel="noopener" style="color:inherit">${escapeHtml(b)}</a>` : escapeHtml(b)}</td><td>${escapeHtml(s2)}</td><td>${escapeHtml(t)}</td></tr>`).join("")}</tbody></table>
-        <div class="pg-facts" style="grid-template-columns: repeat(3, minmax(0,1fr)); margin-top:16px;">
+        <div class="pg-facts" style="grid-template-columns: repeat(3, minmax(0,1fr)); margin-top:16px; gap: 14px 24px;">
           <div><span>Schutzzone</span>Steinadler Geigelstein: nicht durchfliegen, nur auf Grathöhe (~1700 m) überfliegen · <a href="https://www.dhv.de/media/jahre/2025/news/04/schutzzone_plakat_A3_2025.pdf" target="_blank" rel="noopener" style="color:inherit">DHV-Plakat</a></div>
+          <div><span>Hochfelln · Naturschutz</span>Westen: unter Grathöhe begrenzt die Materialseilbahn, darüber nur mit deutlicher Überhöhung. Osten: Strohnschneid nicht überfliegen, mind. 300 m über dem Gelände. Süden: Gröhrkopf und Haaralmschneid mind. 200 m hoch, nur 10–14 Uhr. Keine Konturenflüge an den Startplätzen.</div>
+          <div><span>Hochfelln · Landen</span>Landeplatz ca. 6 km entfernt, mit genug Höhe wegfliegen. Im Seilbahntal keine Landeplätze; Notlandeplätze im Tal westlich: Kohlstatt, Sommerau, Pattenberg. Mit Lawinensprengbahnen rechnen.</div>
           <div><span>Kampenwand</span><a href="https://www.kampenwand.de/_Resources/Persistent/e/7/9/f/e79f54af8b2a9e2b1746eb0b520ebd78d1431803/Landeplatz.pdf" target="_blank" rel="noopener" style="color:inherit">Landeplatz</a> · <a href="https://www.kampenwand.de/_Resources/Persistent/d/2/1/b/d21b851bafcdccc3b55af11b77c7c870f3131f76/Auf%20Strecke%20gehen.pdf" target="_blank" rel="noopener" style="color:inherit">Auf Strecke gehen</a> (PDF der Kampenwandbahn)</div>
           <div><span>Geländeinfos</span>Verbindlich sind die Geländeblätter und Tafeln vor Ort (DHV-Geländedatenbank, Vereine).</div>
         </div>
-        <p class="pg-note">Bergbahn-Zeiten aus Drittquellen (bahndampf.de, bergfex), Stand 11.12.2026 – vor der Anreise beim Betreiber prüfen.</p>`;
+        <p class="pg-note">Bergbahn-Zeiten aus Drittquellen (bahndampf.de, bergfex), Stand 11.12.2026 – vor der Anreise beim Betreiber prüfen. Hochfelln-Startplätze und -Regeln laut Hochfellnflieger Bergen.</p>`;
     }
 
     async function loadParagliding() {
