@@ -273,15 +273,6 @@
   .dhv-day-card:last-child { border-bottom: none; }
   .dhv-day-title { font-size: 13px; font-weight: 700; }
   .dhv-day-desc { font-size: 13px; color: var(--ink-soft); margin: 4px 0 6px; line-height: 1.5; }
-  .pg-grid { display: grid; grid-template-columns: 160px repeat(10, 1fr); gap: 4px; align-items: center; }
-  .pg-spot-name { font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-right: 8px; }
-  .pg-day-head { font-family: var(--mono); font-size: 9px; color: var(--ink-soft); text-align: left; }
-  .pg-cell { position: relative; height: 48px; border-radius: .4rem; background: var(--panel); overflow: hidden; display: flex; flex-direction: column-reverse; }
-  .pg-cell-fly { width: 100%; }
-  .pg-cell-xc { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--accent); }
-  .pg-cell-val { position: absolute; top: 2px; left: 4px; text-align: left; font-family: var(--mono); font-size: 9px; padding: 0 2px; border-radius: 3px; background: rgba(255,255,255,.8); color: var(--ink); }
-  .pg-legend { display: flex; gap: 16px; margin-top: 10px; font-size: 11px; color: var(--ink-soft); }
-  .pg-legend span { display: inline-flex; align-items: center; gap: 6px; }
   .ride-card { padding: 14px 0; border-bottom: 1px solid var(--line); }
   .ride-card:last-child { border-bottom: none; }
   .ride-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
@@ -474,6 +465,21 @@
   .fb-pill { font-family: var(--mono); font-size: 9px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-soft); }
   .fb-pill.airborne { color: var(--brick); }
   .fb-aircraft-cell { display: flex; gap: 10px; align-items: center; }
+  /* ---- Übersicht: Zahlen-Kacheln ---- */
+  .ov-sections { display: flex; flex-direction: column; gap: 28px; }
+  .ov-section h2 { font-family: var(--mono); font-size: .6875rem; font-weight: 400; letter-spacing: .05em; text-transform: uppercase; margin: 0 0 12px; padding-top: 10px; border-top: 1px solid var(--line); }
+  .ov-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--gutter); }
+  .ov-tile { all: unset; box-sizing: border-box; background: var(--panel); border-radius: var(--radius); padding: 18px 22px 16px; min-height: 10.5rem; display: flex; flex-direction: column; gap: 10px; cursor: pointer; color: var(--ink); }
+  .ov-tile:hover { background: var(--panel-hover); }
+  .ov-tile:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+  .ov-label { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-family: var(--mono); font-size: 11px; letter-spacing: .04em; text-transform: uppercase; }
+  .ov-value { margin-top: auto; font-size: 4.25rem; font-weight: 600; letter-spacing: -.045em; line-height: .9; font-variant-numeric: tabular-nums; }
+  .ov-unit { font-size: 1.35rem; font-weight: 400; letter-spacing: -.01em; margin-left: 6px; }
+  .ov-sub { font-family: var(--mono); font-size: 11px; color: var(--ink-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ov-status { display: inline-flex; align-items: center; gap: 6px; font-size: 10px; letter-spacing: .04em; white-space: nowrap; }
+  .ov-dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+  .ov-na .ov-value { color: var(--ink-soft); }
+
   /* ---- Gleitschirm-Cockpit ---- */
   .pg-cockpit { display: grid; grid-template-columns: minmax(0, 1fr) 420px; gap: var(--gutter); align-items: stretch; }
   .pg-map-shell { height: auto; min-height: 560px; }
@@ -494,7 +500,19 @@
   .bahn-cell.closed { color: var(--brick); }
   .pg-c-good { background: #2f8a55; } .pg-c-warn { background: #e0a800; } .pg-c-bad { background: #d6452f; } .pg-c-none { background: #b0b0b0; } .pg-c-off { background: #e6e6e6; }
   .pg-strip { display: grid; grid-template-columns: 90px repeat(10, minmax(0, 1fr)); gap: 3px; align-items: stretch; font-family: var(--mono); font-size: 11px; }
-  .pg-strip .pg-cell { border-radius: 4px; padding: 4px 2px; text-align: center; line-height: 1.25; color: #000; }
+  .pg-strip .pg-cell { border-radius: 4px; padding: 4px 2px; min-height: 34px; display: flex; flex-direction: column; justify-content: center; text-align: center; line-height: 1.25; color: #000; }
+  .pg-days { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 4px; }
+  .pg-day { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 5px 0 6px; border-radius: 8px; border: 1px solid var(--line-soft); background: var(--bg); cursor: pointer; font-family: var(--mono); color: var(--ink); }
+  .pg-day span { font-size: 9px; text-transform: uppercase; color: var(--ink-soft); }
+  .pg-day b { font-size: 13px; font-weight: 600; }
+  .pg-day i { display: flex; gap: 2px; height: 6px; font-style: normal; }
+  .pg-day i em { width: 6px; height: 6px; border-radius: 50%; display: block; }
+  .pg-day.active { background: var(--ink); border-color: var(--ink); color: var(--accent-ink); }
+  .pg-day.active span { color: var(--accent-ink); }
+  .pg-day.active i em { box-shadow: 0 0 0 1px var(--ink); }
+  .pg-hours button:disabled { opacity: .35; cursor: default; }
+  .pg-pgable { font: 600 11px/16px var(--mono); height: 20px; padding: 0 6px; border-radius: 4px; text-align: center; color: #000; background: #fff; border: 2px solid; box-shadow: 0 1px 3px rgba(0,0,0,.25); white-space: nowrap; }
+
   .pg-strip .pg-cell.pg-c-good, .pg-strip .pg-cell.pg-c-bad { color: #fff; }
   .pg-strip .pg-head { color: var(--ink-soft); text-align: center; }
   .pg-facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 18px; margin: 12px 0; font-size: 13px; }
@@ -563,6 +581,8 @@
     .brand, .head-col { grid-column: span 1; }
     .intro { grid-template-columns: 1fr; row-gap: 1rem; }
     .intro .c4, .intro .c5, .intro .push { grid-column: 1 / -1; text-align: left; }
+    .ov-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .ov-value { font-size: 3.2rem; }
   }
 </style>
 </head>
@@ -629,23 +649,14 @@
         <div class="page-head">
           <div class="entry-title"><span class="spaced">Übersicht</span><span class="caption">01</span></div>
           <div class="intro">
-            <div class="c4"><h1 class="t-head">Übersicht</h1><p class="t-sub">Tagesbriefing</p></div>
-            <div class="c5 caption"><p id="briefingLine">Briefing wird zusammengestellt…</p></div>
+            <div class="c4"><h1 class="t-head">Übersicht</h1><p class="t-sub">Grassau in Zahlen</p></div>
+            <div class="c5 caption"><p>Die wichtigsten Werte auf einen Blick. Eine Kachel antippen öffnet die passende Seite.</p></div>
             <div class="push caption"><p id="briefingTime">Lädt…</p></div>
           </div>
         </div>
 
-        <div class="grid overview-grid" id="overviewStats">
-          <div class="panel stat-card"><p class="panel-label">Wetter heute</p><div class="empty-note">Lädt…</div></div>
-          <div class="panel stat-card"><p class="panel-label">Wassertemperatur</p><div class="empty-note">Lädt…</div></div>
-          <div class="panel stat-card"><p class="panel-label">Wind Chiemsee</p><div class="empty-note">Lädt…</div></div>
-          <div class="panel stat-card"><p class="panel-label">Wetterwarnung</p><div class="empty-note">Lädt…</div></div>
-          <div class="panel stat-card"><p class="panel-label">Gleitschirm-Bedingungen</p><div class="empty-note">Lädt…</div></div>
-          <div class="panel stat-card"><p class="panel-label">Lawinenwarnstufe</p><div class="empty-note">Lädt…</div></div>
-          <div class="panel stat-card"><p class="panel-label">Besondere Flugzeuge</p><div class="empty-note">Lädt…</div></div>
-          <div class="panel stat-card"><p class="panel-label">Flying Bulls</p><div class="empty-note">Lädt…</div></div>
-        </div>
-        <p class="footer-note">Flugdaten in „Besondere Flugzeuge“ und „Flying Bulls“: <a href="https://adsb.lol" target="_blank" rel="noopener">adsb.lol</a>, <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">ODbL 1.0</a>.</p>
+        <div id="overviewTiles" class="ov-sections"></div>
+        <p class="footer-note">Flugdaten: <a href="https://adsb.lol" target="_blank" rel="noopener">adsb.lol</a>, <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">ODbL 1.0</a>. Gleitschirm: Paraglidable. Lawinen: Lawinenwarndienste Bayern und Tirol. Wetter: Open-Meteo, DWD.</p>
       </section>
 
       <!-- ======================= FLUGRADAR ======================= -->
@@ -889,7 +900,7 @@
           <div class="entry-title"><span class="spaced">Gleitschirm</span><span class="caption">08</span></div>
           <div class="intro">
             <div class="c4"><h1 class="t-head">Gleitschirm &amp; Segelflug</h1><p class="t-sub">Startplätze · Thermik · Strecke</p></div>
-            <div class="c5 caption"><p>Startplatz-Ampel mit Bergbahn-Betrieb für heute bis übermorgen, Live-Wind, Thermik und Strecke, Emagramm, 10-Tage-Ausblick und Wetterberichte rund um Grassau.</p></div>
+            <div class="c5 caption"><p>Startplatz-Ampel für die nächsten Tage mit Paraglidable-Ausblick auf der Karte, Live-Wind, Thermik und Strecke, Emagramm und Wetterberichte rund um Grassau.</p></div>
             <div class="push caption"><span id="paraglidingStamp">Stand: lädt…</span></div>
           </div>
         </div>
@@ -904,11 +915,12 @@
               <span><span class="legend-swatch" style="background:#d6452f"></span>nicht fliegbar</span>
               <span><span class="legend-swatch" style="background:#b0b0b0"></span>ohne Startrichtung</span>
               <span>▲ Live-Wind</span>
+              <span><span class="pg-pgable" style="display:inline-block;border-color:#2f8a55;box-shadow:none;height:18px;line-height:14px;">72 %</span> Paraglidable-Fliegbarkeit</span>
             </div>
           </div>
           <div class="panel pg-side">
             <p class="panel-label">Startplatz-Ampel</p>
-            <div class="map-steps" id="pgDaySteps"></div>
+            <div class="pg-days" id="pgDaySteps"></div>
             <div class="pg-hours" id="pgHourSteps"></div>
             <div id="pgSiteList"><div class="empty-note">Lädt…</div></div>
             <p class="panel-label" style="margin-top:6px;">In der Luft · OGN, 15 km um Grassau (<span id="pgPilotCount">0</span>)</p>
@@ -920,12 +932,6 @@
           <div class="panel" id="pgThermalPanel"><p class="panel-label">Thermik &amp; Strecke</p><div class="empty-note">Lädt…</div></div>
           <div class="panel" id="pgEmagramPanel"><p class="panel-label">Emagramm</p><div class="empty-note">Lädt…</div></div>
         </div>
-        <div class="panel" id="pgInfraPanel"><p class="panel-label">Bergbahnen, Landeplätze &amp; Regeln</p><div class="empty-note">Lädt…</div></div>
-
-        <div class="grid" style="grid-template-columns: 1fr; margin-top:18px;">
-          <div class="panel" id="paraglidableChartPanel"><p class="panel-label">Paraglidable · 10-Tage-Ausblick</p><div class="empty-note">Lädt…</div></div>
-        </div>
-
         <div class="grid" style="grid-template-columns: 1fr 1fr; margin-top:18px; align-items:start;">
           <div class="panel" id="dhvNordalpenPanel">
             <p class="panel-label">DHV-Wetterbericht · Nordalpen</p>
@@ -936,6 +942,7 @@
             <div class="empty-note">Lädt…</div>
           </div>
         </div>
+        <div class="panel" id="pgInfraPanel" style="margin-top:18px;"><p class="panel-label">Bergbahnen, Landeplätze &amp; Regeln</p><div class="empty-note">Lädt…</div></div>
         <p class="footer-note">Wind-Vorhersage: Open-Meteo (ICON) · Live-Wind: Holfuy, LWD Tirol · Piloten: Open Glider Network · 10-Tage-Ausblick: Paraglidable · Bergbahn-Zeiten aus Betreiber- und Drittquellen, Stand 11.12.2026 · Startplatzdaten mit Quelle je Platz, verbindlich sind die Geländeblätter vor Ort.</p>
       </section>
 
@@ -2221,59 +2228,6 @@
     // ---------------------------------------------------------------
     // Gleitschirm
     // ---------------------------------------------------------------
-    /**
-     * Paraglidable liefert pro Tag (10 Tage) eine Liste von Startplätzen
-     * mit fly/XC/takeoff als 0-1-Wahrscheinlichkeit. Als Gitter
-     * dargestellt: Zeile = Startplatz, Spalte = Tag, Balkenhöhe =
-     * Fliegbarkeit, schmaler Streifen oben = XC-Potenzial.
-     */
-    function renderParaglidableChart(data) {
-      const dates = Object.keys(data).sort().slice(0, 10);
-      if (!dates.length) return `<div class="empty-note">Keine Vorhersage verfügbar.</div>`;
-
-      // Startplätze aus dem ersten Tag ableiten (gleiche Reihenfolge an
-      // jedem Tag).
-      const spots = data[dates[0]].map((s) => s.name);
-
-      const flyColor = (v) => v >= 0.7 ? "var(--accent)" : v >= 0.35 ? "var(--sky)" : "var(--brick)";
-
-      const headerCells = dates.map((d) => {
-        const label = new Date(d).toLocaleDateString("de-DE", { weekday: "short" });
-        return `<div class="pg-day-head">${label}</div>`;
-      }).join("");
-
-      const rows = spots.map((spotName) => {
-        const cells = dates.map((d) => {
-          const entry = (data[d] || []).find((s) => s.name === spotName);
-          const fly = entry ? entry.forecast.fly : 0;
-          const xc = entry ? entry.forecast.XC : 0;
-          const takeoff = entry ? entry.forecast.takeoff : null;
-          const flyPct = Math.round(fly * 100);
-          return `
-            <div class="pg-cell" title="${escapeHtml(spotName)}: ${flyPct}% fliegbar, ${Math.round(xc*100)}% XC${takeoff !== null ? `, ${Math.round(takeoff*100)}% Start` : ""}">
-              <div class="pg-cell-fly" style="height:${flyPct}%; background:${flyColor(fly)};"></div>
-              ${xc > 0.05 ? `<div class="pg-cell-xc" style="height:${Math.round(xc*100)}%; position:absolute; bottom:0; left:2px; right:2px; background:rgba(0,0,0,0.35); width:auto;"></div>` : ""}
-              <span class="pg-cell-val">${flyPct}</span>
-            </div>
-          `;
-        }).join("");
-        return `<div class="pg-spot-name">${escapeHtml(spotName)}</div>${cells}`;
-      }).join("");
-
-      return `
-        <div class="pg-grid">
-          <div></div>${headerCells}
-          ${rows}
-        </div>
-        <div class="pg-legend">
-          <span><span style="width:10px;height:10px;background:var(--accent);display:inline-block;border-radius:0;"></span>Gut fliegbar (≥70%)</span>
-          <span><span style="width:10px;height:10px;background:var(--sky);display:inline-block;border-radius:0;"></span>Mäßig (35-70%)</span>
-          <span><span style="width:10px;height:10px;background:var(--brick);display:inline-block;border-radius:0;"></span>Schlecht (&lt;35%)</span>
-          <span><span style="width:10px;height:3px;background:rgba(0,0,0,0.35);display:inline-block;"></span>XC-Potenzial (Balkenanteil)</span>
-        </div>
-      `;
-    }
-
     // Süd-Referenz für den Föhn-Index: Luftdruck Bozen minus Grassau
     // (vereinfachtes Prinzip des Südtiroler Föhndiagramms). Ab 3 hPa ist
     // Föhn möglich, ab 6 hPa wahrscheinlich.
@@ -2430,8 +2384,9 @@
       if (h.foehn !== null && (h.foehn >= 6 || (h.foehn >= 3 && site.foehnWarning))) return { c: "warn", why: `Föhn möglich (Δp ${h.foehn.toFixed(1)} hPa)` };
       return { c: "good", why: `passt ${wind}` };
     }
-    function pgHourData(siteWx, dayIdx, hour) {
-      const t = siteWx.dayDates[dayIdx] + `T${String(hour).padStart(2, "0")}:00`;
+    function pgHourData(siteWx, iso, hour) {
+      if (!iso) return null;
+      const t = iso + `T${String(hour).padStart(2, "0")}:00`;
       const i = siteWx.hourly.time.indexOf(t);
       if (i < 0) return null;
       const H = siteWx.hourly;
@@ -2443,7 +2398,13 @@
       };
     }
 
-    let pgSiteMap = null, pgSiteLayers = null, pgLiveLayer = null;
+    let pgSiteMap = null, pgSiteLayers = null, pgLiveLayer = null, pgPgableLayer = null;
+    // Paraglidable: Fliegbarkeit 0–1 je Spot und Tag, gleiche Farbstufen wie die Ampel
+    const pgFlyColor = (f) => (f >= 0.7 ? "#2f8a55" : f >= 0.35 ? "#e0a800" : "#d6452f");
+    function pgDayDots(iso) {
+      const spots = (pgState.pgable && pgState.pgable[iso]) || [];
+      return spots.map((sp) => `<em style="background:${pgFlyColor(sp.forecast.fly)}" title="${escapeHtml(sp.name)}: ${Math.round(sp.forecast.fly * 100)} %"></em>`).join("");
+    }
     function pgSiteIcon(site, verdictClass, selected) {
       const color = { good: "#2f8a55", warn: "#e0a800", bad: "#d6452f", none: "#b0b0b0", off: "#cfcfcf" }[verdictClass] || "#b0b0b0";
       const size = selected ? 46 : 38, c = size / 2, r = c - 3;
@@ -2466,6 +2427,7 @@
       L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}", { maxZoom: 16 }).addTo(pgSiteMap);
       pgLiveLayer = L.layerGroup().addTo(pgSiteMap);
       pgSiteLayers = L.layerGroup().addTo(pgSiteMap);
+      pgPgableLayer = L.layerGroup().addTo(pgSiteMap);
       pgSiteMap.fitBounds(L.latLngBounds(PG_SITES.map((s) => [s.lat, s.lon])).pad(0.15));
     }
     function windArrowIcon(dirDeg, speed, color = "#000") {
@@ -2477,18 +2439,29 @@
     function pgRenderAll() {
       const { day, hour, sitesWx } = pgState;
       if (!sitesWx.length) return;
+      const iso = pgState.days[day];
+      const hourly = sitesWx[0].dayDates.includes(iso);
       // Tag-/Stundenknöpfe
       document.querySelectorAll("#pgDaySteps button").forEach((b) => b.classList.toggle("active", Number(b.dataset.day) === day));
-      document.querySelectorAll("#pgHourSteps button").forEach((b) => b.classList.toggle("active", Number(b.dataset.hour) === hour));
+      document.querySelectorAll("#pgHourSteps button").forEach((b) => { b.classList.toggle("active", hourly && Number(b.dataset.hour) === hour); b.disabled = !hourly; });
+      // Paraglidable-Spots des Tages auf der Karte
+      pgPgableLayer.clearLayers();
+      ((pgState.pgable && pgState.pgable[iso]) || []).forEach((sp) => {
+        const f = sp.forecast || {};
+        L.marker([sp.lat, sp.lon], {
+          icon: L.divIcon({ className: "", iconSize: null, iconAnchor: [-6, 24], html: `<div class="pg-pgable" style="border-color:${pgFlyColor(f.fly)}">${Math.round((f.fly || 0) * 100)} %</div>` }),
+          zIndexOffset: 1500,
+        }).bindTooltip(`Paraglidable · ${escapeHtml(sp.name)}: ${Math.round((f.fly || 0) * 100)} % fliegbar · XC ${Math.round((f.XC || 0) * 100)} % · Start ${Math.round((f.takeoff || 0) * 100)} %`, { direction: "top" }).addTo(pgPgableLayer);
+      });
       // Karte + Liste
       pgSiteLayers.clearLayers();
       const rows = PG_SITES.map((site, k) => {
-        const v = pgVerdict(site, pgHourData(sitesWx[k], day, hour));
+        const v = hourly ? pgVerdict(site, pgHourData(sitesWx[k], iso, hour)) : { c: "off", why: "nur Tagesausblick (Paraglidable)" };
         L.marker([site.lat, site.lon], { icon: pgSiteIcon(site, v.c, pgState.site === k), zIndexOffset: pgState.site === k ? 1000 : 0 })
           .bindTooltip(`${escapeHtml(site.name)} · ${escapeHtml(v.why)}`, { direction: "top", offset: [0, -14] })
           .on("click", () => { pgState.site = k; pgRenderAll(); })
           .addTo(pgSiteLayers);
-        return `<div class="pg-site-row${pgState.site === k ? " active" : ""}" data-k="${k}"><span class="pg-dot pg-c-${v.c}"></span><div><b>${escapeHtml(site.name)}</b><small>${site.elev} m · ${escapeHtml(v.why)}</small></div>${pgBahnChip(site, sitesWx[k].dayDates[day])}</div>`;
+        return `<div class="pg-site-row${pgState.site === k ? " active" : ""}" data-k="${k}"><span class="pg-dot pg-c-${v.c}"></span><div><b>${escapeHtml(site.name)}</b><small>${site.elev} m · ${escapeHtml(v.why)}</small></div>${pgBahnChip(site, iso)}</div>`;
       }).join("");
       const list = document.getElementById("pgSiteList");
       list.innerHTML = rows;
@@ -2503,12 +2476,12 @@
       const site = PG_SITES[k], wx = pgState.sitesWx[k];
       const dayNames = wx.dayDates.map((d) => new Date(d + "T12:00").toLocaleDateString("de-DE", { weekday: "short", day: "2-digit", month: "2-digit" }));
       const strip = wx.dayDates.map((d, di) => `<div class="pg-head" style="text-align:left">${escapeHtml(dayNames[di])}</div>` + PG_HOURS.map((h) => {
-        const hd = pgHourData(wx, di, h), v = pgVerdict(site, hd);
+        const hd = pgHourData(wx, d, h), v = pgVerdict(site, hd);
         return `<div class="pg-cell pg-c-${v.c}" title="${escapeHtml(v.why)}">${hd ? `${Math.round(hd.wind)}<br>${hd.isDay ? compassLabel(hd.dir) : ""}` : "–"}</div>`;
       }).join("")).join("");
-      const now = pgHourData(wx, pgState.day, pgState.hour);
+      const now = pgHourData(wx, pgState.days[pgState.day], pgState.hour);
       const dirText = site.dirs ? site.dirs.map(([a, b]) => `${a}–${b}°`).join(", ") : "nicht belegt";
-      const bst = site.bahnId ? pgBahnStatus(site.bahnId, wx.dayDates[pgState.day]) : null;
+      const bst = site.bahnId ? pgBahnStatus(site.bahnId, pgState.days[pgState.day]) : null;
       let bahnText = "";
       if (bst) {
         bahnText = `<br><b style="color:${bst.open ? "inherit" : "var(--brick)"}">${bst.open ? escapeHtml(bst.text) : `zu · ${escapeHtml(bst.text)}`}</b>${bst.est ? " (geschätzt)" : ""}`;
@@ -2539,12 +2512,13 @@
         latitude: PG_SITES.map((s) => s.lat).join(","), longitude: PG_SITES.map((s) => s.lon).join(","),
         elevation: PG_SITES.map((s) => s.elev).join(","),
         hourly: ["wind_speed_10m", "wind_direction_10m", "wind_gusts_10m", "precipitation", "visibility", "is_day", "cloud_cover_low", "wind_speed_850hPa"].join(","),
-        timezone: "Europe/Berlin", forecast_days: "3",
+        timezone: "Europe/Berlin", forecast_days: "7",
       });
+      const pgablePromise = fetchJson(`${RUDI_WORKER}/paraglidable`, { headers: { Accept: "application/json" } }).catch(() => null);
       // Föhn-Index je Stunde: Luftdruck Bozen minus Grassau
       const foehnParams = new URLSearchParams({
         latitude: `${FOEHN_SOUTH.lat},${LOCATION.lat}`, longitude: `${FOEHN_SOUTH.lon},${LOCATION.lon}`,
-        hourly: "pressure_msl", timezone: "Europe/Berlin", forecast_days: "3",
+        hourly: "pressure_msl", timezone: "Europe/Berlin", forecast_days: "7",
       });
       pgState.foehnReady = fetchJson(`${WEATHER_API}?${foehnParams.toString()}`).then((fd) => {
         if (!Array.isArray(fd) || fd.length < 2) return;
@@ -2559,15 +2533,22 @@
       try {
         const data = await fetchJson(`${WEATHER_API}?${params.toString()}`);
         const arr = Array.isArray(data) ? data : [data];
-        pgState.sitesWx = arr.map((d) => ({ ...d, dayDates: [...new Set(d.hourly.time.map((t) => t.slice(0, 10)))].slice(0, 3) }));
+        pgState.sitesWx = arr.map((d) => ({ ...d, dayDates: [...new Set(d.hourly.time.map((t) => t.slice(0, 10)))].slice(0, 7) }));
+        pgState.pgable = await pgablePromise;
+        const todayIso = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Berlin" });
+        pgState.days = [...new Set([...pgState.sitesWx[0].dayDates, ...Object.keys(pgState.pgable || {})])].filter((d) => d >= todayIso).sort().slice(0, 10);
         const stampEl = document.getElementById("paraglidingStamp");
         if (stampEl) stampEl.textContent = `Stand: ${new Date().toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" })} Uhr`;
         const nowH = Number(new Date().toLocaleString("en-GB", { hour: "2-digit", hour12: false, timeZone: "Europe/Berlin" }));
         pgState.day = nowH >= 18 ? 1 : 0;
         pgState.hour = nowH >= 18 || nowH < 9 ? 12 : Math.min(18, nowH);
         if (pgState.site === null) pgState.site = Math.max(0, PG_SITES.findIndex((x) => x.id === "kampenwand"));
-        const days = pgState.sitesWx[0].dayDates;
-        document.getElementById("pgDaySteps").innerHTML = days.map((d, i) => `<button class="toggle-btn" data-day="${i}">${["Heute", "Morgen", "Übermorgen"][i]} ${new Date(d + "T12:00").toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit" })}</button>`).join("");
+        document.getElementById("pgDaySteps").innerHTML = pgState.days.map((d, i) => {
+          const dt = new Date(d + "T12:00");
+          const sp = (pgState.pgable && pgState.pgable[d]) || [];
+          const best = sp.length ? Math.max(...sp.map((x) => x.forecast.fly)) : null;
+          return `<button class="pg-day" data-day="${i}" title="${dt.toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long" })}${best !== null ? ` · Paraglidable bis ${Math.round(best * 100)} %` : ""}"><span>${i ? dt.toLocaleDateString("de-DE", { weekday: "short" }).replace(".", "") : "Heute"}</span><b>${dt.getDate()}</b><i>${pgDayDots(d)}</i></button>`;
+        }).join("");
         document.getElementById("pgHourSteps").innerHTML = PG_HOURS.map((h) => `<button data-hour="${h}">${h}</button>`).join("");
         document.querySelectorAll("#pgDaySteps button").forEach((b) => b.addEventListener("click", () => { pgState.day = Number(b.dataset.day); pgRenderAll(); }));
         document.querySelectorAll("#pgHourSteps button").forEach((b) => b.addEventListener("click", () => { pgState.hour = Number(b.dataset.hour); pgRenderAll(); }));
@@ -2742,17 +2723,6 @@
       loadPgCockpit();
       loadPgThermal().catch((e) => { console.error(e); document.getElementById("pgThermalPanel").innerHTML = `<p class="panel-label">Thermik &amp; Strecke</p><div class="empty-note">Gerade nicht verfügbar.</div>`; });
       renderPgInfra();
-
-      // ---- Paraglidable 10-Tage-Ausblick ----
-      fetchJson(`${RUDI_WORKER}/paraglidable`, { headers: { Accept: "application/json" } }).then((data) => {
-        document.getElementById("paraglidableChartPanel").innerHTML = `
-          <p class="panel-label">Paraglidable · 10-Tage-Ausblick</p>
-          ${renderParaglidableChart(data)}
-        `;
-      }).catch((error) => {
-        console.error(error);
-        document.getElementById("paraglidableChartPanel").innerHTML = `<p class="panel-label">Paraglidable · 10-Tage-Ausblick</p><div class="empty-note">Gerade nicht verfügbar.</div>`;
-      });
 
       // ---- DHV-Wetterbericht Nordalpen ----
       fetchJson(`${RUDI_WORKER}/dhv/nordalpen`, { headers: { Accept: "application/json" } }).then((data) => {
@@ -3371,117 +3341,182 @@
     // ---------------------------------------------------------------
     // Übersicht
     // ---------------------------------------------------------------
+    // ---------------------------------------------------------------
+    // Übersicht: große Zahlen, gleiche Kacheln, Farbe nur als Statuspunkt
+    // (grün = gut, gelb = Achtung, rot = schlecht, immer mit Wort daneben)
+    // ---------------------------------------------------------------
+    const OV_STATUS = { good: "#2f8a55", warn: "#e0a800", bad: "#d6452f" };
+    const OV_SECTIONS = [
+      { title: "Wetter", tiles: [
+        { id: "temp", label: "Temperatur Grassau", goto: "weather" },
+        { id: "rain", label: "Regenrisiko heute", goto: "weather" },
+        { id: "wind", label: "Wind Chiemsee", goto: "chiemsee" },
+        { id: "water", label: "Wasser Chiemsee", goto: "chiemsee" },
+      ] },
+      { title: "Berge", tiles: [
+        { id: "pg", label: "Gleitschirm heute", goto: "paragliding" },
+        { id: "avalanche", label: "Lawinenstufe", goto: "snow" },
+        { id: "snow", label: "Schneehöhe", goto: "snow" },
+        { id: "warn", label: "Wetterwarnungen", goto: "warnings" },
+      ] },
+      { title: "Luftraum", tiles: [
+        { id: "planes", label: "Flugzeuge bis 50 km", goto: "flightradar" },
+        { id: "mil", label: "Militär bis 150 km", goto: "military" },
+        { id: "special", label: "Besondere bis 150 km", goto: "flightradar" },
+        { id: "fb", label: "Flying Bulls in der Luft", goto: "flyingbulls" },
+      ] },
+      { title: "Haus & Rennrad", tiles: [
+        { id: "oil", label: "Heizöl reicht noch", goto: "heizoel" },
+        { id: "oilprice", label: "Heizölpreis je 100 L", goto: "heizoel" },
+        { id: "bikeYear", label: `Rennrad ${new Date().getFullYear()}`, goto: "training" },
+        { id: "bikeWeek", label: "Rennrad diese Woche", goto: "training" },
+      ] },
+    ];
+    const ovTiles = Object.fromEntries(OV_SECTIONS.flatMap((s) => s.tiles.map((t) => [t.id, t])));
+
+    // d: undefined = lädt, null = nicht verfügbar, sonst { value, unit, sub, status: [klasse, wort] }
+    function ovSet(id, d) {
+      const el = document.querySelector(`.ov-tile[data-id="${id}"]`);
+      if (!el) return;
+      const t = ovTiles[id];
+      const st = d && d.status ? `<span class="ov-status"><i class="ov-dot" style="background:${OV_STATUS[d.status[0]]}"></i>${escapeHtml(d.status[1])}</span>` : "";
+      el.innerHTML = `<span class="ov-label"><span>${escapeHtml(t.label)}</span>${st}</span>
+        <span class="ov-value">${d ? escapeHtml(String(d.value)) : "–"}${d && d.unit ? `<span class="ov-unit">${escapeHtml(d.unit)}</span>` : ""}</span>
+        <span class="ov-sub">${d && d.sub ? escapeHtml(d.sub) : d === null ? "gerade nicht verfügbar" : d === undefined ? "lädt…" : " "}</span>`;
+      el.classList.toggle("ov-na", d === null);
+    }
+
+    function ovBuild() {
+      const root = document.getElementById("overviewTiles");
+      if (root.dataset.built) return;
+      root.dataset.built = "1";
+      root.innerHTML = OV_SECTIONS.map((s) => `<section class="ov-section"><h2>${escapeHtml(s.title)}</h2><div class="ov-grid">${s.tiles.map((t) => `<button class="ov-tile" data-id="${t.id}" data-goto="${t.goto}"></button>`).join("")}</div></section>`).join("");
+      root.querySelectorAll(".ov-tile").forEach((b) => b.addEventListener("click", () => { activatePage(b.dataset.goto); stopRotation(); }));
+      Object.keys(ovTiles).forEach((id) => ovSet(id, undefined));
+    }
+
     async function loadOverview() {
       document.getElementById("briefingTime").textContent = new Date().toLocaleString("de-DE", {
         weekday: "long", day: "2-digit", month: "long", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin",
       });
-      const statsEl = document.getElementById("overviewStats");
-      const cards = {};
-      const hzPromise = fetchJson(`${RUDI_WORKER}/heizoel`, { headers: { Accept: "application/json" } }).catch(() => null);
-      let waterC = null, goodParagliding = null, avalancheLevel = null, warningCount = null;
+      ovBuild();
+      const nf = (v, d = 0) => Number(v).toLocaleString("de-DE", { minimumFractionDigits: d, maximumFractionDigits: d });
+      const run = (ids, fn) => fn().catch((e) => { console.warn("Übersicht:", ids, e); ids.forEach((id) => ovSet(id, null)); });
+      const json = (url) => fetchJson(url, { headers: { Accept: "application/json" } });
 
-      try {
-        const d = await fetchJson(`${WEATHER_API}?latitude=${LOCATION.lat}&longitude=${LOCATION.lon}&current=temperature_2m,weathercode&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=Europe%2FBerlin&forecast_days=1`);
-        cards.weather = `<div class="panel stat-card"><p class="panel-label">Wetter heute</p>
-          <div class="stat-value">${Math.round(d.current.temperature_2m)}°</div>
-          <p class="stat-meta">${escapeHtml(weatherLabel(d.current.weathercode))} · ${Math.round(d.daily.temperature_2m_min[0])}°/${Math.round(d.daily.temperature_2m_max[0])}° · Regen ${Math.round(d.daily.precipitation_probability_max[0])}%</p></div>`;
-      } catch (e) {}
+      // Wetter Grassau + Wind Chiemsee in einer Abfrage (zwei Orte)
+      run(["temp", "rain", "wind"], async () => {
+        const params = new URLSearchParams({
+          latitude: `${LOCATION.lat},47.875`, longitude: `${LOCATION.lon},12.45`,
+          current: "temperature_2m,weathercode,wind_speed_10m,wind_direction_10m,wind_gusts_10m",
+          daily: "temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum",
+          timezone: "Europe/Berlin", forecast_days: "1",
+        });
+        const [g, c] = await json(`${WEATHER_API}?${params}`);
+        ovSet("temp", { value: Math.round(g.current.temperature_2m), unit: "°C", sub: `${weatherLabel(g.current.weathercode)} · ${Math.round(g.daily.temperature_2m_min[0])}° bis ${Math.round(g.daily.temperature_2m_max[0])}°` });
+        ovSet("rain", { value: Math.round(g.daily.precipitation_probability_max[0]), unit: "%", sub: `${nf(g.daily.precipitation_sum[0], 1)} mm erwartet` });
+        const gust = Math.round(c.current.wind_gusts_10m);
+        ovSet("wind", { value: Math.round(c.current.wind_speed_10m), unit: "km/h", sub: `aus ${compassLabel(c.current.wind_direction_10m)} · Böen ${gust}`, status: gust >= 60 ? ["bad", "Sturm"] : gust >= 40 ? ["warn", "böig"] : null });
+      });
+      run(["water"], async () => {
+        const d = await json(`${RUDI_WORKER}/chiemsee/watertemp`);
+        ovSet("water", { value: nf(d.temperatureC, 1), unit: "°C", sub: "Station Stock" });
+      });
 
-      try {
-        const d = await fetchJson(`${RUDI_WORKER}/chiemsee/watertemp`);
-        waterC = d.temperatureC;
-        cards.water = `<div class="panel stat-card accent"><p class="panel-label">Wassertemperatur</p><div class="stat-value">${d.temperatureC.toFixed(1)}<span class="stat-unit">°C</span></div><p class="stat-meta">Chiemsee, Station Stock</p></div>`;
-      } catch (e) {}
-      try {
-        const d = await fetchJson(`${WEATHER_API}?latitude=47.875&longitude=12.45&current=wind_speed_10m,wind_direction_10m&timezone=Europe%2FBerlin&wind_speed_unit=kmh`);
-        cards.wind = `<div class="panel stat-card"><p class="panel-label">Wind Chiemsee</p><div class="stat-value">${Math.round(d.current.wind_speed_10m)}<span class="stat-unit">km/h</span></div><p class="stat-meta">Aus ${compassLabel(d.current.wind_direction_10m)}</p></div>`;
-      } catch (e) {}
-      try {
-        const d = await fetchJson(`${RUDI_WORKER}/warnings/traunstein`);
-        warningCount = d.count ?? 0;
-        cards.warning = warningCount > 0
-          ? `<div class="panel stat-card"><p class="panel-label">Wetterwarnung</p><div class="stat-value" style="color:var(--brick)">${warningCount}</div><p class="stat-meta">Aktive Warnung(en)</p></div>`
-          : `<div class="panel stat-card accent"><p class="panel-label">Wetterwarnung</p><div class="stat-value">✓</div><p class="stat-meta">Keine aktiven Warnungen</p></div>`;
-      } catch (e) {}
+      // Berge
+      run(["pg"], async () => {
+        const d = await json(`${RUDI_WORKER}/paraglidable`);
+        const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Berlin" });
+        const spots = d[today] || d[Object.keys(d).sort()[0]] || [];
+        if (!spots.length) throw new Error("keine Spots");
+        const best = spots.reduce((a, b) => (b.forecast.fly > a.forecast.fly ? b : a));
+        const f = best.forecast.fly;
+        ovSet("pg", { value: Math.round(f * 100), unit: "%", sub: `beste Aussicht: ${best.name.split(" ")[0]} (Paraglidable)`, status: f >= 0.7 ? ["good", "fliegbar"] : f >= 0.35 ? ["warn", "mäßig"] : ["bad", "kaum"] });
+      });
+      run(["avalanche"], async () => {
+        const d = await json(`${RUDI_WORKER}/avalanche`);
+        if (!d.available || !d.dangerLevel) { ovSet("avalanche", { value: "–", sub: "kein Lagebericht" }); return; }
+        const lvl = d.dangerLevel;
+        ovSet("avalanche", { value: lvl, unit: "von 5", sub: d.region || "Chiemgau", status: [lvl <= 1 ? "good" : lvl === 2 ? "warn" : "bad", AVALANCHE_LEVELS[lvl] || ""] });
+      });
+      run(["snow"], async () => {
+        const d = await json(`${RUDI_WORKER}/snow/stations`);
+        const st = (d.stations || []).filter((s) => s.snowCm !== null && s.elevation >= 1000).sort((a, b) => a.distanceKm - b.distanceKm)[0];
+        if (!st) throw new Error("keine Station");
+        ovSet("snow", { value: Math.round(st.snowCm), unit: "cm", sub: `${st.name.replace(/ LWD$/, "")}, ${Math.round(st.elevation)} m` });
+      });
+      run(["warn"], async () => {
+        const d = await json(`${RUDI_WORKER}/warnings/traunstein`);
+        const n = d.count ?? 0;
+        ovSet("warn", { value: n, sub: "Landkreis Traunstein (DWD)", status: n ? ["bad", "aktiv"] : ["good", "keine"] });
+      });
 
-      try {
-        const d = await fetchJson(`${WEATHER_API}?latitude=${LOCATION.lat}&longitude=${LOCATION.lon}&daily=windspeed_10m_max,precipitation_sum&timezone=Europe%2FBerlin&forecast_days=1`);
-        const windMax = d.daily.windspeed_10m_max[0], precip = d.daily.precipitation_sum[0];
-        goodParagliding = windMax < 20 && precip < 1;
-        cards.paragliding = `<div class="panel stat-card ${goodParagliding ? "accent" : ""}"><p class="panel-label">Gleitschirm-Bedingungen</p><div class="stat-value" style="font-size:22px;">${goodParagliding ? "Fliegbar" : "Eingeschränkt"}</div><p class="stat-meta">Wind bis ${Math.round(windMax)} km/h</p></div>`;
-      } catch (e) {}
-
-      try {
-        const d = await fetchJson(`${RUDI_WORKER}/avalanche`);
-        if (!d.available || !d.dangerLevel) throw new Error("nicht verfügbar");
-        avalancheLevel = d.dangerLevel;
-        cards.avalanche = `<div class="panel stat-card"><p class="panel-label">Lawinenwarnstufe</p>
-          <div class="avalanche-badge avalanche-${d.dangerLevel}" style="font-size:18px; padding:6px 12px;">Stufe ${d.dangerLevel}<span class="lvl-desc">${escapeHtml(AVALANCHE_LEVELS[d.dangerLevel] || "")}</span></div></div>`;
-      } catch (e) {
-        cards.avalanche = `<div class="panel stat-card"><p class="panel-label">Lawinenwarnstufe</p><div class="empty-note">Außerhalb der Saison / n. verfügbar</div></div>`;
-      }
-
-      // ---- Live-Flugverkehr: besondere Flugzeuge in der Luft ----
-      // (Live-Momentaufnahme, kein Tages-Log -- ein historisches "was war
-      // heute alles in der Luft" bräuchte serverseitiges Tracking über
-      // den Tag, das der Worker aktuell nicht anbietet.)
-      try {
+      // Luftraum
+      run(["planes", "mil", "special"], async () => {
         const response = await fetch(`${API_BASE}/aircraft`, { headers: { Accept: "application/json" }, cache: "no-store" });
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         const payload = await response.json();
         const center = CENTERS.grassau;
-        const nearby = (Array.isArray(payload.ac) ? payload.ac : [])
-          .map(normalizeAircraft).filter(Boolean).filter((a) => a.altitude !== 0 && a.callsign)
-          .map((a) => ({ ...a, distKm: haversineKm(center, a) })).filter((a) => a.distKm <= 150);
-
-        const special = nearby.filter((a) => a.isSpecial || a.isMilitary).sort((a, b) => a.distKm - b.distKm);
-        if (special.length) {
-          const closest = special[0];
-          const idLine = closest.callsign || closest.registration || "—";
-          cards.special = `<div class="panel stat-card accent"><p class="panel-label">Besondere Flugzeuge</p>
-            <div class="stat-value">${special.length}</div>
-            <p class="stat-meta">Nächstes: ${escapeHtml(idLine)} · ${Math.round(closest.distKm)} km</p></div>`;
-        } else {
-          cards.special = `<div class="panel stat-card"><p class="panel-label">Besondere Flugzeuge</p><div class="stat-value">0</div><p class="stat-meta">Nichts Besonderes gerade in der Luft</p></div>`;
-        }
-      } catch (e) {
-        cards.special = `<div class="panel stat-card"><p class="panel-label">Besondere Flugzeuge</p><div class="empty-note">Gerade nicht verfügbar</div></div>`;
-      }
-
-      try {
-        const { aircraft = [] } = await fetchJson(`${RUDI_WORKER}/flyingbulls/status`);
+        const all = (Array.isArray(payload.ac) ? payload.ac : []).map(normalizeAircraft).filter(Boolean).filter((a) => a.altitude !== 0)
+          .map((a) => ({ ...a, distKm: haversineKm(center, a) }));
+        const near = all.filter((a) => a.distKm <= 50);
+        const mil = all.filter((a) => a.isMilitary && a.distKm <= 150).sort((a, b) => a.distKm - b.distKm);
+        const special = all.filter((a) => a.isSpecial && !a.isMilitary && a.distKm <= 150).sort((a, b) => a.distKm - b.distKm);
+        const closest = (list) => (list.length ? `nächstes: ${list[0].callsign || list[0].registration || "?"} · ${Math.round(list[0].distKm)} km` : "keins in der Luft");
+        ovSet("planes", { value: near.length, sub: `${all.filter((a) => a.distKm <= 150).length} bis 150 km · live` });
+        ovSet("mil", { value: mil.length, sub: closest(mil) });
+        ovSet("special", { value: special.length, sub: closest(special) });
+      });
+      run(["fb"], async () => {
+        const { aircraft = [] } = await json(`${RUDI_WORKER}/flyingbulls/status`);
         const airborne = aircraft.filter((a) => a.airborne);
-        if (airborne.length) {
-          cards.flyingbulls = `<div class="panel stat-card accent"><p class="panel-label">Flying Bulls</p>
-            <div class="stat-value">${airborne.length}<span class="stat-unit"> in der Luft</span></div>
-            <p class="stat-meta">${airborne.map((a) => escapeHtml(`${a.type} ${a.reg}`)).join(" · ")}</p></div>`;
-        } else {
-          const last = aircraft.filter((a) => a.landedAt).sort((a, b) => b.landedAt - a.landedAt)[0];
-          cards.flyingbulls = `<div class="panel stat-card"><p class="panel-label">Flying Bulls</p>
-            <div class="stat-value">0<span class="stat-unit"> in der Luft</span></div>
-            <p class="stat-meta">${last ? `Zuletzt ${escapeHtml(`${last.type} ${last.reg}`)} · ${fbRelative(last.landedAt)}` : "Noch keine Flüge erfasst"}</p></div>`;
+        const last = aircraft.filter((a) => a.landedAt).sort((a, b) => b.landedAt - a.landedAt)[0];
+        ovSet("fb", {
+          value: airborne.length,
+          sub: airborne.length ? airborne.map((a) => a.type).join(", ") : last ? `zuletzt ${fbRelative(last.landedAt)}` : "noch keine Flüge erfasst",
+          status: airborne.length ? ["good", "fliegt"] : null,
+        });
+      });
+
+      // Haus & Rennrad
+      run(["oil"], async () => {
+        const d = await json(`${RUDI_WORKER}/heizoel`);
+        const c = heizoelCalc(d, null);
+        if (!c.rate || !c.linEmpty) { ovSet("oil", { value: "–", sub: "zu wenige Messungen" }); return; }
+        const days = hzDays(hzToday(), c.linEmpty);
+        const toReorder = c.linReorder ? hzDays(hzToday(), c.linReorder) : null;
+        ovSet("oil", {
+          value: Math.max(0, days), unit: "Tage",
+          sub: `bis ${hzDate(c.linEmpty, { day: "numeric", month: "short" })} · ${nf(c.todayLin ?? c.last.liter)} L im Tank`,
+          status: toReorder !== null && toReorder <= 0 ? ["bad", "nachbestellen"] : toReorder !== null && toReorder <= 21 ? ["warn", `bestellen in ${toReorder} T.`] : ["good", `bestellen in ${toReorder} T.`],
+        });
+      });
+      run(["oilprice"], async () => {
+        const p = await json(`${RUDI_WORKER}/heizoel/preise`);
+        const offers = (p.offers || []).filter((o) => o.amount === 3000);
+        if (!offers.length) throw new Error("kein Preis");
+        const cur = Math.min(...offers.map((o) => o.per100));
+        const hist = (p.history && p.history.points) || [];
+        const startIso = hzIso(hzMs(hzToday()) - 365 * HZ_DAY);
+        const year = hist.filter(([dd]) => dd >= startIso);
+        let sub = "bei 3000 L", status = null;
+        if (year.length > 30) {
+          const ago = year[0][1], vals = year.map(([, v]) => v), lo = Math.min(...vals), hi = Math.max(...vals);
+          const pct = ((cur - ago) / ago) * 100;
+          sub = `${pct >= 0 ? "+" : ""}${nf(pct)} % zum Vorjahr · bei 3000 L`;
+          const pos = hi > lo ? (cur - lo) / (hi - lo) : 0.5;
+          status = pos <= 0.33 ? ["good", "günstig"] : pos >= 0.67 ? ["bad", "teuer"] : ["warn", "mittel"];
         }
-      } catch (e) {}
-
-      const cardLabels = {
-        weather: "Wetter heute", water: "Wassertemperatur", wind: "Wind Chiemsee", warning: "Wetterwarnung",
-        paragliding: "Gleitschirm-Bedingungen", avalanche: "Lawinenwarnstufe", special: "Besondere Flugzeuge", flyingbulls: "Flying Bulls",
-      };
-      statsEl.innerHTML = Object.keys(cardLabels)
-        .map((key) => cards[key] || `<div class="panel stat-card"><p class="panel-label">${cardLabels[key]}</p><div class="empty-note">Gerade nicht verfügbar</div></div>`).join("");
-
-      const parts = [];
-      if (waterC !== null) parts.push(`Chiemsee ${waterC.toFixed(1)}°C`);
-      if (goodParagliding !== null) parts.push(goodParagliding ? "Gleitschirm fliegbar" : "Gleitschirm eingeschränkt");
-      if (avalancheLevel !== null) parts.push(`Lawinenstufe ${avalancheLevel}`);
-      parts.push(warningCount ? `${warningCount} Wetterwarnung${warningCount === 1 ? "" : "en"}` : "keine Wetterwarnungen");
-      const hzData = await hzPromise;
-      if (hzData) {
-        const hz = heizoelCalc(hzData, null);
-        if (hz.linReorder && hzDays(hzToday(), hz.linReorder) <= 21) parts.push(`Heizöl nachbestellen bis ${hzDate(hz.linReorder, { day: "numeric", month: "long" })}`);
-        else if (hz.linEmpty) parts.push(`Heizöl reicht bis ca. ${hzDate(hz.linEmpty, { day: "numeric", month: "long" })}`);
-      }
-      document.getElementById("briefingLine").innerHTML = parts.length ? `Heute: <strong>${parts.join(" · ")}</strong>.` : `Aktuelle Lage wird geladen…`;
+        ovSet("oilprice", { value: nf(cur, 0), unit: "€", sub, status });
+      });
+      run(["bikeYear", "bikeWeek"], async () => {
+        const d = await json(`${RUDI_WORKER}/training`);
+        const y = d.year || {}, goal = d.goalKm || 0;
+        const vsLast = d.lastYearToDate && d.lastYearToDate.km ? Math.round(((y.km - d.lastYearToDate.km) / d.lastYearToDate.km) * 100) : null;
+        ovSet("bikeYear", { value: nf(y.km || 0), unit: "km", sub: `${goal ? `${Math.round(((y.km || 0) / goal) * 100)} % von ${nf(goal)} km` : ""}${vsLast !== null ? ` · ${vsLast >= 0 ? "+" : ""}${vsLast} % zum Vorjahr` : ""}` });
+        const w = d.week || {}, lw = d.lastWeek || {};
+        ovSet("bikeWeek", { value: nf(w.km || 0), unit: "km", sub: `${w.count || 0} Fahrten · letzte Woche ${nf(lw.km || 0)} km` });
+      });
     }
 
     // ---------------------------------------------------------------
