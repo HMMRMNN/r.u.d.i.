@@ -998,7 +998,7 @@
           </div>
         </div>
         <div class="panel" id="pgInfraPanel" style="margin-top:18px;"><p class="panel-label">Bergbahnen, Landeplätze &amp; Regeln</p><div class="empty-note">Lädt…</div></div>
-        <p class="footer-note">Wind-Vorhersage: Open-Meteo (ICON) · Live-Wind: Holfuy, LWD Tirol · Piloten: Open Glider Network · 10-Tage-Ausblick: Paraglidable · Bergbahn-Zeiten aus Betreiber- und Drittquellen, Stand 11.12.2026 · Startplatzdaten mit Quelle je Platz, verbindlich sind die Geländeblätter vor Ort.</p>
+        <p class="footer-note">Wind-Vorhersage: Open-Meteo (ICON) · Live-Wind: Holfuy, LWD Tirol · Piloten: Open Glider Network · 10-Tage-Ausblick: Paraglidable · Bergbahn-Zeiten nur mit Quelle (Betreiber- und Drittquellen), Stand 13.12.2026 · Startplatzdaten mit Quelle je Platz, verbindlich sind die Geländeblätter vor Ort.</p>
       </section>
 
       <!-- ======================= SCHNEE ======================= -->
@@ -1015,16 +1015,13 @@
           <div class="panel stat-card"><p class="panel-label">Schneehöhe Tal</p><div class="empty-note">Lädt…</div></div>
           <div class="panel stat-card"><p class="panel-label">Schneehöhe Berg</p><div class="empty-note">Lädt…</div></div>
           <div class="panel stat-card"><p class="panel-label">Neuschnee Berg 24h</p><div class="empty-note">Lädt…</div></div>
-          <div class="panel stat-card"><p class="panel-label">Nullgradgrenze</p><div class="empty-note">Lädt…</div></div>
+          <div class="panel stat-card"><p class="panel-label">Temperatur Berg</p><div class="empty-note">Lädt…</div></div>
         </div>
         <div class="panel" id="snowAvalanchePanel" style="margin-top:18px;"><p class="panel-label">Lawinenlage</p><div class="empty-note">Lädt…</div></div>
         <div class="panel" id="snowTourPanel"><p class="panel-label">Tourenwetter · Gipfellagen 1600 m</p><div class="empty-note">Lädt…</div></div>
         <div class="grid" style="grid-template-columns: 2fr 1fr; align-items:start;">
           <div class="panel" id="snowStationsPanel"><p class="panel-label">Messstationen in der Nähe</p><div class="empty-note">Lädt…</div></div>
           <div class="panel" id="snowFoehnPanel"><p class="panel-label">Föhn &amp; Nassschnee</p><div class="empty-note">Lädt…</div></div>
-        </div>
-        <div class="grid" style="grid-template-columns: 1fr; margin-top:18px;">
-          <div class="panel" id="snowResortsPanel"><p class="panel-label">Skigebiete Chiemgau</p><div class="empty-note">Lädt…</div></div>
         </div>
         <div class="grid" style="grid-template-columns: 1fr; margin-top:18px;">
           <div class="panel" id="snowForecastPanel"><p class="panel-label">Schneevorhersage · Tal Grassau</p><div class="empty-note">Lädt…</div></div>
@@ -1146,7 +1143,7 @@
         <div class="grid" style="grid-template-columns: 1fr; margin-top:18px;">
           <div class="panel" id="hzPriceMonthsPanel"><p class="panel-label">Monatsdurchschnitt · letzte 12 Monate</p><div class="empty-note">Lädt…</div></div>
         </div>
-        <p class="footer-note">Tank: rund, aufrecht, 3000 L = 108 cm (27,78 L je cm). Messwerte werden im R.U.D.I.-Worker gespeichert. Temperaturen: Open-Meteo. Preise: HeizOel24 und esyoil, Tagespreise inkl. MwSt. für eine Abladestelle, ohne Gewähr.</p>
+        <p class="footer-note">Tank: rund, aufrecht, 3000 L = 108 cm (27,78 L je cm). Messwerte werden im R.U.D.I.-Worker gespeichert. Preise: HeizOel24 und esyoil, Tagespreise inkl. MwSt. für eine Abladestelle, ohne Gewähr.</p>
       </section>
 
     </main>
@@ -2332,81 +2329,76 @@
     ];
     const PG_HOURS = [9, 10, 11, 12, 13, 14, 15, 16, 17, 18];
 
-    // ---- Bergbahnen: Saison und Fahrzeiten (Stand 11.12.2026) --------------
-    // Zeiträume als MM-TT, auch über den Jahreswechsel. days "we" = nur Sa/So.
-    // est = Zeitraum oder Uhrzeit geschätzt, weil keine Quelle es genau nennt.
-    // Feiertage und Wetterstopps (Sturm, Gewitter) kennt die Tabelle nicht.
+    // ---- Bergbahnen: belegte Fahrzeiten (Stand 13.12.2026) -------------------
+    // Nur Zeiträume mit Quelle. Alles andere gilt als "keine belegte Zeit" und
+    // wird nicht geschätzt. days "we" = nur Sa/So. Zeiträume als MM-TT.
     const BAHNEN = {
       kampenwand: {
         name: "Kampenwandbahn (Aschau)",
-        season: "Winter 9–16:30, Frühjahr/Herbst 9–17, Sommer 9–18. Revision im Spätherbst, dann nur Sa/So.",
+        season: "Bis 24.12. Revision, nur Sa/So 9–16:30. Ab 25.12. Winterbetrieb 9–16:30. Weitere Zeiten beim Betreiber.",
         src: [["bahndampf.de", "https://www.bahndampf.de/erlebnisbahnen/deutschland/kampenwandbahn-aschau"], ["Betreiber", "https://www.kampenwand.de/"]],
         rules: [
-          { from: "11-02", to: "11-30", days: "we", hours: "9:00–16:30", note: "Revision, nur Sa/So", est: true },
           { from: "12-01", to: "12-24", days: "we", hours: "9:00–16:30", note: "Revision, nur Sa/So" },
-          { from: "12-25", to: "02-28", hours: "9:00–16:30" },
-          { from: "03-01", to: "04-30", hours: "9:00–17:00", est: true },
-          { from: "05-01", to: "09-30", hours: "9:00–18:00", est: true },
-          { from: "10-01", to: "11-01", hours: "9:00–17:00", est: true },
+          { from: "12-25", to: "12-31", hours: "9:00–16:30" },
         ],
       },
       hochfelln: {
         name: "Hochfellnseilbahn (Bergen)", tel: "+49 8662 8511",
-        season: "Winter 24.12.–8.3. 9–16:30, Sommer 25.4.–8.11. ca. 9–17. Dazwischen Pause.",
+        season: "Winter 24.12.–8.3. 9–16:30. Sommer 25.4.–8.11. Dazwischen kein Betrieb.",
         src: [["bergfex", "https://www.bergfex.com/hochfelln/"], ["bahndampf.de", "https://www.bahndampf.de/erlebnisbahnen/deutschland/hochfelln-seilbahn"], ["Betreiber", "https://www.hochfellnseilbahn.de/"]],
         rules: [
+          { from: "11-09", to: "12-23", closed: true, note: "Pause bis 23.12." },
           { from: "12-24", to: "03-08", hours: "9:00–16:30" },
-          { from: "04-25", to: "11-08", hours: "9:00–17:00", est: true },
+          { from: "03-09", to: "04-24", closed: true, note: "Pause bis 24.04." },
         ],
       },
       hochplatte: {
         name: "Hochplattenbahn (Marquartstein)", tel: "+49 8641 7216",
-        season: "Sommer Mai–8.11. 9–17. Winter ab 16.1. Sa/So (und Ferien) 9:45–16:00. Letzte Bergfahrt 15 Min. vor Schluss.",
+        season: "Pause bis Fr 15.01. Ab Sa 16.01. am Wochenende 9:45–16:00. Letzte Bergfahrt 15 Min. vor Schluss.",
         src: [["bahndampf.de", "https://www.bahndampf.de/erlebnisbahnen/deutschland/hochplattenbahn"], ["reitimwinkl.de", "https://www.reitimwinkl.de/en/hochplattenbahn-marquartstein"], ["Betreiber", "https://www.hochplattenbahn.de/"]],
         rules: [
-          { from: "11-09", to: "01-15", closed: true, note: "Pause bis Sa 16.01." },
-          { from: "01-16", to: "03-14", days: "we", hours: "9:45–16:00", note: "Winter: Sa/So und Ferien", est: true },
-          { from: "05-01", to: "11-08", hours: "9:00–17:00", est: true },
+          { from: "11-09", to: "01-15", closed: true, note: "Pause bis 15.01." },
+          { from: "01-16", to: "01-17", days: "we", hours: "9:45–16:00" },
         ],
       },
       hochkoessen: {
         name: "Gondelbahn Hochkössen (Kössen)",
-        season: "Winter ab 19.12. täglich 9–16 bis Ostermontag (29.3.), vorher je nach Schnee nur Sa/So. Sommer ca. Mai–26.10.",
+        season: "Ab 19.12. täglich 9–16 bis Ostermontag (29.3.).",
         src: [["skisport.com", "https://skisport.com/hochkoessen/en/summer/paragliding"], ["tirol.at", "https://www.tirol.at/reisefuehrer/sport/wandern/bergbahnen-im-sommer/a-gondelbahn-hochkoessen"]],
         rules: [
-          { from: "12-05", to: "12-18", days: "we", hours: "9:00–16:00", note: "Saisonstart, je nach Schnee", est: true },
           { from: "12-19", to: "03-29", hours: "9:00–16:00" },
-          { from: "05-01", to: "10-26", hours: "9:00–16:00", est: true },
         ],
       },
       hochries: {
         name: "Hochriesbahn (Samerberg)", tel: "+49 8032 97550",
-        season: "Ende März bis Ende Oktober: Sessellift ab 9:30, Gondel ab 10:00 halbstündlich, bis 17:00. Im Winter kein Betrieb.",
+        season: "31.3.–31.10.: Sessellift ab 9:30, Gondel ab 10:00 halbstündlich, bis 17:00. Im Winter kein Betrieb.",
         src: [["bahndampf.de", "https://www.bahndampf.de/erlebnisbahnen/deutschland/hochriesbahn"], ["Betreiber", "https://www.hochriesbahn.de/"]],
         rules: [
           { from: "03-31", to: "10-31", hours: "9:30–17:00", note: "Gondel ab 10:00" },
+          { from: "11-01", to: "03-30", closed: true, note: "Winterpause" },
         ],
       },
     };
     const mdInRange = (md, from, to) => (from <= to ? md >= from && md <= to : md >= from || md <= to);
+    // open: true = fährt, false = fährt nicht, null = keine belegte Zeit
     function pgBahnStatus(bahnId, dateStr) {
       const b = BAHNEN[bahnId];
       if (!b || !dateStr) return null;
       const md = dateStr.slice(5, 10);
       const dow = new Date(dateStr + "T12:00").getDay();
       const rule = b.rules.find((r) => mdInRange(md, r.from, r.to));
-      if (!rule) return { open: false, short: "zu", text: "Saisonpause", est: false };
-      if (rule.closed) return { open: false, short: "zu", text: rule.note || "Saisonpause", est: Boolean(rule.est) };
-      if (rule.days === "we" && dow !== 0 && dow !== 6) return { open: false, short: "zu", text: rule.note || "nur Sa/So", est: Boolean(rule.est) };
+      if (!rule) return { open: null, short: "?", text: "keine belegte Zeit" };
+      if (rule.closed) return { open: false, short: "zu", text: rule.note || "kein Betrieb" };
+      if (rule.days === "we" && dow !== 0 && dow !== 6) return { open: false, short: "zu", text: rule.note || "nur Sa/So" };
       const [o, c] = rule.hours.split("–").map((t) => { const [h, m] = t.split(":").map(Number); return h + (m || 0) / 60; });
-      return { open: true, short: rule.hours.replace(/:00/g, ""), text: rule.hours + (rule.note ? ` · ${rule.note}` : ""), est: Boolean(rule.est), from: o, to: c };
+      return { open: true, short: rule.hours.replace(/:00/g, ""), text: rule.hours + (rule.note ? ` · ${rule.note}` : ""), from: o, to: c };
     }
     function pgBahnChip(site, dateStr) {
       if (!site.bahnId) return `<span class="pg-bahn foot" title="Kein Lift, Aufstieg zu Fuß">zu Fuß</span>`;
       const st = pgBahnStatus(site.bahnId, dateStr);
       if (!st) return "";
-      const title = `${BAHNEN[site.bahnId].name}: ${st.text}${st.est ? " (geschätzt)" : ""}`;
-      return `<span class="pg-bahn${st.open ? "" : " closed"}" title="${escapeHtml(title)}">${st.open ? `Bahn ${st.short}${st.est ? "*" : ""}` : `Bahn zu${st.est ? "*" : ""}`}</span>`;
+      const title = `${BAHNEN[site.bahnId].name}: ${st.open === null ? "keine belegte Fahrzeit – beim Betreiber prüfen" : st.text}`;
+      return `<span class="pg-bahn${st.open === false ? " closed" : st.open === null ? " foot" : ""}" title="${escapeHtml(title)}">${st.open ? `Bahn ${st.short}` : st.open === false ? "Bahn zu" : "Bahn ?"}</span>`;
     }
     function berlinDateOffset(days) {
       return new Date(Date.now() + days * 86400000).toLocaleDateString("sv-SE", { timeZone: "Europe/Berlin" });
@@ -2539,7 +2531,9 @@
       const bst = site.bahnId ? pgBahnStatus(site.bahnId, pgState.days[pgState.day]) : null;
       let bahnText = "";
       if (bst) {
-        bahnText = `<br><b style="color:${bst.open ? "inherit" : "var(--brick)"}">${bst.open ? escapeHtml(bst.text) : `zu · ${escapeHtml(bst.text)}`}</b>${bst.est ? " (geschätzt)" : ""}`;
+        bahnText = bst.open === null
+          ? `<br><span style="color:var(--ink-soft)">keine belegte Fahrzeit – beim Betreiber prüfen</span>`
+          : `<br><b style="color:${bst.open ? "inherit" : "var(--brick)"}">${bst.open ? escapeHtml(bst.text) : `zu · ${escapeHtml(bst.text)}`}</b>`;
         if (bst.open && (pgState.hour < bst.from || pgState.hour >= bst.to)) bahnText += `<br><small>um ${pgState.hour} Uhr fährt die Bahn nicht</small>`;
       }
       el.innerHTML = `
@@ -2756,7 +2750,8 @@
     function renderPgInfra() {
       const dates = [0, 1, 2].map(berlinDateOffset);
       const dayHead = dates.map((d, i) => `${["Heute", "Morgen", "Übermorgen"][i]} ${new Date(d + "T12:00").toLocaleDateString("de-DE", { weekday: "short" })}`);
-      const cell = (st) => st ? `<td class="bahn-cell${st.open ? "" : " closed"}">${st.open ? escapeHtml(st.text) : `zu · ${escapeHtml(st.text)}`}${st.est ? "*" : ""}</td>` : "<td>–</td>";
+      const cell = (st) => !st ? "<td>–</td>" : st.open === null ? `<td class="bahn-cell" style="color:var(--ink-soft)">keine belegte Zeit</td>`
+        : `<td class="bahn-cell${st.open ? "" : " closed"}">${st.open ? escapeHtml(st.text) : `zu · ${escapeHtml(st.text)}`}</td>`;
       const rows = Object.entries(BAHNEN).map(([id, b]) => {
         const sites = PG_SITES.filter((x) => x.bahnId === id).map((x) => x.name).join(", ");
         const src = b.src.map(([t, u]) => `<a href="${u}" target="_blank" rel="noopener" style="color:inherit">${escapeHtml(t)}</a>`).join(" · ");
@@ -2766,7 +2761,7 @@
       document.getElementById("pgInfraPanel").innerHTML = `<p class="panel-label">Bergbahnen, Landeplätze &amp; Regeln</p>
         <div class="tbl-scroll"><table class="flight-table"><thead><tr><th>Bahn · Startplätze</th>${dayHead.map((h) => `<th>${escapeHtml(h)}</th>`).join("")}<th>Saison &amp; Quelle</th></tr></thead>
         <tbody>${rows}<tr><td><b>Ohne Bahn (Hike &amp; Fly)</b><br><small class="pg-note">${escapeHtml(foot)}</small></td><td class="bahn-cell" colspan="3">Aufstieg zu Fuß, immer möglich</td><td></td></tr></tbody></table></div>
-        <p class="pg-note" style="margin-top:6px;">* geschätzt: Zeitraum oder Uhrzeit nicht genau veröffentlicht, aus Vorjahr und Drittquellen abgeleitet. Bei Sturm oder Gewitter stehen die Bahnen auch in der Saison. Stand 11.12.2026 – vor der Anreise beim Betreiber prüfen.</p>
+        <p class="pg-note" style="margin-top:6px;">Nur Zeiten mit Quelle. „Keine belegte Zeit“ heißt: Betrieb unbekannt, beim Betreiber prüfen. Bei Sturm oder Gewitter stehen die Bahnen auch in der Saison. Stand 13.12.2026.</p>
         <div class="pg-facts" style="grid-template-columns: repeat(3, minmax(0,1fr)); margin-top:16px; gap: 14px 24px;">
           <div><span>Hochfelln · Naturschutz</span>Westen: unter Grathöhe begrenzt die Materialseilbahn, darüber nur mit deutlicher Überhöhung. Osten: Strohnschneid nicht überfliegen, mind. 300 m über dem Gelände. Süden: Gröhrkopf und Haaralmschneid mind. 200 m hoch, nur 10–14 Uhr. Keine Konturenflüge an den Startplätzen.</div>
           <div><span>Hochfelln · Landen</span>Landeplatz ca. 6 km entfernt, mit genug Höhe wegfliegen. Im Seilbahntal keine Landeplätze; Notlandeplätze im Tal westlich: Kohlstatt, Sommerau, Pattenberg. Mit Lawinensprengbahnen rechnen.</div>
@@ -2988,33 +2983,6 @@
           <p class="stat-meta">${escapeHtml(foehnHint)}</p>
         `;
 
-        // ---- Skigebiete-Tabelle + Gesamt-Rating ----
-        const avgSnow = resortData.reduce((s, r) => s + r.snowDepthCm, 0) / resortData.length;
-        const rating = avgSnow >= 40 ? { cls: "", label: "Gut" } : avgSnow >= 15 ? { cls: "medium", label: "Mäßig" } : { cls: "low", label: "Schlecht" };
-        const sunrise = new Date(dataArray[0].daily.sunrise[0]).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
-        const sunset = new Date(dataArray[0].daily.sunset[0]).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
-
-        document.getElementById("snowResortsPanel").innerHTML = `
-          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
-            <p class="panel-label" style="margin:0;">Skigebiete Chiemgau</p>
-            <div style="display:flex; align-items:center; gap:16px;">
-              <span class="stat-meta">Sonne ${sunrise} – ${sunset}</span>
-              <div class="rating-badge" style="margin:0;"><span class="rating-dot ${rating.cls}"></span><strong>${rating.label}</strong></div>
-            </div>
-          </div>
-          <table class="flight-table">
-            <thead><tr><th>Gebiet</th><th style="text-align:right">Gipfel</th><th style="text-align:right">Schnee</th><th style="text-align:right">Neu</th><th style="text-align:right">Wind</th></tr></thead>
-            <tbody>${resortData.map((r) => `<tr>
-              <td>${escapeHtml(r.name)}</td>
-              <td class="num-cell">${r.elevation} m</td>
-              <td class="num-cell">${r.snowDepthCm} cm</td>
-              <td class="num-cell">+${r.newSnow24hCm} cm</td>
-              <td class="num-cell">${r.wind} km/h ${compassLabel(r.windDir)}</td>
-            </tr>`).join("")}</tbody>
-          </table>
-          <p class="stat-meta" style="margin-top:12px; line-height:1.5;">Schneehöhe, Neuschnee und Wind sind Modellwerte (Open-Meteo) an den Gipfelkoordinaten, keine offizielle Pistenmeldung. Lawinenlage für Chiemgau West und Ost steht oben.</p>
-        `;
-
         document.getElementById("snowForecastPanel").innerHTML = `
           <p class="panel-label">Schneevorhersage · Tal Grassau</p>
           <table class="flight-table"><thead><tr><th>Tag</th><th style="text-align:right">Neuschnee</th><th style="text-align:right">Temp. min/max</th><th style="text-align:right">Wind max.</th></tr></thead>
@@ -3028,7 +2996,6 @@
       } catch (error) {
         console.error(error);
         document.getElementById("snowFoehnPanel").innerHTML = `<p class="panel-label">Föhn &amp; Nassschnee</p><div class="empty-note">Gerade nicht verfügbar.</div>`;
-        document.getElementById("snowResortsPanel").innerHTML = `<p class="panel-label">Skigebiete Chiemgau</p><div class="empty-note">Gerade nicht verfügbar.</div>`;
         document.getElementById("snowForecastPanel").innerHTML = `<p class="panel-label">Schneevorhersage · Tal Grassau</p><div class="empty-note">Gerade nicht verfügbar.</div>`;
       }
 
@@ -3466,7 +3433,7 @@
         const berg = withSnow.find((st) => st.elevation >= 1000 && st.kmK <= 25);
         const tal = withSnow.find((st) => st.elevation < 1000 && st.kmK <= 15);
         const bahn = pgBahnStatus("hochkoessen", todayIso);
-        if (berg || tal) D.snow = { berg, tal, bahn: bahn && !bahn.est ? bahn : null };
+        if (berg || tal) D.snow = { berg, tal, bahn: bahn && bahn.open !== null ? bahn : null };
       }
       if (R.warn) D.warn = R.warn.count ?? 0;
       if (R.air) {
@@ -3483,7 +3450,7 @@
         D.fb = { air: air.length, types: air.map((a) => a.type), last: last ? last.landedAt : null, lastType: last ? last.type : null };
       }
       if (R.oil) {
-        const c = heizoelCalc(R.oil, null);
+        const c = heizoelCalc(R.oil);
         if (c.rate) D.oil = { days: hzDays(hzToday(), c.linEmpty), empty: c.linEmpty, reorder: c.linReorder, reorderDays: c.linReorder ? hzDays(hzToday(), c.linReorder) : null,
           liters: c.todayLin ?? c.last.liter, cap: R.oil.tank.liter, reorderL: c.reorderL, rate: c.rate };
       }
@@ -3942,10 +3909,6 @@
     // =================================================================
     // Heizöl: Tank, Verbrauch, Hochrechnung, Preise
     // =================================================================
-    // Langjährige Monatsmittel der Temperatur für Grassau (~540 m, Näherung
-    // aus den Chiemgau-Stationen). Nur für Tage ohne echte Vorhersage.
-    const HZ_CLIMATE = [-1.0, 0.0, 4.0, 8.3, 12.8, 16.3, 18.0, 17.6, 13.5, 9.0, 4.0, 0.3];
-    const HZ_BASELOAD = 0.15; // Mindestverbrauch (Warmwasser) als Anteil des aktuellen Tagesverbrauchs
     const HZ_FILL_TARGET = 0.95; // beim Bestellen bis 95 % füllen
     const HZ_DAY = 86400000;
     const hzMs = (d) => Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10));
@@ -3954,13 +3917,12 @@
     const hzDate = (iso, opts = { day: "2-digit", month: "2-digit", year: "numeric" }) => new Date(iso + "T12:00:00").toLocaleDateString("de-DE", opts);
     const hzLong = (iso) => hzDate(iso, { day: "numeric", month: "long", year: "numeric" });
     const hzNum = (v, d = 0) => Number(v).toLocaleString("de-DE", { minimumFractionDigits: d, maximumFractionDigits: d });
-    const hzHdd = (t) => (t < 15 ? 20 - t : 0); // Gradtage G20/15
     const hzToday = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Berlin" });
-    let hzState = { data: null, temps: null, prices: null };
+    let hzState = { data: null, prices: null };
 
     // Rechnet alles aus den Messwerten: Liter, Verbrauch je Zeitraum,
-    // aktueller Tagesverbrauch, Hochrechnung linear und mit Gradtagen.
-    function heizoelCalc(data, temps) {
+    // aktueller Tagesverbrauch und lineare Hochrechnung (Rechenweg aus der Übergabe).
+    function heizoelCalc(data) {
       const lpc = data.tank.liter / data.tank.cm;
       const reorderL = data.reorderCm * lpc;
       const rows = [...data.measurements].sort((a, b) => a.date.localeCompare(b.date)).map((m) => ({ ...m, liter: m.cm * lpc }));
@@ -4000,41 +3962,23 @@
       res.totalUsed = allUsed.reduce((s, r) => s + r.used, 0);
       res.totalDays = allUsed.reduce((s, r) => s + r.days, 0);
 
-      // Temperaturen: echte Werte (Vergangenheit + 16 Tage Vorhersage), sonst Monatsmittel
-      const tFor = (iso) => (temps && temps[iso] !== undefined ? temps[iso] : HZ_CLIMATE[+iso.slice(5, 7) - 1]);
-      let hddWin = 0, realDays = 0;
-      for (let t = hzMs(baseRow.date) + HZ_DAY; t <= hzMs(last.date); t += HZ_DAY) {
-        const iso = hzIso(t);
-        if (temps && temps[iso] !== undefined) realDays++;
-        hddWin += hzHdd(tFor(iso));
-      }
-      res.k = hddWin > 0 ? winUsed / hddWin : null;
-      res.hddReal = realDays === winDays;
-      res.tempMeanWin = hddWin > 0 ? 20 - hddWin / winDays : null;
-
       // Hochrechnung Tag für Tag
-      const lin = [], wx = [];
-      let lL = last.liter, wL = last.liter;
+      const lin = [];
+      let lL = last.liter;
       const start = hzMs(last.date);
       for (let n = 1; n <= 730; n++) {
         const iso = hzIso(start + n * HZ_DAY);
         lL -= res.rate;
-        wL -= res.k ? Math.max(res.k * hzHdd(tFor(iso)), HZ_BASELOAD * res.rate) : res.rate;
         lin.push([iso, Math.max(0, lL)]);
-        wx.push([iso, Math.max(0, wL)]);
         if (!res.linReorder && lL <= reorderL) res.linReorder = iso;
-        if (!res.wxReorder && wL <= reorderL) res.wxReorder = iso;
-        if (!res.linEmpty && lL <= 0) res.linEmpty = iso;
-        if (!res.wxEmpty && wL <= 0) res.wxEmpty = iso;
-        if (res.linEmpty && res.wxEmpty) break;
+        if (!res.linEmpty && lL <= 0) { res.linEmpty = iso; break; }
       }
-      res.lin = lin; res.wx = wx;
+      res.lin = lin;
       // Doku-Formel: Datum der letzten Messung + Liter / Tagesverbrauch
       res.linEmpty = hzIso(start + Math.floor(last.liter / res.rate) * HZ_DAY);
       const today = hzToday();
       const at = (series, iso) => (iso <= last.date ? last.liter : (series.find(([d]) => d === iso) || [null, null])[1]);
       res.todayLin = at(lin, today);
-      res.todayWx = at(wx, today);
       res.daysSinceLast = hzDays(last.date, today);
 
       // Monatsenden (Rechenweg wie in der Übergabe)
@@ -4047,8 +3991,7 @@
           const days = hzDays(prevIso, endIso);
           const used = days * res.rate;
           liter = Math.max(0, liter - used);
-          const wxL = (wx.find(([d]) => d === endIso) || [null, 0])[1];
-          months.push({ end: endIso, days, used, liter, cm: liter / lpc, wxL, note: liter <= 0 ? "Tank leer" : liter / lpc <= data.reorderCm ? "Nachbestellen" : "" });
+          months.push({ end: endIso, days, used, liter, cm: liter / lpc, note: liter <= 0 ? "Tank leer" : liter / lpc <= data.reorderCm ? "Nachbestellen" : "" });
           prevIso = endIso;
         }
         mo++; if (mo > 12) { mo = 1; y++; }
@@ -4057,18 +4000,10 @@
       return res;
     }
 
-    async function loadHeizoelTemps() {
-      const params = new URLSearchParams({ latitude: LOCATION.lat, longitude: LOCATION.lon, daily: "temperature_2m_mean", past_days: "92", forecast_days: "16", timezone: "Europe/Berlin" });
-      const d = await fetchJson(`${WEATHER_API}?${params}`);
-      const map = {};
-      d.daily.time.forEach((t, i) => { if (Number.isFinite(d.daily.temperature_2m_mean[i])) map[t] = d.daily.temperature_2m_mean[i]; });
-      return map;
-    }
-
     function renderHeizoel() {
-      const { data, temps, prices } = hzState;
+      const { data, prices } = hzState;
       if (!data) return;
-      const c = heizoelCalc(data, temps);
+      const c = heizoelCalc(data);
       const last = c.last;
       const pct = last ? (last.liter / data.tank.liter) * 100 : 0;
       const today = hzToday();
@@ -4081,10 +4016,10 @@
         card("Verbrauch aktuell", c.rate ? `${hzNum(c.rate, 1)}<span class="stat-unit">L/Tag</span>` : "–",
           c.rate ? `${hzDate(c.base.date, { day: "2-digit", month: "2-digit" })}–${hzDate(last.date, { day: "2-digit", month: "2-digit" })} · ca. ${hzNum(c.rate * 30.4)} L/Monat${price3000 ? ` · ≈ ${hzNum((c.rate * price3000) / 100, 2)} €/Tag` : ""}` : "Noch zu wenige Messungen"),
         card("Nachbestellen bis", c.linReorder ? hzDate(c.linReorder, { day: "numeric", month: "short", year: "numeric" }) : "–",
-          c.linReorder ? `bei ${hzNum(data.reorderCm)} cm (${hzNum(c.reorderL)} L)${c.wxReorder ? ` · mit Kälte-Korrektur ${hzDate(c.wxReorder, { day: "numeric", month: "short" })}` : ""}` : "–",
-          soon(c.linReorder, 21) || soon(c.wxReorder, 14) ? "accent" : ""),
+          c.linReorder ? `bei ${hzNum(data.reorderCm)} cm (${hzNum(c.reorderL)} L)` : "–",
+          soon(c.linReorder, 21) ? "accent" : ""),
         card("Öl reicht bis", c.linEmpty ? hzDate(c.linEmpty, { day: "numeric", month: "short", year: "numeric" }) : "–",
-          c.linEmpty ? `noch ${hzNum(hzDays(today, c.linEmpty))} Tage${c.wxEmpty ? ` · mit Kälte-Korrektur ${hzDate(c.wxEmpty, { day: "numeric", month: "short" })}` : ""}` : "–"),
+          c.linEmpty ? `noch ${hzNum(hzDays(today, c.linEmpty))} Tage` : "–"),
       ].join("");
       document.getElementById("hzStamp").textContent = last ? `Letzte Messung: ${hzLong(last.date)}` : "Noch keine Messung";
 
@@ -4114,7 +4049,7 @@
       if (!c.last) { el.innerHTML = `<p class="panel-label">Füllstand &amp; Hochrechnung</p><div class="empty-note">Noch keine Messung.</div>`; return; }
       const W = innerWidthOf(el, 860), H = 340, pl = 52, pr = 44, pt = 26, pb = 30;
       const first = c.rows[0].date;
-      const endCand = [c.linEmpty, c.wxEmpty].filter(Boolean).sort().pop() || c.last.date;
+      const endCand = c.linEmpty || c.last.date;
       const endIso = hzIso(Math.min(hzMs(endCand) + 10 * HZ_DAY, hzMs(c.last.date) + 300 * HZ_DAY));
       const x0 = hzMs(first), x1 = Math.max(hzMs(endIso), x0 + 30 * HZ_DAY);
       const X = (iso) => pl + ((hzMs(iso) - x0) / (x1 - x0)) * (W - pl - pr);
@@ -4143,8 +4078,7 @@
           <line x1="${pl}" x2="${W - pr}" y1="${ry}" y2="${ry}" stroke="#d6452f" stroke-dasharray="5 4"/>
           <text x="${W - pr - 4}" y="${ry - 5}" text-anchor="end" font-size="10" fill="#d6452f" font-family="Geist Mono, monospace">Nachbestellen (${hzNum(data.reorderCm)} cm)</text>
           ${today >= first && hzMs(today) <= x1 ? `<line x1="${X(today)}" x2="${X(today)}" y1="${pt}" y2="${H - pb}" stroke="#8a8a8a" stroke-dasharray="2 3"/><text x="${X(today) + 4}" y="${pt + 10}" font-size="10" fill="#8a8a8a" font-family="Geist Mono, monospace">heute</text>` : ""}
-          ${c.rate ? `<path d="${path(clip(c.wx))}" fill="none" stroke="${HZ_SERIES_COLOR.regional}" stroke-width="2" stroke-dasharray="6 4"/>
-          <path d="${path(clip(c.lin))}" fill="none" stroke="${HZ_SERIES_COLOR.national}" stroke-width="2" stroke-dasharray="6 4"/>` : ""}
+          ${c.rate ? `          <path d="${path(clip(c.lin))}" fill="none" stroke="${HZ_SERIES_COLOR.national}" stroke-width="2" stroke-dasharray="6 4"/>` : ""}
           <path d="${path(meas)}" fill="none" stroke="#000" stroke-width="2"/>
           ${meas.map(([d, l], i) => `<circle cx="${X(d)}" cy="${Y(l)}" r="4" fill="${c.rows[i].delivered ? "#2f8a55" : "#000"}"><title>${hzDate(d)}: ${hzNum(c.rows[i].cm, 1)} cm · ${hzNum(l)} L</title></circle>`).join("")}
         </svg>
@@ -4153,10 +4087,9 @@
         <div class="live-map-legend" style="position:static;margin-top:8px;justify-content:flex-start;background:none;padding:0;">
           <span><i class="hz-key" style="border-top:2px solid #000"></i>gemessen</span>
           <span><i class="hz-key" style="border-top:2px dashed ${HZ_SERIES_COLOR.national}"></i>Hochrechnung linear (${c.rate ? hzNum(c.rate, 1) : "–"} L/Tag)</span>
-          <span><i class="hz-key" style="border-top:2px dashed ${HZ_SERIES_COLOR.regional}"></i>mit Kälte-Korrektur (Gradtage)</span>
           <span><span class="legend-swatch" style="background:#2f8a55"></span>Lieferung</span>
         </div>
-        <p class="pg-note" style="margin-top:6px;">Linear: aktueller Tagesverbrauch bleibt gleich. Kälte-Korrektur: Verbrauch je Gradtag (20 °C innen, Heizgrenze 15 °C) aus dem Zeitraum ${c.base ? `${hzDate(c.base.date, { day: "2-digit", month: "2-digit" })}–${hzDate(c.last.date, { day: "2-digit", month: "2-digit" })}` : "–"}${c.tempMeanWin !== null && c.tempMeanWin !== undefined ? ` (Ø ${hzNum(c.tempMeanWin, 1)} °C${c.hddReal ? "" : ", teils geschätzt"})` : ""}, danach 16 Tage Wettervorhersage und langjährige Monatsmittel. Mindestens ${Math.round(HZ_BASELOAD * 100)} % für Warmwasser.</p>`;
+        <p class="pg-note" style="margin-top:6px;">Hochrechnung: Der aktuelle Tagesverbrauch aus deinen Messungen (${c.base ? `${hzDate(c.base.date, { day: "2-digit", month: "2-digit" })}–${hzDate(c.last.date, { day: "2-digit", month: "2-digit" })}` : "–"}) läuft gleich weiter. Neue Messungen machen sie genauer.</p>`;
       const fmtL = (v) => `${hzNum(v)} L · ${hzNum(v / c.lpc, 1)} cm`;
       hzCrosshair(el.querySelector(".hz-chart-wrap"), {
         W, X, invX: (sx) => x0 + ((sx - pl) / (W - pl - pr)) * (x1 - x0), top: pt, bottom: H - pb,
@@ -4164,7 +4097,6 @@
           { name: "gemessen", color: "#000", pts: meas, tol: 0, fmt: fmtL },
           ...(c.rate ? [
             { name: "linear", color: HZ_SERIES_COLOR.national, dash: true, pts: clip(c.lin).slice(1), tol: 0, fmt: fmtL },
-            { name: "Kälte-Korrektur", color: HZ_SERIES_COLOR.regional, dash: true, pts: clip(c.wx).slice(1), tol: 0, fmt: fmtL },
           ] : []),
         ],
         dateFmt: (iso) => hzDate(iso, { weekday: "short", day: "2-digit", month: "2-digit", year: "numeric" }),
@@ -4195,12 +4127,12 @@
       const fp = document.getElementById("hzForecastPanel");
       if (!c.rate) { fp.innerHTML = `<p class="panel-label">Hochrechnung je Monatsende</p><div class="empty-note">Mindestens zwei Messungen nötig.</div>`; return; }
       fp.innerHTML = `<p class="panel-label">Hochrechnung je Monatsende · ${hzNum(c.rate, 1)} L/Tag</p>
-        <table class="flight-table"><thead><tr><th>Monatsende</th><th style="text-align:right">Tage</th><th style="text-align:right">Verbrauch</th><th style="text-align:right">Liter</th><th style="text-align:right">cm</th><th style="text-align:right">mit Kälte-Korr.</th><th>Hinweis</th></tr></thead>
+        <table class="flight-table"><thead><tr><th>Monatsende</th><th style="text-align:right">Tage</th><th style="text-align:right">Verbrauch</th><th style="text-align:right">Liter</th><th style="text-align:right">cm</th><th>Hinweis</th></tr></thead>
         <tbody>${c.months.map((m) => `<tr>
           <td>${hzDate(m.end)}</td><td class="num-cell">${m.days}</td><td class="num-cell">${hzNum(m.used)} L</td>
-          <td class="num-cell">${hzNum(m.liter)} L</td><td class="num-cell">${hzNum(m.cm, 1)}</td><td class="num-cell">${hzNum(m.wxL)} L</td>
+          <td class="num-cell">${hzNum(m.liter)} L</td><td class="num-cell">${hzNum(m.cm, 1)}</td>
           <td>${m.note ? `<span class="tour-tag warn">${m.note}</span>` : ""}</td></tr>`).join("")}</tbody></table>
-        <p class="pg-note" style="margin-top:6px;">Die Pumpe saugt den Tank nicht ganz leer, unten bleibt ein Rest. Deshalb spätestens bei ${hzNum(data.reorderCm)} cm bestellen. Im Januar ist es meist kälter als im Dezember, die Kälte-Korrektur zeigt das.</p>`;
+        <p class="pg-note" style="margin-top:6px;">Die Pumpe saugt den Tank nicht ganz leer, unten bleibt ein Rest. Deshalb spätestens bei ${hzNum(data.reorderCm)} cm bestellen.</p>`;
     }
 
     // ---- Preise ----
@@ -4495,9 +4427,8 @@
     async function loadHeizoel() {
       bindHeizoelForms();
       hzState.prices = null;
-      const [data, temps, prices] = await Promise.allSettled([
+      const [data, prices] = await Promise.allSettled([
         fetchJson(`${RUDI_WORKER}/heizoel`, { headers: { Accept: "application/json" } }),
-        loadHeizoelTemps(),
         fetchJson(`${RUDI_WORKER}/heizoel/preise`, { headers: { Accept: "application/json" } }),
       ]);
       if (data.status !== "fulfilled") {
@@ -4505,7 +4436,6 @@
         return;
       }
       hzState.data = data.value;
-      hzState.temps = temps.status === "fulfilled" ? temps.value : null;
       hzState.prices = prices.status === "fulfilled" ? prices.value : false;
       hzFillSettings();
       renderHeizoel();
