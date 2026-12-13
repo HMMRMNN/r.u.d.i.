@@ -479,7 +479,7 @@
   .dc-sub { font-family: var(--mono); font-size: 11px; color: var(--ink-soft); margin-top: auto; }
   .dc-sub.tight { margin-top: -4px; }
   .has-extra .dc-sub { max-width: calc(100% - 100px); }
-  .has-extra .dc-say { max-width: calc(100% - 90px); }
+  .has-extra .dc-say { max-width: calc(100% - 120px); }
   .dc-viz { margin-top: auto; display: block; }
   .dc-wait .dc-num, .dc-na .dc-num, .dc-wait .dc-say, .dc-na .dc-say { color: var(--ink-soft); }
   .dc-days { display: flex; justify-content: space-between; font-family: var(--mono); font-size: 10px; color: var(--ink-soft); }
@@ -3397,12 +3397,12 @@
         daily: "temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,sunrise,sunset",
         timezone: "Europe/Berlin", forecast_days: "1",
       })}`;
-      const keys = ["wx", "water", "pg", "aval", "snow", "warn", "air", "fb", "oil", "bike"];
+      const keys = ["wx", "water", "pg", "aval", "snow", "warn", "air", "fb", "oil", "bike", "pgl"];
       const res = await Promise.allSettled([
         fetchJson(wxUrl), j(`${RUDI_WORKER}/chiemsee/watertemp`), j(`${RUDI_WORKER}/paraglidable`), j(`${RUDI_WORKER}/avalanche`),
         j(`${RUDI_WORKER}/snow/stations`), j(`${RUDI_WORKER}/warnings/traunstein`),
         fetch(`${API_BASE}/aircraft`, { headers: { Accept: "application/json" }, cache: "no-store" }).then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); }),
-        j(`${RUDI_WORKER}/flyingbulls/status`), j(`${RUDI_WORKER}/heizoel`), j(`${RUDI_WORKER}/training`),
+        j(`${RUDI_WORKER}/flyingbulls/status`), j(`${RUDI_WORKER}/heizoel`), j(`${RUDI_WORKER}/training`), j(`${RUDI_WORKER}/paragliders`),
       ].map((p) => ovTimeout(p)));
       const R = Object.fromEntries(keys.map((k, i) => [k, res[i].status === "fulfilled" ? res[i].value : null]));
       const D = { todayIso };
@@ -3456,7 +3456,16 @@
       }
       if (R.bike) {
         const y = R.bike.year || {};
-        D.bike = { year: y.km || 0, goal: R.bike.goalKm || 0, last: R.bike.lastYearToDate ? R.bike.lastYearToDate.km : null, week: (R.bike.week || {}).km || 0, weekCount: (R.bike.week || {}).count || 0, lastWeek: (R.bike.lastWeek || {}).km || 0 };
+        D.bike = { year: y.km || 0, goal: R.bike.goalKm || 0, last: R.bike.lastYearToDate ? R.bike.lastYearToDate.km : null, week: (R.bike.week || {}).km || 0, weekCount: (R.bike.week || {}).count || 0, lastWeek: (R.bike.lastWeek || {}).km || 0,
+          lastRide: Array.isArray(R.bike.recent) && R.bike.recent.length ? R.bike.recent[0] : null };
+      }
+      // Gleitschirm live: Piloten in der Luft (Open Glider Network, Umkreis um Grassau)
+      if (R.pgl && Array.isArray(R.pgl.pilots)) {
+        const pl = R.pgl.pilots;
+        const climbs = pl.map((x) => x.climbRate).filter(Number.isFinite), alts = pl.map((x) => x.altitude).filter(Number.isFinite);
+        D.pgl = { n: pl.length, radius: R.pgl.radiusKm || 15, center: R.pgl.center || CENTERS.grassau,
+          maxAlt: alts.length ? Math.max(...alts) : null, bestClimb: climbs.length ? Math.max(...climbs) : null,
+          dots: pl.map((x) => ({ lat: x.lat, lon: x.lon })) };
       }
       return D;
     }
@@ -3508,6 +3517,16 @@
       if (D.bike) S.push({ key: "bike", cat: "Rennrad", value: ovNf(D.bike.year), unit: "km", goto: "training",
         text: D.bike.goal ? `${Math.round((D.bike.year / D.bike.goal) * 100)} % vom Jahresziel.` : "Kilometer dieses Jahr.",
         sub: `${D.bike.last ? `${D.bike.year >= D.bike.last ? "+" : ""}${Math.round(((D.bike.year - D.bike.last) / D.bike.last) * 100)} % zum Vorjahr · ` : ""}diese Woche ${ovNf(D.bike.week)} km` });
+      if (D.pgl) S.push({ key: "pglive", cat: "Gleitschirm Live", value: D.pgl.n, unit: "", goto: "paragliding",
+        text: D.pgl.n ? `${D.pgl.n === 1 ? "Ein Pilot" : `${D.pgl.n} Piloten`} in der Luft${D.pgl.maxAlt !== null ? `, bis ${ovNf(D.pgl.maxAlt)} m` : ""}.` : "Gerade niemand in der Luft.",
+        sub: D.pgl.n && D.pgl.bestClimb !== null ? `bestes Steigen ${D.pgl.bestClimb > 0 ? "+" : ""}${ovNf(D.pgl.bestClimb, 1)} m/s · OGN, ${D.pgl.radius} km` : `Open Glider Network, ${D.pgl.radius} km um Grassau`,
+        status: D.pgl.n ? ["good", "in der Luft"] : null });
+      if (D.bike && D.bike.lastRide) {
+        const r = D.bike.lastRide, ago = hzDays(r.date, hzToday());
+        S.push({ key: "ride", cat: "Letzte Fahrt", value: ovNf(r.km, 1), unit: "km", goto: "training",
+          text: `Am ${hzDate(r.date, { day: "numeric", month: "long" })}${ago > 1 ? `, vor ${ago} Tagen` : ago === 1 ? ", gestern" : ", heute"}.`,
+          sub: [Number.isFinite(r.minutes) ? `${Math.floor(r.minutes / 60)} h ${String(r.minutes % 60).padStart(2, "0")} min` : null, Number.isFinite(r.elevation) ? `${ovNf(r.elevation)} hm` : null, Number.isFinite(r.speed) ? `Ø ${ovNf(r.speed, 1)} km/h` : null].filter(Boolean).join(" · ") });
+      }
       const rank = (s) => (s.status ? { bad: 0, warn: 1, good: 3 }[s.status[0]] : 2);
       return S.map((s, i) => ({ ...s, i })).sort((a, b) => rank(a) - rank(b) || a.i - b.i);
     }
@@ -3517,8 +3536,8 @@
     // Startseite: Kacheln in unterschiedlicher Größe, jede Zahl mit kurzer
     // Aussage und eigener kleiner Grafik (Verlauf, Skala, Füllstand, Ziel),
     // dazu eine Webcam. Farbe nur als Statuspunkt mit Wort.
-    const OV_LABEL = { temp: "Wetter", pg: "Gleitschirm", aval: "Lawinen", snow: "Skigebiet Kössen", wind: "Chiemsee", oil: "Heizöl", bike: "Rennrad", air: "Luftraum", fb: "Flying Bulls", warn: "Warnungen" };
-    const OV_GOTO = { temp: "weather", pg: "paragliding", aval: "snow", snow: "snow", wind: "chiemsee", oil: "heizoel", bike: "training", air: "flightradar", fb: "flyingbulls", warn: "warnings" };
+    const OV_LABEL = { temp: "Wetter", pg: "Gleitschirm", aval: "Lawinen", snow: "Skigebiet Kössen", wind: "Chiemsee", oil: "Heizöl", bike: "Rennrad", ride: "Letzte Fahrt", pglive: "Gleitschirm Live", air: "Luftraum", fb: "Flying Bulls", warn: "Warnungen" };
+    const OV_GOTO = { temp: "weather", pg: "paragliding", aval: "snow", snow: "snow", wind: "chiemsee", oil: "heizoel", bike: "training", ride: "training", pglive: "paragliding", air: "flightradar", fb: "flyingbulls", warn: "warnings" };
     const OV_CAMS = [
       { id: "grassau-zeppelin", name: "Zeppelinhöhe", page: "webcamZeppelin" },
       { id: "staffn", name: "Staffn-Alm", page: "webcam" },
@@ -3551,7 +3570,7 @@
             ${viz ? `<span class="dc-viz">${viz}</span>` : ""}${extra}
           </button>`;
       };
-      let wxViz = "", pgViz = "", avViz = "", oilViz = "", bikeViz = "", windViz = "", airViz = "";
+      let wxViz = "", pgViz = "", avViz = "", oilViz = "", bikeViz = "", windViz = "", airViz = "", pglViz = "";
       if (D) {
         // Wetter: Temperatur als Linie, Regen als Balken, über 24 Stunden
         if (D.hours && D.hours.length >= 24) {
@@ -3584,6 +3603,13 @@
           <span class="dc-scale-lbl"><span>0</span><span>Strich = Vorjahr ${D.bike.last ? ovNf(D.bike.last) : "–"} km</span><span>Ziel ${ovNf(D.bike.goal)}</span></span>`;
         // Wind: Pfeil zeigt, wohin der Wind weht
         if (D.wind !== undefined) windViz = `<svg viewBox="0 0 60 60" width="64" height="64" class="dc-arrow"><circle cx="30" cy="30" r="27" fill="none" stroke="#d2d2d2"/><g transform="rotate(${(D.windDir + 180) % 360} 30 30)"><path d="M30 8 L39 34 L30 28 L21 34 Z" fill="#000"/></g></svg>`;
+        // Gleitschirm live: Piloten im Umkreis
+        if (D.pgl && D.pgl.n) {
+          const R0 = 46, c = D.pgl.center, kx = 111 * Math.cos((c.lat * Math.PI) / 180), rk = D.pgl.radius;
+          pglViz = `<svg viewBox="0 0 100 100" width="100" height="100" class="dc-radar"><circle cx="50" cy="50" r="${R0}" fill="none" stroke="#d2d2d2"/><circle cx="50" cy="50" r="2.5" fill="#8a8a8a"/>
+            ${D.pgl.dots.map((p) => `<circle cx="${(50 + (((p.lon - c.lon) * kx) / rk) * R0).toFixed(1)}" cy="${(50 - (((p.lat - c.lat) * 111) / rk) * R0).toFixed(1)}" r="4" fill="#000" stroke="#fff" stroke-width="1.5"/>`).join("")}
+            <text x="50" y="98" text-anchor="middle" ${mono}>${rk} km</text></svg>`;
+        }
         // Luftraum: Flugzeuge bis 60 km um Grassau
         if (D.planeDots) {
           const R = 70, c = CENTERS.grassau, kx = 111 * Math.cos((c.lat * Math.PI) / 180);
@@ -3596,11 +3622,13 @@
           ${ovCamHtml()}
           ${tile(6, "temp", wxViz, "", "tight")}
           ${tile(3, "pg", pgViz)}
+          ${tile(3, "pglive", "", pglViz, true)}
           ${tile(3, "aval", avViz)}
           ${tile(3, "snow", "", "", true)}
           ${tile(3, "wind", "", windViz, true)}
-          ${tile(6, "oil", oilViz)}
-          ${tile(6, "bike", bikeViz)}
+          ${tile(3, "oil", oilViz)}
+          ${tile(3, "bike", bikeViz)}
+          ${tile(3, "ride", "", "", true)}
           ${tile(6, "air", "", airViz, true)}
           ${tile(3, "fb", "", "", true)}
           ${tile(3, "warn", "", "", true)}
