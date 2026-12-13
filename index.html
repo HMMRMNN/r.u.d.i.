@@ -1,248 +1,166 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="de">
 <head>
-  <meta charset="utf-8" />
+  <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <meta name="theme-color" content="#000000" />
-  <title>R.U.D.I. – Übersicht</title>
+  <meta name="theme-color" content="#ffffff" />
+  <title>R.U.D.I. – E-Ink-Kanäle</title>
   <link rel="icon" href="favicon.ico" sizes="32x32" />
   <link rel="icon" href="favicon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="apple-touch-icon.png" />
-
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link
-    href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap"
-    rel="stylesheet"
-  />
-
+  <link rel="stylesheet" href="hs.css" />
+  <!-- Kanal-Verzeichnis des E-Ink-Displays im Design der Desktop-Seite
+       (hs.css). Liest die Kanal-Liste live aus dem rudi-Worker
+       (/channels) und zeigt, was gerade auf dem Display läuft (/route). -->
   <style>
-    /* Gleiches Design-System wie control.html/desktop.html (Overwatch-Look). */
-    :root {
-      --bg: #000000;
-      --panel: #0a0a0b;
-      --line: #27272a;      /* zinc-800 */
-      --line-soft: #18181b; /* zinc-900 */
-      --ink: #ffffff;
-      --ink-dim: #d4d4d8;   /* zinc-300 */
-      --ink-body: #a1a1aa;  /* zinc-400 */
-      --ink-label: #71717a; /* zinc-500 */
-      --ink-faint: #52525b; /* zinc-600 */
-      --ink-ghost: #3f3f46; /* zinc-700 */
-      --emerald: #10b981;
-      --mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
-      --sans: "Inter", -apple-system, "Segoe UI", Arial, sans-serif;
-      color-scheme: dark;
+    .now { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: var(--gutter); align-items: stretch; }
+    .screen { display: block; background: var(--panel); border-radius: var(--radius); padding: 14px; }
+    .screen img { display: block; width: 100%; height: auto; aspect-ratio: 800 / 480; image-rendering: pixelated; border-radius: .4rem; background: #fff; }
+    .now-info { display: flex; flex-direction: column; gap: 12px; }
+    .now-label { font-size: 3rem; font-weight: 600; letter-spacing: -.045em; line-height: .95; }
+    .now-src { font-size: 1.05rem; font-weight: 500; letter-spacing: -.01em; line-height: 1.3; }
+    .now-info .btn { align-self: flex-start; margin-top: auto; text-decoration: none; }
+    .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: var(--gutter); }
+    .card { display: flex; flex-direction: column; gap: 10px; background: var(--panel); border-radius: var(--radius); padding: 12px 12px 14px; text-decoration: none; color: var(--ink); }
+    .card:hover { background: var(--panel-hover); }
+    .thumb { position: relative; width: 100%; aspect-ratio: 800 / 480; overflow: hidden; border-radius: .45rem; background: #fff; pointer-events: none; box-shadow: 0 0 0 1px var(--line-soft); }
+    .thumb iframe { position: absolute; top: 0; left: 0; width: 800px; height: 480px; border: 0; transform-origin: top left; transform: scale(var(--s, .33)); }
+    .card-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding: 0 4px; }
+    .card-name { font-size: 1.1rem; font-weight: 600; letter-spacing: -.02em; }
+    .card-file { font-family: var(--mono); font-size: 11px; color: var(--ink-soft); padding: 0 4px; }
+    @media (max-width: 1000px) {
+      .now { grid-template-columns: 1fr; }
+      .now-label { font-size: 2.4rem; }
     }
-    * { box-sizing: border-box; }
-
-    html, body { margin:0; min-height:100%; background:var(--bg); color:var(--ink-body); font-family: var(--sans); }
-    body {
-      padding: 32px 20px 60px;
-      background-image: radial-gradient(circle, rgba(255,255,255,0.05) 1px, transparent 1px);
-      background-size: 20px 20px;
-    }
-    .page { max-width: 1240px; margin: 0; }
-
-    /* ---- Topbar (wie control.html) ---- */
-    .topbar {
-      height: 48px; display: flex; align-items: center; justify-content: space-between;
-      border-bottom: 1px solid var(--line); margin-bottom: 28px; font-family: var(--mono);
-      font-size: 10px; letter-spacing: 0.05em;
-    }
-    .topbar-brand { display: flex; align-items: center; gap: 10px; }
-    .topbar-brand .dot { width: 8px; height: 8px; background: var(--ink); flex-shrink: 0; }
-    .topbar-brand .name { color: var(--ink); text-transform: uppercase; letter-spacing: 0.2em; font-weight: 500; }
-    .topbar-right { display: flex; align-items: center; gap: 16px; }
-    .topbar-item { display: flex; align-items: center; gap: 8px; color: var(--ink-label); text-transform: uppercase; }
-    .topbar-item b { color: var(--ink-dim); font-weight: 500; }
-    .topbar-divider { width: 1px; height: 16px; background: var(--line); }
-    .topbar-live { display: flex; align-items: center; gap: 8px; text-transform: uppercase; letter-spacing: 0.15em; color: var(--emerald); }
-
-    @keyframes pulse-glow { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
-    .live-dot {
-      width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0;
-      background: var(--emerald); box-shadow: 0 0 8px rgba(16,185,129,0.5);
-      animation: pulse-glow 2s ease-in-out infinite;
-    }
-
-    /* ---- Eckenklammern & Hero (wie control.html) ---- */
-    .corners { position: relative; }
-    .corner { position: absolute; width: 10px; height: 10px; border: 1px solid var(--ink-ghost); pointer-events: none; }
-    .corner-tl { top: -1px; left: -1px; border-right: none; border-bottom: none; }
-    .corner-tr { top: -1px; right: -1px; border-left: none; border-bottom: none; }
-    .corner-bl { bottom: -1px; left: -1px; border-right: none; border-top: none; }
-    .corner-br { bottom: -1px; right: -1px; border-left: none; border-top: none; }
-    @keyframes blink { 0%, 49% { opacity: 1; } 50%, 100% { opacity: 0; } }
-    .cursor-blink { animation: blink 1s step-start infinite; }
-
-    .hero {
-      border: 1px solid var(--line); background: var(--panel); padding: 32px 28px 26px;
-      margin-bottom: 24px;
-    }
-    .eyebrow { font-family: var(--mono); font-size: 10px; color: var(--ink-label); text-transform: uppercase; letter-spacing: 0.3em; margin: 0 0 10px; }
-    h1.ow-h1 { margin: 0 0 14px; font-size: clamp(2.25rem, 5vw, 3.75rem); font-weight: 300; letter-spacing: -0.05em; color: var(--ink); }
-    .desc-row { display: flex; gap: 14px; }
-    .desc-bar { width: 1px; background: var(--line); flex-shrink: 0; }
-    .desc { margin: 0; font-size: 13px; color: var(--ink-body); font-weight: 300; line-height: 1.7; max-width: 60ch; }
-
-    /* ---- Panel-Sektionen (wie control.html) ---- */
-    .ow-panel { border: 1px solid var(--line); background: var(--panel); padding: 22px 24px; margin-bottom: 22px; }
-
-    .section-label {
-      margin: 0 0 14px; font-size: 10px; font-weight: 500; letter-spacing: 0.2em;
-      text-transform: uppercase; color: var(--ink-label); display: flex; align-items: center; gap: 8px;
-      font-family: var(--mono);
-    }
-    .section-label .repo-tag {
-      font-family: var(--mono); font-size: 9px; font-weight: 400;
-      padding: 1px 6px; border: 1px solid var(--ink-ghost); text-transform: none; letter-spacing: 0;
-      color: var(--ink-faint);
-    }
-
-    .grid { display: grid; grid-template-columns: repeat(auto-fit, 268px); gap: 16px; }
-    .card { display: block; border: 1px solid var(--line); overflow: hidden; color: var(--ink-body); text-decoration: none; background: var(--panel); width: 268px; transition: border-color .15s, background-color .15s; }
-    .card:hover { border-color: var(--ink-ghost); background: rgba(255,255,255,0.03); }
-
-    .thumb-wrap { position: relative; width: 266px; height: 160px; overflow: hidden; border-bottom: 1px solid var(--line); background: #000000; pointer-events: none; }
-    .thumb-wrap iframe { position: absolute; top: 0; left: 0; width: 800px; height: 480px; border: 0; transform: scale(0.3325); transform-origin: top left; }
-    /* Für die interaktive M.A.R.V.I.N.-App (kein 800x480-Format, volle Seite) */
-    .thumb-wrap.app iframe { width: 1400px; height: 840px; transform: scale(0.19); }
-
-    .thumb.placeholder {
-      display: flex; align-items: center; justify-content: center; height: 160px;
-      color: var(--ink-faint); font-family: var(--mono); font-size: 11px;
-      text-align: center; padding: 12px; border-bottom: 1px solid var(--line);
-    }
-
-    .card-body { padding: 10px 14px 12px; }
-    .card-body .name { font-size: 15px; font-weight: 500; color: var(--ink-dim); }
-    .card-body .desc { margin-top: 3px; font-size: 11px; color: var(--ink-faint); font-family: var(--mono); word-break: break-all; }
-
-    .status { display: inline-block; margin-top: 6px; padding: 2px 6px; font-size: 9px; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; font-family: var(--mono); border: 1px solid transparent; }
-    .status.live { background: var(--ink); color: #000; }
-    .status.planned { background: transparent; color: var(--ink-faint); border-color: var(--ink-ghost); }
-
-    .bmp-card {
-      display: block; border: 1px solid var(--line); overflow: hidden;
-      max-width: 800px; background: var(--panel); text-decoration: none;
-    }
-    .bmp-img { display: block; width: 100%; height: auto; image-rendering: pixelated; }
-
-    footer.ow-footer {
-      margin-top: 8px; padding-top: 16px; border-top: 1px solid var(--line);
-      font-size: 10.5px; color: var(--ink-faint); font-family: var(--mono); line-height: 1.9;
-    }
-    footer.ow-footer div::before { content: "> "; color: var(--ink-ghost); }
-    footer.ow-footer a { color: var(--ink-label); }
   </style>
 </head>
-
 <body>
-  <main class="page">
-    <div class="topbar">
-      <div class="topbar-brand">
-        <span class="dot"></span>
-        <span class="name">R.U.D.I. Übersicht</span>
-      </div>
-      <div class="topbar-right">
-        <span class="topbar-item">Seiten: <b id="pageCount">&ndash;</b></span>
-        <span class="topbar-divider"></span>
-        <span class="topbar-live"><span class="live-dot"></span>Live</span>
-      </div>
-    </div>
-
-    <section class="hero corners">
-      <span class="corner corner-tl"></span><span class="corner corner-tr"></span>
-      <span class="corner corner-bl"></span><span class="corner corner-br"></span>
-
-      <p class="eyebrow">Kanal-Verzeichnis</p>
-      <h1 class="ow-h1">R.U.D.I.<span class="cursor-blink" style="color:var(--ink-ghost);">_</span></h1>
-      <div class="desc-row">
-        <div class="desc-bar"></div>
-        <p class="desc">Radar, Updates, Display &ndash; Infotafel. Live-Verzeichnis aller registrierten Seiten, direkt aus der Channel-Registry im rudi-Worker.</p>
-      </div>
-    </section>
-
-    <!-- Wird per JS aus der Channel-Registry im rudi-Worker befüllt --
-         neue Seiten über control.html registrieren, tauchen automatisch
-         hier auf, kein Bearbeiten dieser Datei mehr nötig. -->
-    <div id="channelSections">
-      <section class="ow-panel"><p class="section-label">L&auml;dt&hellip;</p></section>
-    </div>
-
-    <!-- ============ Aktuell auf dem Display ============ -->
-    <section class="ow-panel">
-      <p class="section-label">Aktuell auf dem Display <span class="repo-tag">screen.bmp</span></p>
-      <a class="bmp-card" href="screen.bmp" target="_blank" rel="noopener">
-        <img class="bmp-img" id="bmpImg" src="screen.bmp" alt="Aktuelles E-Ink-Display-Bild" />
+  <header class="site-header">
+    <div class="hs-grid">
+      <a class="brand" href="desktop.html">
+        <div class="brand-row">
+          <svg viewBox="0 0 56 26" aria-hidden="true">
+            <rect x="0" y="0" width="26" height="26" rx="5" fill="#000"/><circle cx="13" cy="13" r="7.5" fill="#fff"/>
+            <rect x="30" y="0" width="26" height="26" rx="5" fill="#000"/><path d="M36 20 L43 5 L50 20 L43 16.5 Z" fill="#fff"/>
+          </svg>
+          <span class="brand-name">R.U.D.I.</span>
+        </div>
+        <div class="caption"><span>Grassau</span> <span id="headClock">–</span></div>
       </a>
+      <nav class="head-col">
+        <span class="tiny">Dashboard</span>
+        <a class="nav-item" href="desktop.html">Desktop</a>
+      </nav>
+      <nav class="head-col">
+        <span class="tiny">E-Ink-Display</span>
+        <a class="nav-item active" href="index.html">Kanäle</a>
+        <a class="nav-item" href="control.html">Steuerung</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="main">
+    <div class="page-head">
+      <div class="entry-title"><span class="spaced">Kanäle</span><span class="caption" id="pageCount">–</span></div>
+      <div class="intro">
+        <div class="c4"><h1 class="t-head">E-Ink-Kanäle</h1><p class="t-sub">Was das Display zeigen kann</p></div>
+        <div class="c5 caption"><p>Alle Seiten aus der Kanal-Liste im Worker mit Live-Vorschau. Antippen öffnet die Seite. Was wann läuft, legst du in der Steuerung fest.</p></div>
+        <div class="push caption"><p id="stamp">Stand: lädt…</p></div>
+      </div>
+    </div>
+
+    <section class="panel" style="margin-top:0;">
+      <p class="panel-label"><span>Jetzt auf dem Display</span><span class="note">screen.bmp · wird beim Screenshot-Lauf erneuert</span></p>
+      <div class="now">
+        <a class="screen" href="screen.bmp" target="_blank" rel="noopener"><img id="bmpImg" src="screen.bmp" alt="Aktuelles Bild des E-Ink-Displays" /></a>
+        <div class="tile now-info">
+          <span id="nowStatus" class="st"><i></i>lädt…</span>
+          <div class="now-label" id="nowLabel">–</div>
+          <div class="now-src" id="nowSource">&nbsp;</div>
+          <a class="btn primary" href="control.html">Zur Steuerung</a>
+        </div>
+      </div>
     </section>
 
-    <footer class="ow-footer">
-      <div>Karten mit externem Link (nicht-R.U.D.I.-Kategorien) &ouml;ffnen in neuem Tab und laufen im jeweils urspr&uuml;nglichen Repo &ndash; hier nur per iframe live eingebettet, kein Datei-Duplikat.</div>
-      <div>Neue Seiten &uuml;ber <a href="control.html">control.html</a> registrieren, sie tauchen dann automatisch hier auf.</div>
-      <div>F&uuml;r den E-Ink-Screenshot-Workflow z&auml;hlt weiterhin die Routing-Logik im rudi-Worker, nicht diese &Uuml;bersichtsseite.</div>
+    <div id="channelSections"><section class="panel"><div class="empty-note">Lädt…</div></section></div>
+
+    <footer class="footer-note">
+      <div>Kanal-Liste und Zeitplan liegen im R.U.D.I.-Worker. Neue Seiten registrierst du in der <a href="control.html">Steuerung</a>.</div>
+      <div>Für das E-Ink-Bild zählt die Routing-Logik im Worker, nicht diese Übersicht.</div>
     </footer>
   </main>
 
   <script>
     "use strict";
-
     const WORKER = "https://rudi.marvinradar.workers.dev";
+    const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    let current = null;
 
-    function cardHtml(c) {
-      const isExternal = /^https?:\/\//i.test(c.file);
-      const target = isExternal ? ` target="_blank" rel="noopener"` : "";
-      const wrapClass = c.isApp ? "thumb-wrap app" : "thumb-wrap";
-      const statusText = isExternal ? "Live &middot; extern" : "Live";
-
-      return `
-        <a class="card" href="${c.file}"${target}>
-          <div class="${wrapClass}"><iframe src="${c.file}" tabindex="-1"></iframe></div>
-          <div class="card-body">
-            <div class="name">${c.name}</div>
-            <div class="desc">${c.file}</div>
-            <span class="status live">${statusText}</span>
-          </div>
-        </a>
-      `;
+    function clock() {
+      document.getElementById("headClock").textContent = new Date().toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" });
     }
 
-    async function loadChannels() {
-      const container = document.getElementById("channelSections");
+    // Vorschauen: 800×480-Seiten passend in die Kachel skalieren
+    const ro = new ResizeObserver((entries) => entries.forEach((e) => e.target.style.setProperty("--s", (e.contentRect.width / 800).toFixed(4))));
+
+    function cardHtml(c) {
+      const external = /^https?:\/\//i.test(c.file);
+      const isNow = current && current.url && current.url.split("/").pop() === c.file.split("/").pop();
+      return `<a class="card" href="${esc(c.file)}"${external ? ' target="_blank" rel="noopener"' : ""}>
+          <div class="thumb"><iframe src="${esc(c.file)}" tabindex="-1" loading="lazy" title="${esc(c.name)}"></iframe></div>
+          <div class="card-head"><span class="card-name">${esc(c.name)}</span>${isNow ? '<span class="st good"><i></i>läuft</span>' : external ? '<span class="st"><i></i>extern</span>' : ""}</div>
+          <div class="card-file">${esc(c.file)}</div>
+        </a>`;
+    }
+
+    async function loadNow() {
+      const status = document.getElementById("nowStatus");
       try {
-        const res = await fetch(`${WORKER}/channels`, { cache: "no-store" });
-        const channels = await res.json();
-
-        if (!Array.isArray(channels)) {
-          const detail = channels && channels.error ? channels.error : "unerwartetes Format";
-          throw new Error(`/channels lieferte kein Array (${detail}) -- läuft im Worker der neueste Code mit /channels-Endpunkt?`);
+        const res = await fetch(`${WORKER}/route?display=display1`, { cache: "no-store" });
+        current = await res.json();
+        if (current.sleeping) {
+          status.className = "st"; status.innerHTML = "<i></i>Nachtmodus";
+          document.getElementById("nowLabel").textContent = "Pause";
+          document.getElementById("nowSource").textContent = "Das Display wird im Nachtmodus nicht aktualisiert.";
+          return;
         }
-
-        // Nach category gruppieren, Reihenfolge des ersten Auftretens
-        const groups = new Map();
-        channels.forEach((c) => {
-          const cat = c.category || "Sonstiges";
-          if (!groups.has(cat)) groups.set(cat, []);
-          groups.get(cat).push(c);
-        });
-
-        container.innerHTML = Array.from(groups.entries()).map(([cat, items]) => `
-          <section class="ow-panel">
-            <p class="section-label">${cat} <span class="repo-tag">${items.length} Seite${items.length === 1 ? "" : "n"}</span></p>
-            <div class="grid">${items.map(cardHtml).join("")}</div>
-          </section>
-        `).join("");
-
-        const pageCount = document.getElementById("pageCount");
-        if (pageCount) pageCount.textContent = channels.length;
-      } catch (error) {
-        container.innerHTML = `<section class="ow-panel"><p class="section-label">Registry nicht erreichbar</p><p style="font-family:'JetBrains Mono',monospace; font-size:11px; color:var(--ink-faint);">${error.message}</p></section>`;
+        status.className = current.source === "override" ? "st warn" : "st good";
+        status.innerHTML = `<i></i>${current.source === "override" ? "heute fest gewählt" : "nach Zeitplan"}`;
+        document.getElementById("nowLabel").textContent = current.label || current.url || "–";
+        document.getElementById("nowSource").textContent =
+          current.source === "rotation" ? `${current.monthName || ""}: wechselt zwischen ${(current.rotation || []).join(", ")}`
+          : current.source === "override" ? "Gilt bis Mitternacht, danach wieder der Zeitplan."
+          : current.source === "fallback" ? "Kein Zeitplan für diesen Monat, deshalb Wetter."
+          : "";
+      } catch (e) {
+        status.className = "st bad"; status.innerHTML = "<i></i>Worker nicht erreichbar";
       }
     }
 
-    loadChannels();
+    async function loadChannels() {
+      const box = document.getElementById("channelSections");
+      try {
+        const res = await fetch(`${WORKER}/channels`, { cache: "no-store" });
+        const channels = await res.json();
+        if (!Array.isArray(channels)) throw new Error(channels && channels.error ? channels.error : "unerwartetes Format");
+        const groups = new Map();
+        channels.forEach((c) => { const g = c.category || "Sonstiges"; if (!groups.has(g)) groups.set(g, []); groups.get(g).push(c); });
+        box.innerHTML = [...groups.entries()].map(([g, items]) => `
+          <section class="panel">
+            <p class="panel-label"><span>${esc(g)}</span><span class="note">${items.length} Seite${items.length === 1 ? "" : "n"}</span></p>
+            <div class="cards">${items.map(cardHtml).join("")}</div>
+          </section>`).join("");
+        box.querySelectorAll(".thumb").forEach((t) => ro.observe(t));
+        document.getElementById("pageCount").textContent = `${channels.length} Seiten`;
+      } catch (e) {
+        box.innerHTML = `<section class="panel"><p class="panel-label">Kanal-Liste nicht erreichbar</p><p class="note-line">${esc(e.message)}</p></section>`;
+      }
+      document.getElementById("stamp").textContent = `Stand: ${new Date().toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" })} Uhr`;
+    }
+
+    clock(); setInterval(clock, 30000);
+    document.getElementById("bmpImg").src = `screen.bmp?t=${Math.floor(Date.now() / 60000)}`;
+    loadNow().then(loadChannels);
   </script>
 </body>
 </html>

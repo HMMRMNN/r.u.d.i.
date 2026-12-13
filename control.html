@@ -1,382 +1,180 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="de">
 <head>
-  <meta charset="utf-8" />
+  <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <meta name="theme-color" content="#000000" />
+  <meta name="theme-color" content="#ffffff" />
   <title>R.U.D.I. – Steuerung</title>
   <link rel="icon" href="favicon.ico" sizes="32x32" />
   <link rel="icon" href="favicon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="apple-touch-icon.png" />
-
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link
-    href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap"
-    rel="stylesheet"
-  />
-
+  <link rel="stylesheet" href="hs.css" />
+  <!-- Steuerung des E-Ink-Displays im Design der Desktop-Seite (hs.css).
+       Gleiche Worker-Endpunkte wie bisher: /displays, /channels,
+       /route, /route/override, /route/schedule, /refresh. -->
   <style>
-    /* ---------------------------------------------------------------
-       Design-System 1:1 nach https://www.thelobbynews.com/overwatch
-       übernommen: Zinc-Dunkelpalette, Mono-Terminal-Labels, scharfe
-       (nicht abgerundete) Kästen mit HUD-Eckenklammern, Dot-Grid-
-       Hintergrund, blinkender Cursor, roter/grüner Live-Punkt. Die
-       exakten Werte der dortigen --ow-panel-bg-*-Variablen standen nur
-       als Referenz im HTML, nicht als Zahl -- hier innerhalb derselben
-       Zinc-Palette nachgebaut.
-    --------------------------------------------------------------- */
-    :root {
-      --bg: #000000;
-      --panel: #0a0a0b;
-      --panel-soft: #0d0d0f;
-      --line: #27272a;      /* zinc-800 */
-      --line-soft: #18181b; /* zinc-900 */
-      --ink: #ffffff;
-      --ink-dim: #d4d4d8;   /* zinc-300 */
-      --ink-body: #a1a1aa;  /* zinc-400 */
-      --ink-label: #71717a; /* zinc-500 */
-      --ink-faint: #52525b; /* zinc-600 */
-      --ink-ghost: #3f3f46; /* zinc-700 */
-      --cta: #f4f4f5;       /* zinc-100 */
-      --red: #ef4444;
-      --emerald: #10b981;
-      --mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
-      --sans: "Inter", -apple-system, "Segoe UI", Arial, sans-serif;
-      /* Ohne das rendert der Browser native Bedienelemente (Scrollbar-Pfeile,
-         Zahlen-Spinner) in seinem hellen Standard-Theme -- helle Box mit
-         kaum sichtbarem weißem Pfeil auf dem dunklen Panel-Hintergrund. */
-      color-scheme: dark;
+    .now { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: var(--gutter); align-items: stretch; }
+    .screen { display: block; background: var(--panel); border-radius: var(--radius); padding: 14px; }
+    .screen img { display: block; width: 100%; height: auto; aspect-ratio: 800 / 480; image-rendering: pixelated; border-radius: .4rem; background: #fff; }
+    .now-info { display: flex; flex-direction: column; gap: 12px; }
+    .now-label { font-size: 3rem; font-weight: 600; letter-spacing: -.045em; line-height: .95; }
+    .now-src { font-size: 1.05rem; font-weight: 500; letter-spacing: -.01em; line-height: 1.3; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .now-info .row:last-child { margin-top: auto; }
+    .channels { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: var(--gutter); }
+    .ch { all: unset; box-sizing: border-box; cursor: pointer; background: var(--panel); border-radius: var(--radius); padding: 16px 18px; display: flex; flex-direction: column; gap: 6px; min-height: 5.5rem; }
+    .ch:hover { background: var(--panel-hover); }
+    .ch.active { background: var(--ink); color: var(--accent-ink); }
+    .ch .name { font-size: 1.1rem; font-weight: 600; letter-spacing: -.02em; }
+    .ch .file { font-family: var(--mono); font-size: 11px; color: var(--ink-soft); }
+    .ch.active .file { color: #bdbdbd; }
+    .ch .tag { margin-top: auto; font-family: var(--mono); font-size: 10px; letter-spacing: .05em; text-transform: uppercase; }
+    .tbl-wrap { overflow-x: auto; }
+    .month-grid th { text-align: center; white-space: nowrap; }
+    .month-grid th:first-child, .month-grid td:first-child { text-align: left; font-family: var(--mono); font-size: 11px; text-transform: uppercase; }
+    .month-grid td { text-align: center; padding: 6px 8px; }
+    .month-grid tr.this-month td { background: var(--panel); }
+    .month-grid input { width: 18px; height: 18px; accent-color: #000; cursor: pointer; }
+    .settings { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--gutter); margin-top: 18px; }
+    .settings .tile { display: flex; flex-direction: column; gap: 10px; }
+    .settings .tile .lbl { font-family: var(--mono); font-size: 11px; letter-spacing: .05em; text-transform: uppercase; }
+    .settings .big { font-size: 2rem; font-weight: 600; letter-spacing: -.035em; line-height: 1; }
+    .settings input[type="range"] { width: 100%; accent-color: #000; }
+    .settings .inline { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; }
+    .settings .inline .field input { width: 70px; }
+    .check { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; }
+    .check input { width: 18px; height: 18px; accent-color: #000; }
+    .manage { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--gutter); }
+    .manage .table td:last-child { text-align: right; }
+    .log { font-family: var(--mono); font-size: 12px; line-height: 1.7; }
+    .log div { border-bottom: 1px solid var(--line-soft); padding: 2px 0; }
+    .log .ready { font-weight: 600; }
+    @media (max-width: 1000px) {
+      .now, .manage { grid-template-columns: 1fr; }
+      .settings { grid-template-columns: 1fr; }
+      .now-label { font-size: 2.4rem; }
     }
-    * { box-sizing: border-box; }
-    html, body { margin: 0; min-height: 100%; }
-    body {
-      background-color: var(--bg);
-      background-image: radial-gradient(circle, rgba(255,255,255,0.05) 1px, transparent 1px);
-      background-size: 20px 20px;
-      color: var(--ink-body);
-      font-family: var(--sans);
-      font-weight: 400;
-    }
-    .mono { font-family: var(--mono); }
-    body { padding: 0 0 60px; }
-    .page { max-width: 1240px; margin: 0; padding: 0 20px; }
-
-    @keyframes blink { 0%, 49% { opacity: 1; } 50%, 100% { opacity: 0; } }
-    .cursor-blink { animation: blink 1s step-start infinite; }
-
-    @keyframes pulse-glow { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
-    .live-dot {
-      width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0;
-      background: var(--red); box-shadow: 0 0 8px rgba(239,68,68,0.6);
-      animation: pulse-glow 2s ease-in-out infinite;
-    }
-    .live-dot.calm { background: var(--emerald); box-shadow: 0 0 8px rgba(16,185,129,0.5); animation: none; }
-    .live-dot.off { background: var(--ink-ghost); box-shadow: none; animation: none; }
-
-    /* Eckenklammern: vier kleine L-Winkel in den Ecken eines
-       position:relative-Containers -- das HUD-Signature-Element. */
-    .corners { position: relative; }
-    .corner { position: absolute; width: 10px; height: 10px; border: 1px solid var(--ink-ghost); pointer-events: none; }
-    .corner-tl { top: -1px; left: -1px; border-right: none; border-bottom: none; }
-    .corner-tr { top: -1px; right: -1px; border-left: none; border-bottom: none; }
-    .corner-bl { bottom: -1px; left: -1px; border-right: none; border-top: none; }
-    .corner-br { bottom: -1px; right: -1px; border-left: none; border-top: none; }
-
-    /* ---- Topbar ---- */
-    .topbar {
-      height: 48px; display: flex; align-items: center; justify-content: space-between;
-      border-bottom: 1px solid var(--line); margin-bottom: 28px; font-family: var(--mono);
-      font-size: 10px; letter-spacing: 0.05em;
-    }
-    .topbar-brand { display: flex; align-items: center; gap: 10px; }
-    .topbar-brand .dot { width: 8px; height: 8px; background: var(--ink); flex-shrink: 0; }
-    .topbar-brand .name { color: var(--ink); text-transform: uppercase; letter-spacing: 0.2em; font-weight: 500; }
-    .topbar-right { display: flex; align-items: center; gap: 16px; }
-    .topbar-item { display: flex; align-items: center; gap: 8px; color: var(--ink-label); text-transform: uppercase; }
-    .topbar-item b { color: var(--ink-dim); font-weight: 500; }
-    .topbar-divider { width: 1px; height: 16px; background: var(--line); }
-    .topbar-live { display: flex; align-items: center; gap: 8px; text-transform: uppercase; letter-spacing: 0.15em; color: var(--red); }
-    .topbar-live.calm { color: var(--emerald); }
-    .topbar-live.off { color: var(--ink-faint); }
-
-    /* ---- Hero-Panel ---- */
-    .hero {
-      border: 1px solid var(--line); background: var(--panel-soft); padding: 32px 28px 26px;
-      margin-bottom: 24px;
-    }
-    .eyebrow { font-family: var(--mono); font-size: 10px; color: var(--ink-label); text-transform: uppercase; letter-spacing: 0.3em; margin: 0 0 10px; }
-    h1.ow-h1 { margin: 0 0 14px; font-size: clamp(2.25rem, 5vw, 3.75rem); font-weight: 300; letter-spacing: -0.05em; color: var(--ink); }
-    .desc-row { display: flex; gap: 14px; margin-bottom: 26px; }
-    .desc-bar { width: 1px; background: var(--line); flex-shrink: 0; }
-    .desc { margin: 0; font-size: 13px; color: var(--ink-body); font-weight: 300; line-height: 1.7; max-width: 60ch; }
-
-    /* ---- System-Log (Terminal-Box, wie in den Sub-Seiten von thelobbynews.com/overwatch) ---- */
-    .term-box {
-      border: 1px solid var(--line); background: #000000; padding: 12px 14px;
-      font-family: var(--mono); font-size: 10px; line-height: 1.9; color: var(--ink-faint);
-      max-height: 128px; overflow-y: auto;
-    }
-    .term-box .line { white-space: pre-wrap; word-break: break-word; }
-    .term-box .line.ready { color: var(--emerald); }
-    .term-cursor { display: inline-block; width: 6px; height: 11px; background: var(--emerald); vertical-align: middle; margin-left: 2px; }
-
-    .current-box { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; border-top: 1px solid var(--line); padding-top: 22px; }
-    .current-box .lbl { font-family: var(--mono); font-size: 9px; font-weight: 500; letter-spacing: 0.2em; text-transform: uppercase; color: var(--ink-label); }
-    .current-box .val { font-size: 20px; font-weight: 400; color: var(--ink); margin-top: 6px; }
-    .current-box .src { font-family: var(--mono); font-size: 10px; color: var(--ink-faint); margin-top: 4px; }
-    .clear-btn {
-      font-family: var(--mono); font-size: 10px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.1em;
-      padding: 9px 16px; border: 1px solid var(--line); background: transparent; color: var(--ink-dim);
-      cursor: pointer; transition: border-color .15s, color .15s;
-    }
-    .clear-btn:hover { border-color: var(--ink-ghost); color: var(--ink); }
-    .clear-btn:disabled { opacity: 0.35; cursor: default; }
-
-    /* ---- Panel-Sektionen ---- */
-    .ow-panel { border: 1px solid var(--line); background: var(--panel); padding: 22px 24px; margin-bottom: 22px; }
-    .section-label { margin: 0 0 14px; font-family: var(--mono); font-size: 10px; font-weight: 500; letter-spacing: 0.2em; text-transform: uppercase; color: var(--ink-label); }
-    .section-label .note { font-family: var(--sans); font-weight: 300; text-transform: none; letter-spacing: normal; color: var(--ink-faint); font-size: 12px; }
-
-    /* ---- Formulare ---- */
-    .add-form { margin-bottom: 18px; }
-    .add-form summary {
-      cursor: pointer; font-size: 10px; font-weight: 500; color: var(--ink-label);
-      font-family: var(--mono); text-transform: uppercase; letter-spacing: 0.1em; padding: 6px 0;
-    }
-    .add-form summary:hover { color: var(--ink-dim); }
-    .add-form-body { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
-    .add-form-body input:not([type="checkbox"]):not([type="radio"]) {
-      flex: 1 1 200px; padding: 10px 12px; border: 1px solid var(--line); background: #000;
-      font-family: var(--sans); font-size: 13px; color: var(--ink);
-    }
-    .add-form-body input::placeholder { color: var(--ink-faint); }
-    .add-form-body input[type="checkbox"], .add-form-body input[type="radio"] {
-      width: 16px; height: 16px; flex: none; margin: 0; accent-color: var(--ink);
-    }
-    .add-form-body button {
-      padding: 10px 20px; border: 1px solid var(--cta); background: var(--cta);
-      color: #000; font-weight: 700; font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em;
-      cursor: pointer; font-family: var(--mono);
-    }
-    .add-form-body button:hover { background: #fff; border-color: #fff; }
-
-    /* ---- Kanal-Grid ---- */
-    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; }
-    .channel-btn {
-      display: block; width: 100%; text-align: left; padding: 14px 16px; border: 1px solid var(--line);
-      background: rgba(255,255,255,0.02); cursor: pointer; font-family: var(--sans); color: var(--ink-dim);
-      position: relative; transition: border-color .15s, background-color .15s;
-    }
-    .channel-btn:hover { border-color: var(--ink-ghost); background: rgba(255,255,255,0.05); }
-    .channel-btn.active { background: var(--ink); color: #000; border-color: var(--ink); }
-    .channel-btn .name { font-size: 14px; font-weight: 500; padding-right: 20px; }
-    .channel-btn .file { font-size: 10px; font-family: var(--mono); color: var(--ink-faint); margin-top: 5px; }
-    .channel-btn.active .file { color: rgba(0,0,0,0.55); }
-    .channel-remove {
-      position: absolute; top: 8px; right: 8px; width: 20px; height: 20px;
-      border: 1px solid currentColor; border-radius: 50%; background: transparent;
-      color: inherit; font-size: 12px; line-height: 1; cursor: pointer;
-      display: flex; align-items: center; justify-content: center; opacity: 0.5;
-    }
-    .channel-remove:hover { opacity: 1; }
-
-    /* ---- Tabellen ---- */
-    .schedule-table { width: 100%; border-collapse: collapse; font-family: var(--mono); font-size: 11.5px; margin-bottom: 20px; }
-    .schedule-table th, .schedule-table td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--line-soft); color: var(--ink-body); }
-    .schedule-table th { font-size: 9px; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-label); border-bottom: 1px solid var(--line); }
-
-    .month-grid { width: 100%; border-collapse: collapse; font-family: var(--mono); font-size: 11.5px; min-width: 480px; }
-    .month-grid th, .month-grid td { padding: 8px 10px; border-bottom: 1px solid var(--line-soft); text-align: left; color: var(--ink-body); }
-    .month-grid th { font-size: 9px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.06em; text-align: left; color: var(--ink-label); border-bottom: 1px solid var(--line); }
-    .month-grid th:first-child, .month-grid td:first-child { font-weight: 500; color: var(--ink-dim); white-space: nowrap; }
-    .month-grid tr:hover { background: rgba(255,255,255,0.03); }
-    .month-grid input[type="checkbox"] { width: 15px; height: 15px; cursor: pointer; accent-color: var(--ink); }
-
-    /* ---- Toast ---- */
-    .toast {
-      position: fixed; bottom: 24px; left: 24px; transform: translateY(20px);
-      background: #000; color: var(--ink); border: 1px solid var(--line); padding: 11px 20px;
-      font-family: var(--mono); font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em;
-      opacity: 0; transition: all 0.25s ease; pointer-events: none;
-    }
-    .toast.show { opacity: 1; transform: translateY(0); }
-
-    /* ---- Display-Tabs ---- */
-    .display-tabs { display: flex; gap: 8px; margin-bottom: 20px; flex-wrap: wrap; }
-    .display-tab {
-      padding: 8px 16px; border: 1px solid var(--line); background: transparent;
-      font-family: var(--mono); font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em;
-      cursor: pointer; color: var(--ink-body);
-    }
-    .display-tab.active { background: var(--ink); color: #000; border-color: var(--ink); }
-    .display-tab.add-tab { border-style: dashed; color: var(--ink-faint); }
-    .display-tab:hover:not(.active) { border-color: var(--ink-ghost); color: var(--ink-dim); }
-
-    /* ---- Nachtmodus-Box ---- */
-    .night-box { border: 1px solid var(--line); padding: 16px 18px; display: flex; align-items: center; gap: 22px; flex-wrap: wrap; }
-    .night-box label { font-size: 13px; display: flex; align-items: center; gap: 8px; color: var(--ink-body); }
-    .night-box label.strong { font-weight: 500; color: var(--ink-dim); }
-    .night-box input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--ink); }
-    .night-box input[type="number"] {
-      width: 54px; padding: 5px 7px; border: 1px solid var(--line); background: #000; color: var(--ink);
-      font-family: var(--mono); border-radius: 0;
-    }
-    .night-box .hint { font-size: 11px; color: var(--ink-faint); }
-
-    input[type="range"] { accent-color: var(--ink); }
-
-    .cta-btn {
-      display: inline-block; padding: 14px 26px; border: 1px solid var(--cta); background: var(--cta);
-      color: #000; font-family: var(--mono); font-weight: 700; font-size: 12px; text-transform: uppercase;
-      letter-spacing: 0.1em; cursor: pointer; position: relative;
-    }
-    .cta-btn:hover { background: #fff; border-color: #fff; }
-
-    .bmp-frame {
-      display: block; border: 1px solid var(--line); overflow: hidden; text-decoration: none; position: relative;
-      background: var(--panel);
-    }
-    .bmp-tag {
-      font-family: var(--mono); font-size: 9px; font-weight: 400; padding: 2px 7px; border: 1px solid var(--ink-ghost);
-      border-radius: 0; text-transform: none; color: var(--ink-label);
-    }
-
-    footer.ow-footer {
-      margin-top: 8px; padding-top: 16px; border-top: 1px solid var(--line);
-      font-size: 10.5px; color: var(--ink-faint); font-family: var(--mono); line-height: 1.9;
-    }
-    footer.ow-footer div::before { content: "> "; color: var(--ink-ghost); }
   </style>
 </head>
-
 <body>
-  <main class="page">
-    <div class="topbar">
-      <div class="topbar-brand">
-        <span class="dot"></span>
-        <span class="name">R.U.D.I. Control</span>
-      </div>
-      <div class="topbar-right">
-        <span class="topbar-item">Displays: <b id="displayCount">1</b></span>
-        <span class="topbar-divider"></span>
-        <span class="topbar-live" id="liveStatus"><span class="live-dot" id="liveDot"></span><span id="liveText">Lädt&hellip;</span></span>
+  <header class="site-header">
+    <div class="hs-grid">
+      <a class="brand" href="desktop.html">
+        <div class="brand-row">
+          <svg viewBox="0 0 56 26" aria-hidden="true">
+            <rect x="0" y="0" width="26" height="26" rx="5" fill="#000"/><circle cx="13" cy="13" r="7.5" fill="#fff"/>
+            <rect x="30" y="0" width="26" height="26" rx="5" fill="#000"/><path d="M36 20 L43 5 L50 20 L43 16.5 Z" fill="#fff"/>
+          </svg>
+          <span class="brand-name">R.U.D.I.</span>
+        </div>
+        <div class="caption"><span>Grassau</span> <span id="headClock">–</span></div>
+      </a>
+      <nav class="head-col">
+        <span class="tiny">Dashboard</span>
+        <a class="nav-item" href="desktop.html">Desktop</a>
+      </nav>
+      <nav class="head-col">
+        <span class="tiny">E-Ink-Display</span>
+        <a class="nav-item" href="index.html">Kanäle</a>
+        <a class="nav-item active" href="control.html">Steuerung</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="main">
+    <div class="page-head">
+      <div class="entry-title"><span class="spaced">Steuerung</span><span class="caption">Displays: <span id="displayCount">1</span></span></div>
+      <div class="intro">
+        <div class="c4"><h1 class="t-head">Steuerung</h1><p class="t-sub">E-Ink-Display</p></div>
+        <div class="c5 caption"><p>Heute eine Seite fest wählen oder den Monats-Zeitplan pflegen. Änderungen greifen beim nächsten Screenshot-Lauf, nicht sofort auf dem Display.</p></div>
+        <div class="push caption"><span id="liveStatus" class="st"><i id="liveDot"></i><span id="liveText">Lädt…</span></span></div>
       </div>
     </div>
 
-    <section class="hero corners">
-      <span class="corner corner-tl"></span><span class="corner corner-tr"></span>
-      <span class="corner corner-bl"></span><span class="corner corner-br"></span>
-
-      <p class="eyebrow">Display-Steuerung</p>
-      <h1 class="ow-h1">R.U.D.I.<span class="cursor-blink" style="color:var(--ink-ghost);">_</span></h1>
-      <div class="desc-row">
-        <div class="desc-bar"></div>
-        <p class="desc">Manuelle Auswahl &amp; Jahres-Zeitplan für alle angebundenen E-Ink-Displays. Änderungen greifen beim nächsten Screenshot-Lauf.</p>
+    <!-- ============ Jetzt auf dem Display ============ -->
+    <section class="panel" style="margin-top:0;">
+      <p class="panel-label"><span>Jetzt auf dem Display</span><span class="note">Bild vom letzten Screenshot-Lauf</span></p>
+      <div class="now">
+        <a id="bmpLink" class="screen" href="screen.bmp" target="_blank" rel="noopener">
+          <img id="bmpImg" src="screen.bmp" alt="Aktuelles Bild des E-Ink-Displays" />
+        </a>
+        <div class="tile now-info">
+          <div class="row" id="displayTabs"></div>
+          <div class="now-label" id="currentLabel">Lädt…</div>
+          <div class="now-src" id="currentSource">&nbsp;</div>
+          <div class="row">
+            <button class="btn primary" id="refreshBtn">Jetzt aktualisieren</button>
+            <button class="btn" id="clearBtn" disabled>Feste Wahl aufheben</button>
+          </div>
+        </div>
       </div>
+    </section>
 
-      <div class="display-tabs" id="displayTabs"></div>
+    <!-- ============ Heute fest wählen ============ -->
+    <section class="panel">
+      <p class="panel-label"><span>Heute fest wählen</span><span class="note">gilt bis Mitternacht, danach wieder der Zeitplan</span></p>
+      <div class="channels" id="channelGrid"><div class="empty-note">Lädt…</div></div>
+    </section>
 
-      <div class="current-box">
+    <!-- ============ Zeitplan ============ -->
+    <section class="panel">
+      <p class="panel-label"><span>Monats-Zeitplan</span><span class="note">angehakt = die Seite wechselt in diesem Monat mit</span></p>
+      <div class="tbl-wrap" id="monthlyScheduleGrid"><div class="empty-note">Lädt…</div></div>
+      <div class="settings">
+        <div class="tile">
+          <span class="lbl">Wechsel alle</span>
+          <span class="big" id="rotationMinutesValue">15 Minuten</span>
+          <input type="range" id="rotationMinutesInput" min="1" max="120" />
+        </div>
+        <div class="tile">
+          <span class="lbl">Nachtmodus</span>
+          <label class="check"><input type="checkbox" id="nightModeEnabled" /> aktiv – pausiert die Aktualisierung</label>
+          <div class="inline">
+            <label class="field">von (Uhr)<input type="number" id="nightModeStart" min="0" max="23" /></label>
+            <label class="field">bis (Uhr)<input type="number" id="nightModeEnd" min="0" max="23" /></label>
+          </div>
+          <span class="note-line">Berlin-Zeit, darf über Mitternacht gehen (z. B. 23 bis 7).</span>
+        </div>
+        <div class="tile">
+          <span class="lbl">Speichern</span>
+          <span class="note-line">Speichert Zeitplan, Wechsel-Intervall und Nachtmodus zusammen.</span>
+          <button class="btn primary" id="saveScheduleBtn" style="align-self:flex-start; margin-top:auto;">Zeitplan speichern</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ Seiten verwalten ============ -->
+    <section class="panel">
+      <p class="panel-label"><span>Seiten verwalten</span><span class="note">Kanal-Liste im Worker</span></p>
+      <div class="manage">
         <div>
-          <div class="lbl">Wird gerade angezeigt</div>
-          <div class="val" id="currentLabel">Lädt&hellip;</div>
-          <div class="src" id="currentSource">&ndash;</div>
+          <table class="table"><thead><tr><th>Seite</th><th>Datei</th><th></th></tr></thead><tbody id="manageList"></tbody></table>
         </div>
-        <div style="display:flex; gap:8px;">
-          <button class="clear-btn" id="refreshBtn">Jetzt aktualisieren</button>
-          <button class="clear-btn" id="clearBtn" disabled>Override aufheben</button>
+        <div class="tile" style="display:flex; flex-direction:column; gap:12px;">
+          <span class="caption">Neue Seite registrieren</span>
+          <label class="field">Name<input type="text" id="newName" placeholder="z. B. Schneehöhen" /></label>
+          <label class="field">Datei oder URL<input type="text" id="newFile" placeholder="z. B. snow.html" /></label>
+          <button class="btn primary" id="addBtn" style="align-self:flex-start;">Hinzufügen</button>
+          <details style="margin-top:8px;">
+            <summary>Liste zurücksetzen</summary>
+            <p class="note-line">Setzt die Liste auf den Grundbestand zurück. Eigene, von Hand hinzugefügte Seiten gehen dabei verloren.</p>
+            <button class="btn danger" id="resetBtn">Liste zurücksetzen</button>
+          </details>
         </div>
       </div>
     </section>
 
-    <section class="ow-panel">
-      <p class="section-label">Heute manuell festlegen</p>
-      <div class="grid" id="channelGrid"></div>
-
-      <details class="add-form" style="margin-top:18px;">
-        <summary>+ Neue Seite registrieren</summary>
-        <div class="add-form-body">
-          <input type="text" id="newName" placeholder="Name (z.B. Schneehöhen)" />
-          <input type="text" id="newFile" placeholder="Datei/URL (z.B. snow.html)" />
-          <button id="addBtn">Hinzufügen</button>
-        </div>
-      </details>
-
-      <details class="add-form">
-        <summary>&#9888; Liste zur&uuml;cksetzen (r&auml;umt Karteileichen auf)</summary>
-        <div class="add-form-body">
-          <p style="font-size:12px; color:var(--ink-faint); margin:0 0 10px; flex-basis:100%;">
-            Setzt die Liste auf den aktuellen Grundbestand zur&uuml;ck (Wetter, Gleitschirm, Schnee, Flugradar).
-            Eigene manuell hinzugef&uuml;gte Seiten gehen dabei verloren.
-          </p>
-          <button id="resetBtn" style="background:var(--red); border-color:var(--red); color:#fff;">Registry zur&uuml;cksetzen</button>
-        </div>
-      </details>
+    <!-- ============ Protokoll ============ -->
+    <section class="panel">
+      <p class="panel-label"><span>Protokoll</span><span class="note">letzte Aktionen in diesem Fenster</span></p>
+      <div class="log" id="systemLog"></div>
     </section>
 
-    <section class="ow-panel">
-      <p class="section-label">Monats-Zeitplan <span class="note">&ndash; du bestimmst, welche Seiten in welchem Monat rotieren. R&uuml;hrst du nichts an, l&auml;uft's stur nach dieser Tabelle weiter.</span></p>
-      <div id="monthlyScheduleGrid" style="overflow-x:auto; margin-bottom:18px;"></div>
-
-      <label style="font-size:13px; display:flex; align-items:center; gap:10px; margin-bottom:4px; color:var(--ink-body);">
-        Wechsel alle
-        <input type="range" id="rotationMinutesInput" min="1" max="120" style="flex:1; max-width:240px;" />
-        <span id="rotationMinutesValue" class="mono" style="font-weight:500; min-width:78px; color:var(--ink-dim);">15 Minuten</span>
-      </label>
-    </section>
-
-    <section class="ow-panel">
-      <p class="section-label">Nachtmodus <span class="note">&ndash; pausiert die Aktualisierung komplett, spart GitHub-Minuten und schont das Display.</span></p>
-      <div class="night-box">
-        <label class="strong">
-          <input type="checkbox" id="nightModeEnabled" />
-          Aktiv
-        </label>
-        <label>
-          von
-          <input type="number" id="nightModeStart" min="0" max="23" />
-          Uhr
-        </label>
-        <label>
-          bis
-          <input type="number" id="nightModeEnd" min="0" max="23" />
-          Uhr
-        </label>
-        <span class="hint">Zeiten in Berlin-Zeit, d&uuml;rfen &uuml;ber Mitternacht gehen (z.B. 23 bis 7)</span>
-      </div>
-    </section>
-
-    <button id="saveScheduleBtn" class="cta-btn corners" style="margin-bottom:24px;">
-      <span class="corner corner-tl"></span><span class="corner corner-tr"></span>
-      <span class="corner corner-bl"></span><span class="corner corner-br"></span>
-      &gt; Zeitplan speichern
-    </button>
-
-    <section class="ow-panel">
-      <p class="section-label">System-Log</p>
-      <div class="term-box" id="systemLog"></div>
-    </section>
-
-    <section class="ow-panel corners" style="padding:0; overflow:hidden;">
-      <span class="corner corner-tl"></span><span class="corner corner-tr"></span>
-      <span class="corner corner-bl"></span><span class="corner corner-br"></span>
-      <div style="padding:22px 24px 0;">
-        <p class="section-label" style="margin-bottom:0; display:flex; align-items:center; gap:10px;">
-          Aktuell auf dem Display <span class="bmp-tag">screen.bmp</span>
-        </p>
-      </div>
-      <a id="bmpLink" class="bmp-frame" href="https://hmmrmnn.github.io/r.u.d.i./screen.bmp" target="_blank" rel="noopener" style="margin-top:14px; border:none; border-top:1px solid var(--line);">
-        <img id="bmpImg" src="https://hmmrmnn.github.io/r.u.d.i./screen.bmp" alt="Aktuelles E-Ink-Display-Bild" style="display:block; width:100%; height:auto; image-rendering:pixelated;" />
-      </a>
-    </section>
-
-    <footer class="ow-footer">
-      <div>Override gilt nur f&uuml;r heute (bis Mitternacht Berlin-Zeit), danach greift automatisch wieder der Zeitplan.</div>
-      <div>&Auml;nderungen werden beim n&auml;chsten Screenshot-Lauf wirksam (nicht sofort auf dem Display).</div>
+    <footer class="footer-note">
+      <div>Feste Wahl gilt nur heute (bis Mitternacht Berlin-Zeit), danach greift wieder der Zeitplan.</div>
+      <div>Änderungen werden beim nächsten Screenshot-Lauf wirksam. „Jetzt aktualisieren“ startet einen Lauf sofort (etwa 1 Minute).</div>
     </footer>
   </main>
-
   <div class="toast" id="toast"></div>
 
   <script>
@@ -393,37 +191,38 @@
     const clearBtn = document.getElementById("clearBtn");
     const refreshBtn = document.getElementById("refreshBtn");
     const bmpImg = document.getElementById("bmpImg");
-    const liveDot = document.getElementById("liveDot");
     const liveText = document.getElementById("liveText");
 
+    function clock() {
+      document.getElementById("headClock").textContent = new Date().toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" });
+    }
+    clock(); setInterval(clock, 30000);
+
+    // Zustand oben rechts: gelb = heute fest gewählt, grün = Zeitplan, grau = Nachtmodus, rot = offline
     function setLiveStatus(mode, text) {
-      // mode: "live" (rot, Override aktiv) | "calm" (grün, Zeitplan aktiv) | "off" (Nachtmodus)
-      liveDot.className = "live-dot" + (mode === "live" ? "" : ` ${mode}`);
+      document.getElementById("liveStatus").className = "st " + ({ live: "warn", calm: "good", off: "", offline: "bad" }[mode] || "");
       liveText.textContent = text;
-      liveText.parentElement.className = "topbar-live" + (mode === "live" ? "" : ` ${mode}`);
     }
 
-    // Zahl neben dem Regler live mitziehen, ohne auf's Speichern zu warten.
     document.getElementById("rotationMinutesInput").addEventListener("input", (event) => {
       document.getElementById("rotationMinutesValue").textContent = `${event.target.value} Minuten`;
     });
 
     function bmpUrlFor(displayId) {
       const file = displayId === "display1" ? "screen.bmp" : `${displayId}.bmp`;
-      return `https://hmmrmnn.github.io/r.u.d.i./${file}`;
+      return file;
     }
 
     function reloadBmp() {
       bmpImg.src = bmpUrlFor(currentDisplay) + "?t=" + Date.now();
+      document.getElementById("bmpLink").href = bmpUrlFor(currentDisplay);
     }
 
     async function loadDisplays() {
       try {
         const res = await fetch(`${WORKER}/displays`, { cache: "no-store" });
         displays = await res.json();
-        if (!Array.isArray(displays) || !displays.length) {
-          displays = [{ id: "display1", name: "Hauptdisplay" }];
-        }
+        if (!Array.isArray(displays) || !displays.length) displays = [{ id: "display1", name: "Hauptdisplay" }];
       } catch (error) {
         displays = [{ id: "display1", name: "Hauptdisplay" }];
       }
@@ -432,33 +231,22 @@
     }
 
     function renderDisplayTabs() {
-      displayTabs.innerHTML = displays.map((d) => `
-        <button class="display-tab ${d.id === currentDisplay ? "active" : ""}" data-id="${d.id}">${d.name}</button>
-      `).join("") + `<button class="display-tab add-tab" id="addDisplayTab">+ Display</button>`;
-
-      displayTabs.querySelectorAll(".display-tab[data-id]").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          currentDisplay = btn.dataset.id;
-          renderDisplayTabs();
-          loadCurrent();
-        });
+      displayTabs.innerHTML = displays.map((d) => `<button class="btn ${d.id === currentDisplay ? "active" : ""}" data-id="${escapeHtml(d.id)}">${escapeHtml(d.name)}</button>`).join("")
+        + `<button class="btn" id="addDisplayTab">+ Display</button>`;
+      displayTabs.querySelectorAll("button[data-id]").forEach((btn) => {
+        btn.addEventListener("click", () => { currentDisplay = btn.dataset.id; renderDisplayTabs(); loadCurrent(); });
       });
-
       document.getElementById("addDisplayTab").addEventListener("click", async () => {
-        const id = prompt("Kurze technische ID für das neue Display (nur Kleinbuchstaben/Zahlen, z.B. \"display2\" oder \"kueche\") -- diese ID muss exakt in der trmnl.yaml des neuen Geräts stehen:");
+        const id = prompt("Kurze technische ID für das neue Display (nur Kleinbuchstaben/Zahlen, z. B. \"display2\" oder \"kueche\"). Diese ID muss exakt in der trmnl.yaml des neuen Geräts stehen:");
         if (!id || !/^[a-z0-9_-]+$/.test(id)) {
           if (id) showToast("Nur Kleinbuchstaben, Zahlen, - und _ erlaubt");
           return;
         }
-        const name = prompt("Anzeigename (z.B. \"Küche\"):") || id;
+        const name = prompt("Anzeigename (z. B. \"Küche\"):") || id;
         try {
-          const res = await fetch(`${WORKER}/displays`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ id, name }),
-          });
+          const res = await fetch(`${WORKER}/displays`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, name }) });
           if (!res.ok) throw new Error(`HTTP ${res.status}`);
-          showToast(`Display "${name}" hinzugefügt -- BMP-Datei heißt "${id}.bmp"`);
+          showToast(`Display „${name}“ hinzugefügt, Bilddatei: ${id}.bmp`);
           await loadDisplays();
         } catch (error) {
           showToast("Fehler: " + error.message);
@@ -473,31 +261,20 @@
       return String(str ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
     }
 
-    // System-Log: hält die letzten Aktionen sichtbar fest (statt nur
-    // kurz als Toast aufzublitzen) -- gleiche Terminal-Optik wie die
-    // Sub-Seiten von thelobbynews.com/overwatch.
+    // Protokoll der letzten Aktionen (statt nur kurz als Hinweis)
     const logLines = [];
     const systemLog = document.getElementById("systemLog");
     function pushLog(msg, ready = false) {
       const time = new Date().toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
-      logLines.push({ text: `[${time}] ${msg}`, ready });
-      if (logLines.length > 8) logLines.shift();
-      if (systemLog) {
-        // Ältere Zeilen blasser, neuere kräftiger -- gleicher Einblend-Effekt
-        // wie im Terminal-Kasten der thelobbynews.com/overwatch-Vorlage.
-        systemLog.innerHTML = logLines.map((l, i) => {
-          if (l.ready) return `<div class="line ready">&gt; ${escapeHtml(l.text)}</div>`;
-          const fade = logLines.length > 1 ? 0.4 + (i / (logLines.length - 1)) * 0.45 : 0.8;
-          return `<div class="line" style="opacity:${fade.toFixed(2)}">&gt; ${escapeHtml(l.text)}</div>`;
-        }).join("") + `<span class="term-cursor cursor-blink"></span>`;
-        systemLog.scrollTop = systemLog.scrollHeight;
-      }
+      logLines.push({ text: `${time}  ${msg}`, ready });
+      if (logLines.length > 10) logLines.shift();
+      systemLog.innerHTML = logLines.map((l) => `<div class="${l.ready ? "ready" : ""}">${escapeHtml(l.text)}</div>`).join("");
     }
 
     function showToast(msg) {
       toast.textContent = msg;
       toast.classList.add("show");
-      setTimeout(() => toast.classList.remove("show"), 2200);
+      setTimeout(() => toast.classList.remove("show"), 2400);
       pushLog(msg);
     }
 
@@ -506,48 +283,42 @@
     function renderChannels(activeUrl) {
       grid.innerHTML = channels.map((c) => {
         const isActive = activeUrl && activeUrl.endsWith(c.file.split("/").pop());
-        return `
-          <button class="channel-btn ${isActive ? "active" : ""}" data-file="${c.file}">
-            <span class="channel-remove" data-remove-file="${c.file}" title="Entfernen">&times;</span>
-            <div class="name">${c.name}</div>
-            <div class="file">${c.file}</div>
-          </button>
-        `;
-      }).join("");
+        return `<button class="ch ${isActive ? "active" : ""}" data-file="${escapeHtml(c.file)}" data-name="${escapeHtml(c.name)}">
+            <span class="name">${escapeHtml(c.name)}</span>
+            <span class="file">${escapeHtml(c.file)}</span>
+            ${isActive ? '<span class="tag">läuft gerade</span>' : ""}
+          </button>`;
+      }).join("") || `<div class="empty-note">Keine Seiten registriert.</div>`;
+      grid.querySelectorAll(".ch").forEach((btn) => btn.addEventListener("click", () => setOverride(btn.dataset.file, btn.dataset.name)));
+      renderManage();
+    }
 
-      grid.querySelectorAll(".channel-btn").forEach((btn) => {
-        btn.addEventListener("click", () => setOverride(btn.dataset.file, btn.querySelector(".name").textContent));
-      });
-
-      grid.querySelectorAll(".channel-remove").forEach((btn) => {
-        btn.addEventListener("click", async (event) => {
-          event.stopPropagation(); // verhindert, dass die Karte gleichzeitig als Override ausgewählt wird
-          const file = btn.dataset.removeFile;
-          const name = btn.closest(".channel-btn").querySelector(".name").textContent;
-          if (!confirm(`"${name}" wirklich aus der Liste entfernen?`)) return;
-          try {
-            const res = await fetch(`${WORKER}/channels/remove?file=${encodeURIComponent(file)}`, { cache: "no-store" });
-            if (!res.ok) throw new Error(`HTTP ${res.status}`);
-            showToast(`"${name}" entfernt`);
-            await loadCurrent();
-          } catch (error) {
-            showToast("Fehler beim Entfernen: " + error.message);
-          }
-        });
-      });
+    function renderManage() {
+      const body = document.getElementById("manageList");
+      body.innerHTML = channels.map((c) => `<tr><td>${escapeHtml(c.name)}</td><td class="mono" style="font-size:12px;">${escapeHtml(c.file)}</td><td><button class="btn danger" data-remove-file="${escapeHtml(c.file)}" data-name="${escapeHtml(c.name)}">Entfernen</button></td></tr>`).join("");
+      body.querySelectorAll("[data-remove-file]").forEach((btn) => btn.addEventListener("click", async () => {
+        const file = btn.dataset.removeFile, name = btn.dataset.name;
+        if (!confirm(`„${name}“ wirklich aus der Liste entfernen?`)) return;
+        try {
+          const res = await fetch(`${WORKER}/channels/remove?file=${encodeURIComponent(file)}`, { cache: "no-store" });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          showToast(`„${name}“ entfernt`);
+          await loadCurrent();
+        } catch (error) {
+          showToast("Fehler beim Entfernen: " + error.message);
+        }
+      }));
     }
 
     async function loadChannels() {
       try {
         const res = await fetch(`${WORKER}/channels`, { cache: "no-store" });
         const data = await res.json();
-        if (!Array.isArray(data)) {
-          throw new Error("Kein Array -- läuft im Worker der neueste Code mit /channels?");
-        }
+        if (!Array.isArray(data)) throw new Error("Kein Array – läuft im Worker der neueste Code mit /channels?");
         channels = data;
       } catch (error) {
         channels = [];
-        showToast("Kanalliste konnte nicht geladen werden: " + error.message);
+        showToast("Kanal-Liste konnte nicht geladen werden: " + error.message);
       }
     }
 
@@ -559,41 +330,36 @@
         const data = await res.json();
 
         if (data.sleeping) {
-          currentLabel.textContent = "🌙 Nachtmodus aktiv";
-          currentSource.textContent = "Aktualisierung pausiert, bis das Zeitfenster endet";
+          currentLabel.textContent = "Pause";
+          currentSource.textContent = "Nachtmodus: keine Aktualisierung, bis das Zeitfenster endet.";
           clearBtn.disabled = true;
-          setLiveStatus("off", "NACHTMODUS");
+          setLiveStatus("off", "Nachtmodus");
           renderChannels(null);
           return;
         }
 
         currentLabel.textContent = data.label || data.url;
         currentSource.textContent =
-          data.source === "override" ? "Manueller Override (heute)" :
-          data.source === "rotation" ? `${data.monthName || ""} · Rotation (Slot ${data.slot || "?"}: ${(data.rotation || []).join(" → ")})` :
-          data.source === "fallback" ? "Kein Zeitplan für diesen Monat -- zeigt Wetter" :
+          data.source === "override" ? "Heute fest gewählt, gilt bis Mitternacht." :
+          data.source === "rotation" ? `${data.monthName || ""}: wechselt zwischen ${(data.rotation || []).join(", ")}${data.slot ? ` (gerade Platz ${data.slot})` : ""}.` :
+          data.source === "fallback" ? "Kein Zeitplan für diesen Monat, deshalb Wetter." :
           "Standard";
         clearBtn.disabled = data.source !== "override";
-        setLiveStatus(
-          data.source === "override" ? "live" : "calm",
-          data.source === "override" ? "OVERRIDE_ACTIVE" : "SCHEDULE_ACTIVE",
-        );
+        setLiveStatus(data.source === "override" ? "live" : "calm", data.source === "override" ? "heute fest gewählt" : "Zeitplan aktiv");
         renderChannels(data.url);
       } catch (error) {
-        currentLabel.textContent = "Nicht verfügbar";
+        currentLabel.textContent = "Nicht erreichbar";
         currentSource.textContent = String(error);
-        setLiveStatus("off", "OFFLINE");
+        setLiveStatus("offline", "Worker offline");
         renderChannels(null);
       }
     }
 
     async function setOverride(file, label) {
       try {
-        const res = await fetch(`${WORKER}/route/override?url=${encodeURIComponent(file)}&label=${encodeURIComponent(label)}&display=${encodeURIComponent(currentDisplay)}`, {
-          cache: "no-store",
-        });
+        const res = await fetch(`${WORKER}/route/override?url=${encodeURIComponent(file)}&label=${encodeURIComponent(label)}&display=${encodeURIComponent(currentDisplay)}`, { cache: "no-store" });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        showToast(`"${label}" für heute gesetzt`);
+        showToast(`„${label}“ für heute gewählt`);
         await loadCurrent();
       } catch (error) {
         showToast("Fehler beim Setzen: " + error.message);
@@ -604,7 +370,7 @@
       try {
         const res = await fetch(`${WORKER}/route/override?clear=1&display=${encodeURIComponent(currentDisplay)}`, { cache: "no-store" });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        showToast("Override aufgehoben, Zeitplan aktiv");
+        showToast("Feste Wahl aufgehoben, Zeitplan aktiv");
         await loadCurrent();
       } catch (error) {
         showToast("Fehler: " + error.message);
@@ -622,101 +388,55 @@
         renderMonthlyGrid(schedule);
         document.getElementById("rotationMinutesInput").value = schedule.rotationMinutes || 15;
         document.getElementById("rotationMinutesValue").textContent = `${schedule.rotationMinutes || 15} Minuten`;
-
         const nightMode = schedule.nightMode || { enabled: false, startHour: 0, endHour: 7 };
         document.getElementById("nightModeEnabled").checked = Boolean(nightMode.enabled);
         document.getElementById("nightModeStart").value = nightMode.startHour ?? 0;
         document.getElementById("nightModeEnd").value = nightMode.endHour ?? 7;
       } catch (error) {
-        document.getElementById("monthlyScheduleGrid").innerHTML =
-          `<p style="font-size:12px; color:var(--ink-faint);">Zeitplan nicht verfügbar: ${error.message}</p>`;
+        document.getElementById("monthlyScheduleGrid").innerHTML = `<p class="note-line">Zeitplan nicht verfügbar: ${escapeHtml(error.message)}</p>`;
       }
     }
 
-    // Baut das 12-Monats-Raster: eine Zeile pro Monat, eine Spalte pro
-    // registrierter Seite (aus der Kanal-Registry, siehe "channels").
-    // Angehakt = diese Seite rotiert in diesem Monat mit.
+    // 12-Monats-Raster: eine Zeile pro Monat, eine Spalte pro Seite.
     function renderMonthlyGrid(schedule) {
       const container = document.getElementById("monthlyScheduleGrid");
-
       if (!channels.length) {
-        container.innerHTML = '<p style="font-size:12px; opacity:0.6;">Keine Seiten registriert -- erst oben eine Seite hinzufügen.</p>';
+        container.innerHTML = '<p class="note-line">Keine Seiten registriert – erst unten eine Seite hinzufügen.</p>';
         return;
       }
-
       const monthly = schedule.monthlyRotation || {};
-
-      const headerCells = channels.map((c) => `<th title="${c.file}">${c.name}</th>`).join("");
-
+      const thisMonth = new Date().getMonth() + 1;
+      const headerCells = channels.map((c) => `<th title="${escapeHtml(c.file)}">${escapeHtml(c.name)}</th>`).join("");
       const rows = MONTH_LABELS.map((label, index) => {
         const month = index + 1;
         const activeUrls = new Set((monthly[month] || []).map((w) => w.url));
-
-        const cells = channels.map((c) => `
-          <td>
-            <input
-              type="checkbox"
-              class="month-check"
-              data-month="${month}"
-              data-file="${c.file}"
-              data-label="${c.name}"
-              ${activeUrls.has(c.file) ? "checked" : ""}
-            />
-          </td>
-        `).join("");
-
-        return `<tr><td>${label}</td>${cells}</tr>`;
+        const cells = channels.map((c) => `<td><input type="checkbox" class="month-check" data-month="${month}" data-file="${escapeHtml(c.file)}" data-label="${escapeHtml(c.name)}" ${activeUrls.has(c.file) ? "checked" : ""} aria-label="${escapeHtml(c.name)} im ${label}" /></td>`).join("");
+        return `<tr class="${month === thisMonth ? "this-month" : ""}"><td>${label}${month === thisMonth ? " ←" : ""}</td>${cells}</tr>`;
       }).join("");
-
-      container.innerHTML = `
-        <table class="month-grid">
-          <thead><tr><th></th>${headerCells}</tr></thead>
-          <tbody>${rows}</tbody>
-        </table>
-      `;
+      container.innerHTML = `<table class="table month-grid"><thead><tr><th></th>${headerCells}</tr></thead><tbody>${rows}</tbody></table>`;
     }
 
     document.getElementById("saveScheduleBtn").addEventListener("click", async () => {
       const monthlyRotation = {};
-
       for (let month = 1; month <= 12; month++) {
         const checked = document.querySelectorAll(`.month-check[data-month="${month}"]:checked`);
-        monthlyRotation[month] = Array.from(checked).map((el) => ({
-          url: el.dataset.file,
-          label: el.dataset.label,
-        }));
+        monthlyRotation[month] = Array.from(checked).map((el) => ({ url: el.dataset.file, label: el.dataset.label }));
       }
-
       const emptyMonths = Object.entries(monthlyRotation).filter(([, list]) => !list.length).map(([m]) => MONTH_LABELS[m - 1]);
-      if (emptyMonths.length) {
-        if (!confirm(`Diese Monate haben keine Seite ausgewählt: ${emptyMonths.join(", ")}. Dort zeigt das Display dann nur den Wetter-Fallback. Trotzdem speichern?`)) {
-          return;
-        }
-      }
+      if (emptyMonths.length && !confirm(`Diese Monate haben keine Seite: ${emptyMonths.join(", ")}. Dort zeigt das Display dann nur Wetter. Trotzdem speichern?`)) return;
 
       const rotationMinutes = Number(document.getElementById("rotationMinutesInput").value) || 15;
-
       const nightModeEnabled = document.getElementById("nightModeEnabled").checked;
       const nightModeStart = Number(document.getElementById("nightModeStart").value);
       const nightModeEnd = Number(document.getElementById("nightModeEnd").value);
-
-      if (nightModeEnabled && (
-        !Number.isInteger(nightModeStart) || nightModeStart < 0 || nightModeStart > 23 ||
-        !Number.isInteger(nightModeEnd) || nightModeEnd < 0 || nightModeEnd > 23
-      )) {
+      if (nightModeEnabled && (!Number.isInteger(nightModeStart) || nightModeStart < 0 || nightModeStart > 23 || !Number.isInteger(nightModeEnd) || nightModeEnd < 0 || nightModeEnd > 23)) {
         showToast("Nachtmodus-Uhrzeiten müssen zwischen 0 und 23 liegen");
         return;
       }
-
       const nightMode = { enabled: nightModeEnabled, startHour: nightModeStart, endHour: nightModeEnd };
       const newSchedule = { monthlyRotation, rotationMinutes, nightMode };
-
       try {
-        const res = await fetch(`${WORKER}/route/schedule`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(newSchedule),
-        });
+        const res = await fetch(`${WORKER}/route/schedule`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(newSchedule) });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         showToast("Zeitplan gespeichert");
         currentSchedule = newSchedule;
@@ -735,8 +455,7 @@
         const res = await fetch(`${WORKER}/refresh`, { method: "POST", cache: "no-store" });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
-        showToast("Screenshot-Workflow gestartet (~1 Min)");
-        // Bild nach ~70s neu laden (Workflow-Laufzeit + Puffer)
+        showToast("Screenshot-Lauf gestartet (etwa 1 Minute)");
         setTimeout(reloadBmp, 70000);
       } catch (error) {
         showToast("Fehler: " + error.message);
@@ -749,21 +468,15 @@
     document.getElementById("addBtn").addEventListener("click", async () => {
       const name = document.getElementById("newName").value.trim();
       const file = document.getElementById("newFile").value.trim();
-      if (!name || !file) {
-        showToast("Bitte Name und Datei/URL angeben");
-        return;
-      }
+      if (!name || !file) { showToast("Bitte Name und Datei/URL angeben"); return; }
       try {
-        const res = await fetch(`${WORKER}/channels`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ name, file }),
-        });
+        const res = await fetch(`${WORKER}/channels`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name, file }) });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         document.getElementById("newName").value = "";
         document.getElementById("newFile").value = "";
-        showToast(`"${name}" registriert`);
+        showToast(`„${name}“ registriert`);
         await loadCurrent();
+        if (currentSchedule) renderMonthlyGrid(currentSchedule);
       } catch (error) {
         showToast("Fehler: " + error.message);
       }
@@ -776,18 +489,19 @@
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         showToast("Liste zurückgesetzt");
         await loadCurrent();
+        if (currentSchedule) renderMonthlyGrid(currentSchedule);
       } catch (error) {
         showToast("Fehler: " + error.message);
       }
     });
 
-    pushLog("Verbindung zum Worker wird aufgebaut...");
+    pushLog("Verbindung zum Worker wird aufgebaut …");
     loadDisplays()
       .then(() => pushLog(`${displays.length} Display${displays.length === 1 ? "" : "s"} gefunden`))
       .then(loadCurrent)
       .then(() => pushLog(`Status geladen: ${currentLabel.textContent}`))
       .then(loadSchedule)
-      .then(() => pushLog("Zeitplan geladen -- SYSTEM_READY", true))
+      .then(() => pushLog("Zeitplan geladen, bereit", true))
       .catch((error) => pushLog(`Fehler beim Laden: ${error.message}`));
   </script>
 </body>

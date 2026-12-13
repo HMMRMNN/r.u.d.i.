@@ -678,6 +678,9 @@
         <button class="nav-item" data-page="webcam">Webcam Staffn-Alm</button>
         <button class="nav-item" data-page="webcamZeppelin">Webcam Zeppelinhöhe</button>
         <button class="nav-item" data-page="webcamReifinger">Webcam Reifinger See</button>
+        <span class="tiny" style="margin-top:.9em;">E-Ink-Display</span>
+        <a class="nav-item" href="index.html">Kanäle ↗</a>
+        <a class="nav-item" href="control.html">Steuerung ↗</a>
       </nav>
       <nav class="head-col">
         <span class="tiny">Rennrad</span>
@@ -1182,6 +1185,9 @@
       navButtons.forEach((b) => b.classList.toggle("active", b.dataset.page === pageId));
       document.querySelectorAll(".page").forEach((p) => p.classList.remove("active"));
       document.getElementById(`page-${pageId}`).classList.add("active");
+      // Adresse mitführen (desktop.html#heizoel), damit Links und Neuladen auf derselben Seite landen
+      const wantHash = pageId === "overview" ? "" : `#${pageId}`;
+      if (location.hash !== wantHash) history.replaceState(null, "", `${location.pathname}${location.search}${wantHash}`);
       // Leaflet-Karten, die angelegt wurden, während ihre Seite versteckt
       // war, kennen ihre Größe nicht (sonst nur eine Kachel in der Mitte).
       requestAnimationFrame(() => {
@@ -1205,7 +1211,7 @@
     });
 
     // ---------------------------------------------------------------
-    // Automatischer Seitenwechsel (wie bei iphone.html) -- 2 Minuten
+    // Automatischer Seitenwechsel -- 2 Minuten
     // pro Seite, Play/Pause + manuell vor/zurück in der Topbar.
     // ---------------------------------------------------------------
     const ROTATE_MS = 120000;
@@ -4492,7 +4498,19 @@
     setInterval(loadOverview, REFRESH_INTERVAL_MS);
     setInterval(loadFlightRadar, REFRESH_INTERVAL_MS);
 
-    setRotationPlaying(true);
+    // Direkt-Link auf eine Seite (z. B. desktop.html#flyingbulls): Seite öffnen,
+    // automatischen Wechsel aus. Sonst startet die Übersicht mit Automatik.
+    function openFromHash() {
+      const target = decodeURIComponent(location.hash.slice(1));
+      if (!target || !pageOrder.includes(target)) return false;
+      rotationIndex = pageOrder.indexOf(target);
+      activatePage(target);
+      rotCounter.textContent = `${rotationIndex + 1}/${pageOrder.length}`;
+      stopRotation();
+      return true;
+    }
+    if (!openFromHash()) setRotationPlaying(true);
+    window.addEventListener("hashchange", openFromHash);
   </script>
 </body>
 </html>
