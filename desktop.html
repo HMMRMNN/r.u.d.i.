@@ -465,20 +465,41 @@
   .fb-pill { font-family: var(--mono); font-size: 9px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-soft); }
   .fb-pill.airborne { color: var(--brick); }
   .fb-aircraft-cell { display: flex; gap: 10px; align-items: center; }
-  /* ---- Übersicht: Zahlen-Kacheln ---- */
-  .ov-sections { display: flex; flex-direction: column; gap: 28px; }
-  .ov-section h2 { font-family: var(--mono); font-size: .6875rem; font-weight: 400; letter-spacing: .05em; text-transform: uppercase; margin: 0 0 12px; padding-top: 10px; border-top: 1px solid var(--line); }
-  .ov-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--gutter); }
-  .ov-tile { all: unset; box-sizing: border-box; background: var(--panel); border-radius: var(--radius); padding: 18px 22px 16px; min-height: 10.5rem; display: flex; flex-direction: column; gap: 10px; cursor: pointer; color: var(--ink); }
-  .ov-tile:hover { background: var(--panel-hover); }
-  .ov-tile:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
-  .ov-label { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-family: var(--mono); font-size: 11px; letter-spacing: .04em; text-transform: uppercase; }
-  .ov-value { margin-top: auto; font-size: 4.25rem; font-weight: 600; letter-spacing: -.045em; line-height: .9; font-variant-numeric: tabular-nums; }
-  .ov-unit { font-size: 1.35rem; font-weight: 400; letter-spacing: -.01em; margin-left: 6px; }
-  .ov-sub { font-family: var(--mono); font-size: 11px; color: var(--ink-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .ov-status { display: inline-flex; align-items: center; gap: 6px; font-size: 10px; letter-spacing: .04em; white-space: nowrap; }
-  .ov-dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
-  .ov-na .ov-value { color: var(--ink-soft); }
+  /* ---- Übersicht: Kacheln mit Grafik + Webcam ---- */
+  .ov-st { display: inline-flex; align-items: center; gap: 6px; font-family: var(--mono); font-size: 11px; letter-spacing: .04em; text-transform: uppercase; white-space: nowrap; color: var(--ink); }
+  .ov-st i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+  .dc-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: var(--gutter); }
+  .dc-tile { all: unset; box-sizing: border-box; position: relative; cursor: pointer; background: var(--panel); border-radius: var(--radius); padding: 20px 22px 18px; display: flex; flex-direction: column; gap: 10px; min-height: 15rem; }
+  .dc-tile:hover { background: var(--panel-hover); }
+  .dc-tile:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+  .dc-head { display: flex; justify-content: space-between; gap: 10px; font-family: var(--mono); font-size: 11px; letter-spacing: .05em; text-transform: uppercase; }
+  .dc-num { font-size: 5rem; font-weight: 600; letter-spacing: -.055em; line-height: .85; margin-top: 6px; font-variant-numeric: tabular-nums; }
+  .dc-num small { font-size: 1.4rem; font-weight: 400; letter-spacing: -.01em; margin-left: 6px; }
+  .dc-say { font-size: 1.15rem; font-weight: 500; letter-spacing: -.015em; line-height: 1.2; max-width: 30ch; }
+  .dc-sub { font-family: var(--mono); font-size: 11px; color: var(--ink-soft); margin-top: auto; }
+  .dc-sub.tight { margin-top: -4px; }
+  .has-extra .dc-sub { max-width: calc(100% - 100px); }
+  .has-extra .dc-say { max-width: calc(100% - 90px); }
+  .dc-viz { margin-top: auto; display: block; }
+  .dc-wait .dc-num, .dc-na .dc-num, .dc-wait .dc-say, .dc-na .dc-say { color: var(--ink-soft); }
+  .dc-days { display: flex; justify-content: space-between; font-family: var(--mono); font-size: 10px; color: var(--ink-soft); }
+  .dc-days span { display: flex; flex-direction: column; align-items: center; gap: 5px; }
+  .dc-days i { width: 14px; height: 14px; border-radius: 50%; display: block; }
+  .dc-scale { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
+  .dc-scale span { height: 34px; border-radius: 6px; background: #e3e3e3; font: 600 12px/34px var(--mono); text-align: center; color: var(--ink-soft); }
+  .dc-scale span.on { background: #cfcfcf; color: var(--ink); }
+  .dc-bar { position: relative; display: block; height: 16px; border-radius: 8px; background: #e0e0e0; }
+  .dc-bar span { position: absolute; left: 0; top: 0; bottom: 0; background: #000; border-radius: 8px; }
+  .dc-bar i { position: absolute; top: -5px; bottom: -5px; width: 2px; background: #d6452f; }
+  .dc-scale-lbl { display: flex; justify-content: space-between; gap: 8px; margin-top: 8px; font-family: var(--mono); font-size: 10px; color: var(--ink-soft); }
+  .dc-arrow, .dc-radar { position: absolute; right: 22px; bottom: 18px; }
+  .dc-cam { padding: 0; overflow: hidden; min-height: 20rem; background: #000; }
+  .dc-cam img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+  .dc-cam-bar { position: absolute; left: 14px; right: 14px; top: 14px; display: flex; justify-content: space-between; align-items: center; gap: 10px; z-index: 1; }
+  .dc-cam-tag, .dc-cam-tabs button { font-family: var(--mono); font-size: 11px; letter-spacing: .05em; text-transform: uppercase; background: rgba(255,255,255,.9); color: var(--ink); border-radius: 999px; padding: 4px 10px; }
+  .dc-cam-tabs { display: flex; gap: 6px; }
+  .dc-cam-tabs button { all: unset; font-family: var(--mono); font-size: 11px; letter-spacing: .05em; text-transform: uppercase; background: rgba(255,255,255,.75); border-radius: 999px; padding: 4px 10px; cursor: pointer; }
+  .dc-cam-tabs button.active { background: #000; color: #fff; }
 
   /* ---- Gleitschirm-Cockpit ---- */
   .pg-cockpit { display: grid; grid-template-columns: minmax(0, 1fr) 420px; gap: var(--gutter); align-items: stretch; }
@@ -581,8 +602,7 @@
     .brand, .head-col { grid-column: span 1; }
     .intro { grid-template-columns: 1fr; row-gap: 1rem; }
     .intro .c4, .intro .c5, .intro .push { grid-column: 1 / -1; text-align: left; }
-    .ov-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .ov-value { font-size: 3.2rem; }
+    .dc-grid > * { grid-column: span 12 !important; }
   }
 </style>
 </head>
@@ -655,8 +675,8 @@
           </div>
         </div>
 
-        <div id="overviewTiles" class="ov-sections"></div>
-        <p class="footer-note">Flugdaten: <a href="https://adsb.lol" target="_blank" rel="noopener">adsb.lol</a>, <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">ODbL 1.0</a>. Gleitschirm: Paraglidable. Lawinen: Lawinenwarndienste Bayern und Tirol. Wetter: Open-Meteo, DWD.</p>
+        <div id="ovRoot"></div>
+        <p class="footer-note">Flugdaten: <a href="https://adsb.lol" target="_blank" rel="noopener">adsb.lol</a>, <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">ODbL 1.0</a>. Gleitschirm: Paraglidable. Lawinen: Lawinenwarndienste Bayern und Tirol. Wetter: Open-Meteo, DWD. Webcams: terra-hd.com.</p>
       </section>
 
       <!-- ======================= FLUGRADAR ======================= -->
@@ -3342,181 +3362,255 @@
     // Übersicht
     // ---------------------------------------------------------------
     // ---------------------------------------------------------------
-    // Übersicht: große Zahlen, gleiche Kacheln, Farbe nur als Statuspunkt
-    // (grün = gut, gelb = Achtung, rot = schlecht, immer mit Wort daneben)
+    // Übersicht: Daten für alle Kennzahlen (einmal laden, dann zeichnen)
     // ---------------------------------------------------------------
     const OV_STATUS = { good: "#2f8a55", warn: "#e0a800", bad: "#d6452f" };
-    const OV_SECTIONS = [
-      { title: "Wetter", tiles: [
-        { id: "temp", label: "Temperatur Grassau", goto: "weather" },
-        { id: "rain", label: "Regenrisiko heute", goto: "weather" },
-        { id: "wind", label: "Wind Chiemsee", goto: "chiemsee" },
-        { id: "water", label: "Wasser Chiemsee", goto: "chiemsee" },
-      ] },
-      { title: "Berge", tiles: [
-        { id: "pg", label: "Gleitschirm heute", goto: "paragliding" },
-        { id: "avalanche", label: "Lawinenstufe", goto: "snow" },
-        { id: "snow", label: "Schneehöhe", goto: "snow" },
-        { id: "warn", label: "Wetterwarnungen", goto: "warnings" },
-      ] },
-      { title: "Luftraum", tiles: [
-        { id: "planes", label: "Flugzeuge bis 50 km", goto: "flightradar" },
-        { id: "mil", label: "Militär bis 150 km", goto: "military" },
-        { id: "special", label: "Besondere bis 150 km", goto: "flightradar" },
-        { id: "fb", label: "Flying Bulls in der Luft", goto: "flyingbulls" },
-      ] },
-      { title: "Haus & Rennrad", tiles: [
-        { id: "oil", label: "Heizöl reicht noch", goto: "heizoel" },
-        { id: "oilprice", label: "Heizölpreis je 100 L", goto: "heizoel" },
-        { id: "bikeYear", label: `Rennrad ${new Date().getFullYear()}`, goto: "training" },
-        { id: "bikeWeek", label: "Rennrad diese Woche", goto: "training" },
-      ] },
-    ];
-    const ovTiles = Object.fromEntries(OV_SECTIONS.flatMap((s) => s.tiles.map((t) => [t.id, t])));
-
-    // d: undefined = lädt, null = nicht verfügbar, sonst { value, unit, sub, status: [klasse, wort] }
-    function ovSet(id, d) {
-      const el = document.querySelector(`.ov-tile[data-id="${id}"]`);
-      if (!el) return;
-      const t = ovTiles[id];
-      const st = d && d.status ? `<span class="ov-status"><i class="ov-dot" style="background:${OV_STATUS[d.status[0]]}"></i>${escapeHtml(d.status[1])}</span>` : "";
-      el.innerHTML = `<span class="ov-label"><span>${escapeHtml(t.label)}</span>${st}</span>
-        <span class="ov-value">${d ? escapeHtml(String(d.value)) : "–"}${d && d.unit ? `<span class="ov-unit">${escapeHtml(d.unit)}</span>` : ""}</span>
-        <span class="ov-sub">${d && d.sub ? escapeHtml(d.sub) : d === null ? "gerade nicht verfügbar" : d === undefined ? "lädt…" : " "}</span>`;
-      el.classList.toggle("ov-na", d === null);
+    const ovNf = (v, d = 0) => Number(v).toLocaleString("de-DE", { minimumFractionDigits: d, maximumFractionDigits: d });
+    const ovTimeout = (p, ms = 9000) => Promise.race([p, new Promise((_, reject) => setTimeout(() => reject(new Error("Zeitüberschreitung")), ms))]);
+    async function ovLoadData() {
+      const j = (u) => fetchJson(u, { headers: { Accept: "application/json" } });
+      const todayIso = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Berlin" });
+      const wxUrl = `${WEATHER_API}?${new URLSearchParams({
+        latitude: `${LOCATION.lat},47.875`, longitude: `${LOCATION.lon},12.45`,
+        current: "temperature_2m,weathercode,wind_speed_10m,wind_direction_10m,wind_gusts_10m",
+        hourly: "temperature_2m,precipitation,precipitation_probability",
+        daily: "temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,sunrise,sunset",
+        timezone: "Europe/Berlin", forecast_days: "1",
+      })}`;
+      const keys = ["wx", "water", "pg", "aval", "snow", "warn", "air", "fb", "oil", "oilp", "bike"];
+      const res = await Promise.allSettled([
+        fetchJson(wxUrl), j(`${RUDI_WORKER}/chiemsee/watertemp`), j(`${RUDI_WORKER}/paraglidable`), j(`${RUDI_WORKER}/avalanche`),
+        j(`${RUDI_WORKER}/snow/stations`), j(`${RUDI_WORKER}/warnings/traunstein`),
+        fetch(`${API_BASE}/aircraft`, { headers: { Accept: "application/json" }, cache: "no-store" }).then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); }),
+        j(`${RUDI_WORKER}/flyingbulls/status`), j(`${RUDI_WORKER}/heizoel`), j(`${RUDI_WORKER}/heizoel/preise`), j(`${RUDI_WORKER}/training`),
+      ].map((p) => ovTimeout(p)));
+      const R = Object.fromEntries(keys.map((k, i) => [k, res[i].status === "fulfilled" ? res[i].value : null]));
+      const D = { todayIso };
+      if (R.wx) {
+        const [g, c] = Array.isArray(R.wx) ? R.wx : [R.wx, null];
+        Object.assign(D, { temp: g.current.temperature_2m, code: g.current.weathercode, label: weatherLabel(g.current.weathercode),
+          tmin: g.daily.temperature_2m_min[0], tmax: g.daily.temperature_2m_max[0], rainProb: g.daily.precipitation_probability_max[0], rainSum: g.daily.precipitation_sum[0],
+          sunrise: g.daily.sunrise[0].slice(11, 16), sunset: g.daily.sunset[0].slice(11, 16),
+          hours: g.hourly.time.map((t, i) => ({ h: +t.slice(11, 13), t: g.hourly.temperature_2m[i], p: g.hourly.precipitation[i], pp: g.hourly.precipitation_probability[i] })) });
+        if (c) Object.assign(D, { wind: c.current.wind_speed_10m, windDir: c.current.wind_direction_10m, gust: c.current.wind_gusts_10m });
+      }
+      if (R.water && Number.isFinite(R.water.temperatureC)) D.water = R.water.temperatureC;
+      if (R.pg) {
+        D.pgDays = Object.keys(R.pg).sort().map((d) => {
+          const best = (R.pg[d] || []).reduce((a, b) => (!a || b.forecast.fly > a.forecast.fly ? b : a), null);
+          return { d, fly: best ? best.forecast.fly : 0, xc: best ? best.forecast.XC : 0, name: best ? best.name.split(" ")[0] : "" };
+        });
+        D.pgToday = D.pgDays.find((x) => x.d === todayIso) || D.pgDays[0];
+        D.pgNext = D.pgDays.find((x) => x.d > todayIso && x.fly >= 0.5) || null;
+      }
+      if (R.aval && R.aval.available && R.aval.dangerLevel) D.aval = { level: R.aval.dangerLevel, region: R.aval.region };
+      if (R.snow) {
+        const st = (R.snow.stations || []).filter((s) => s.snowCm !== null && s.elevation >= 1000).sort((a, b) => a.distanceKm - b.distanceKm)[0];
+        if (st) D.snow = { cm: st.snowCm, name: st.name.replace(/ LWD$/, ""), elev: st.elevation, new24: st.newSnow24Cm };
+      }
+      if (R.warn) D.warn = R.warn.count ?? 0;
+      if (R.air) {
+        const all = (Array.isArray(R.air.ac) ? R.air.ac : []).map(normalizeAircraft).filter(Boolean).filter((a) => a.altitude !== 0)
+          .map((a) => ({ ...a, distKm: haversineKm(CENTERS.grassau, a) }));
+        const mil = all.filter((a) => a.isMilitary && a.distKm <= 150).sort((a, b) => a.distKm - b.distKm);
+        const sp = all.filter((a) => a.isSpecial && !a.isMilitary && a.distKm <= 150).sort((a, b) => a.distKm - b.distKm);
+        Object.assign(D, { planes: all.filter((a) => a.distKm <= 50).length, planes150: all.filter((a) => a.distKm <= 150).length, mil: mil.length, milNear: mil[0] || null, special: sp.length, specialNear: sp[0] || null,
+          planeDots: all.filter((a) => a.distKm <= 60).map((a) => ({ lat: a.lat, lon: a.lon, mil: a.isMilitary, sp: a.isSpecial })) });
+      }
+      if (R.fb) {
+        const ac = R.fb.aircraft || [];
+        const air = ac.filter((a) => a.airborne), last = ac.filter((a) => a.landedAt).sort((a, b) => b.landedAt - a.landedAt)[0];
+        D.fb = { air: air.length, types: air.map((a) => a.type), last: last ? last.landedAt : null, lastType: last ? last.type : null };
+      }
+      if (R.oil) {
+        const c = heizoelCalc(R.oil, null);
+        if (c.rate) D.oil = { days: hzDays(hzToday(), c.linEmpty), empty: c.linEmpty, reorder: c.linReorder, reorderDays: c.linReorder ? hzDays(hzToday(), c.linReorder) : null,
+          liters: c.todayLin ?? c.last.liter, cap: R.oil.tank.liter, reorderL: c.reorderL, rate: c.rate };
+      }
+      if (R.oilp) {
+        const offers = (R.oilp.offers || []).filter((o) => o.amount === 3000);
+        if (offers.length) {
+          const start = hzIso(hzMs(hzToday()) - 365 * HZ_DAY);
+          const hist = ((R.oilp.history && R.oilp.history.points) || []).filter(([d]) => d >= start);
+          D.oilp = { cur: Math.min(...offers.map((o) => o.per100)), hist };
+          if (hist.length > 30) {
+            const vals = hist.map(([, v]) => v), lo = Math.min(...vals), hi = Math.max(...vals);
+            Object.assign(D.oilp, { ago: hist[0][1], yoy: ((D.oilp.cur - hist[0][1]) / hist[0][1]) * 100, lo, hi, pos: hi > lo ? (D.oilp.cur - lo) / (hi - lo) : 0.5 });
+          }
+        }
+      }
+      if (R.bike) {
+        const y = R.bike.year || {};
+        D.bike = { year: y.km || 0, goal: R.bike.goalKm || 0, last: R.bike.lastYearToDate ? R.bike.lastYearToDate.km : null, week: (R.bike.week || {}).km || 0, weekCount: (R.bike.week || {}).count || 0, lastWeek: (R.bike.lastWeek || {}).km || 0 };
+      }
+      return D;
     }
 
-    function ovBuild() {
-      const root = document.getElementById("overviewTiles");
-      if (root.dataset.built) return;
-      root.dataset.built = "1";
-      root.innerHTML = OV_SECTIONS.map((s) => `<section class="ov-section"><h2>${escapeHtml(s.title)}</h2><div class="ov-grid">${s.tiles.map((t) => `<button class="ov-tile" data-id="${t.id}" data-goto="${t.goto}"></button>`).join("")}</div></section>`).join("");
-      root.querySelectorAll(".ov-tile").forEach((b) => b.addEventListener("click", () => { activatePage(b.dataset.goto); stopRotation(); }));
-      Object.keys(ovTiles).forEach((id) => ovSet(id, undefined));
+    // Aussagen zu jeder Zahl: kurzer Satz, Status (gut/Achtung/schlecht) und Ziel-Seite
+    function ovStatements(D) {
+      const S = [];
+      const st = (c, w) => (c ? [c, w] : null);
+      const wd = (iso) => new Date(iso + "T12:00").toLocaleDateString("de-DE", { weekday: "long" });
+      if (D.temp !== undefined) S.push({ key: "temp", cat: "Wetter", value: `${Math.round(D.temp)}°`, unit: "", goto: "weather",
+        text: D.rainSum >= 0.5 ? `${ovNf(D.rainSum, 1)} mm Regen bis heute Abend.` : `${D.label}, es bleibt trocken.`,
+        sub: `${Math.round(D.tmin)}° bis ${Math.round(D.tmax)}° · Sonne ${D.sunrise}–${D.sunset}` });
+      if (D.pgToday) {
+        const f = D.pgToday.fly;
+        S.push({ key: "pg", cat: "Gleitschirm", value: Math.round(f * 100), unit: "%", goto: "paragliding",
+          text: f >= 0.7 ? "Heute ist Flugtag." : f >= 0.35 ? "Fliegen geht, aber nur mäßig." : "Heute kein Flugtag.",
+          sub: D.pgNext ? `Nächste Chance: ${wd(D.pgNext.d)}, ${Math.round(D.pgNext.fly * 100)} %` : "In den nächsten 10 Tagen keine gute Chance",
+          status: f >= 0.7 ? st("good", "fliegbar") : f >= 0.35 ? st("warn", "mäßig") : st("bad", "kaum") });
+      }
+      if (D.aval) S.push({ key: "aval", cat: "Lawinen", value: D.aval.level, unit: "/5", goto: "snow",
+        text: `Lawinengefahr ${(AVALANCHE_LEVELS[D.aval.level] || "").toLowerCase()}.`, sub: D.aval.region,
+        status: D.aval.level <= 1 ? st("good", "gering") : D.aval.level === 2 ? st("warn", "mäßig") : st("bad", (AVALANCHE_LEVELS[D.aval.level] || "").toLowerCase()) });
+      if (D.oil) S.push({ key: "oil", cat: "Heizöl", value: Math.max(0, D.oil.days), unit: "Tage", goto: "heizoel",
+        text: D.oil.reorderDays !== null && D.oil.reorderDays <= 21 ? "Heizöl jetzt bestellen." : `Heizöl reicht bis ${hzDate(D.oil.empty, { day: "numeric", month: "long" })}.`,
+        sub: `${ovNf(D.oil.liters)} L im Tank · bestellen bis ${hzDate(D.oil.reorder, { day: "numeric", month: "short" })}`,
+        status: D.oil.reorderDays <= 0 ? st("bad", "bestellen") : D.oil.reorderDays <= 21 ? st("warn", "bald bestellen") : st("good", "reicht") });
+      if (D.warn !== undefined) S.push({ key: "warn", cat: "Warnungen", value: D.warn, unit: "", goto: "warnings",
+        text: D.warn ? `${D.warn === 1 ? "Eine aktive Wetterwarnung" : `${D.warn} aktive Wetterwarnungen`}.` : "Keine Wetterwarnung.",
+        sub: "Landkreis Traunstein, DWD", status: D.warn ? st("bad", "aktiv") : st("good", "keine") });
+      if (D.snow) S.push({ key: "snow", cat: "Schnee", value: Math.round(D.snow.cm), unit: "cm", goto: "snow",
+        text: `Schnee auf der ${D.snow.name}.`, sub: `${Math.round(D.snow.elev)} m · Neuschnee 24 h ${D.snow.new24 > 0 ? `${Math.round(D.snow.new24)} cm` : "keiner"}` });
+      if (D.wind !== undefined) S.push({ key: "wind", cat: "Chiemsee", value: Math.round(D.wind), unit: "km/h", goto: "chiemsee",
+        text: `Wind aus ${compassLabel(D.windDir)}, Böen ${Math.round(D.gust)} km/h.`, sub: D.water !== undefined ? `Wasser ${ovNf(D.water, 1)} °C` : "Wassertemperatur gerade nicht verfügbar",
+        status: D.gust >= 60 ? st("bad", "Sturm") : D.gust >= 40 ? st("warn", "böig") : null });
+      if (D.oilp) S.push({ key: "oilp", cat: "Heizölpreis", value: Math.round(D.oilp.cur), unit: "€", goto: "heizoel",
+        text: D.oilp.yoy !== undefined ? `${D.oilp.yoy >= 0 ? "Teurer" : "Günstiger"} als vor einem Jahr: ${D.oilp.yoy >= 0 ? "+" : ""}${ovNf(D.oilp.yoy)} %.` : "Tagespreis je 100 Liter.",
+        sub: "je 100 L bei 3000 L, Grassau", status: D.oilp.pos === undefined ? null : D.oilp.pos <= 0.33 ? st("good", "günstig") : D.oilp.pos >= 0.67 ? st("bad", "teuer") : st("warn", "mittel") });
+      if (D.planes !== undefined) S.push({ key: "air", cat: "Luftraum", value: D.planes, unit: "", goto: "flightradar",
+        text: `Flugzeuge über Grassau${D.mil ? `, ${D.mil} militärisch` : ""}.`, sub: `${D.planes150} bis 150 km · ${D.special} besondere` });
+      if (D.fb) S.push({ key: "fb", cat: "Flying Bulls", value: D.fb.air, unit: "", goto: "flyingbulls",
+        text: D.fb.air ? `Flying Bulls in der Luft: ${D.fb.types.join(", ")}.` : "Flying Bulls am Boden.",
+        sub: D.fb.last ? `zuletzt geflogen ${fbRelative(D.fb.last)} (${D.fb.lastType})` : "noch keine Flüge erfasst", status: D.fb.air ? st("good", "fliegt") : null });
+      if (D.bike) S.push({ key: "bike", cat: "Rennrad", value: ovNf(D.bike.year), unit: "km", goto: "training",
+        text: D.bike.goal ? `${Math.round((D.bike.year / D.bike.goal) * 100)} % vom Jahresziel.` : "Kilometer dieses Jahr.",
+        sub: `${D.bike.last ? `${D.bike.year >= D.bike.last ? "+" : ""}${Math.round(((D.bike.year - D.bike.last) / D.bike.last) * 100)} % zum Vorjahr · ` : ""}diese Woche ${ovNf(D.bike.week)} km` });
+      const rank = (s) => (s.status ? { bad: 0, warn: 1, good: 3 }[s.status[0]] : 2);
+      return S.map((s, i) => ({ ...s, i })).sort((a, b) => rank(a) - rank(b) || a.i - b.i);
+    }
+    const ovDot = (s) => (s && s.status ? `<span class="ov-st"><i style="background:${OV_STATUS[s.status[0]]}"></i>${escapeHtml(s.status[1])}</span>` : "");
+    function ovBindGoto(root) { root.querySelectorAll("[data-goto]").forEach((el) => el.addEventListener("click", () => { activatePage(el.dataset.goto); stopRotation(); })); }
+
+    // Startseite: Kacheln in unterschiedlicher Größe, jede Zahl mit kurzer
+    // Aussage und eigener kleiner Grafik (Verlauf, Skala, Füllstand, Ziel),
+    // dazu eine Webcam. Farbe nur als Statuspunkt mit Wort.
+    const OV_LABEL = { temp: "Wetter", pg: "Gleitschirm", aval: "Lawinen", snow: "Schnee", wind: "Chiemsee", oil: "Heizöl", oilp: "Heizölpreis", bike: "Rennrad", air: "Luftraum", fb: "Flying Bulls", warn: "Warnungen" };
+    const OV_GOTO = { temp: "weather", pg: "paragliding", aval: "snow", snow: "snow", wind: "chiemsee", oil: "heizoel", oilp: "heizoel", bike: "training", air: "flightradar", fb: "flyingbulls", warn: "warnings" };
+    const OV_CAMS = [
+      { id: "grassau-zeppelin", name: "Zeppelinhöhe", page: "webcamZeppelin" },
+      { id: "staffn", name: "Staffn-Alm", page: "webcam" },
+      { id: "grassau-reifinger-see", name: "Reifinger See", page: "webcamReifinger" },
+    ];
+    let ovCam = 0, ovLast = null;
+
+    function ovCamHtml() {
+      const cam = OV_CAMS[ovCam];
+      return `<div class="dc-tile dc-cam" style="grid-column: span 6" data-goto="${cam.page}">
+          <img src="${RUDI_WORKER}/webcam/${cam.id}?t=${Math.floor(Date.now() / 60000)}" alt="Webcam ${escapeHtml(cam.name)}" loading="lazy">
+          <span class="dc-cam-bar"><span class="dc-cam-tag">Webcam · live</span><span class="dc-cam-tabs">${OV_CAMS.map((c, i) => `<button data-cam="${i}" class="${i === ovCam ? "active" : ""}">${escapeHtml(c.name)}</button>`).join("")}</span></span>
+        </div>`;
+    }
+
+    function ovRender(D, state) {
+      const root = document.getElementById("ovRoot");
+      const S = D ? Object.fromEntries(ovStatements(D).map((s) => [s.key, s])) : {};
+      const mono = 'font-family="Geist Mono, monospace" font-size="10" fill="#8a8a8a"';
+      const tile = (span, key, viz = "", extra = "", showSub = false) => {
+        // showSub: true = Zusatzzeile unten, "tight" = direkt unter der Aussage
+        const s = S[key];
+        if (!s) return `<button class="dc-tile${state === "loading" ? " dc-wait" : " dc-na"}" style="grid-column: span ${span}" data-goto="${OV_GOTO[key]}">
+            <span class="dc-head"><span>${OV_LABEL[key]}</span></span><span class="dc-num">–</span><span class="dc-say">${state === "loading" ? "lädt…" : "gerade nicht verfügbar"}</span></button>`;
+        return `<button class="dc-tile${extra ? " has-extra" : ""}" style="grid-column: span ${span}" data-goto="${s.goto}">
+            <span class="dc-head"><span>${escapeHtml(s.cat)}</span>${ovDot(s)}</span>
+            <span class="dc-num">${escapeHtml(String(s.value))}${s.unit ? `<small>${escapeHtml(s.unit)}</small>` : ""}</span>
+            <span class="dc-say">${escapeHtml(s.text)}</span>
+            ${showSub && s.sub ? `<span class="dc-sub${showSub === "tight" ? " tight" : ""}">${escapeHtml(s.sub)}</span>` : ""}
+            ${viz ? `<span class="dc-viz">${viz}</span>` : ""}${extra}
+          </button>`;
+      };
+      let wxViz = "", pgViz = "", avViz = "", oilViz = "", priceViz = "", bikeViz = "", windViz = "", airViz = "";
+      if (D) {
+        // Wetter: Temperatur als Linie, Regen als Balken, über 24 Stunden
+        if (D.hours && D.hours.length >= 24) {
+          const W = 640, H = 120, pl = 4, pr = 4, top = 10, base = 96;
+          const ts = D.hours.map((h) => h.t), lo = Math.min(...ts) - 1, hi = Math.max(...ts) + 1;
+          const X = (i) => pl + (i / 23) * (W - pl - pr), Yt = (t) => top + (1 - (t - lo) / (hi - lo)) * (base - top - 20);
+          const pMax = Math.max(2, ...D.hours.map((h) => h.p || 0));
+          const nowH = Number(new Date().toLocaleString("en-GB", { hour: "2-digit", hour12: false, timeZone: "Europe/Berlin" })) % 24;
+          wxViz = `<svg viewBox="0 0 ${W} ${H}" width="100%" style="display:block">
+            ${D.hours.map((h, i) => (h.p > 0 ? `<rect x="${X(i) - 9}" y="${base - (h.p / pMax) * 40}" width="18" height="${(h.p / pMax) * 40}" rx="3" fill="#3a78c2"><title>${h.h} Uhr: ${ovNf(h.p, 1)} mm</title></rect>` : "")).join("")}
+            <line x1="0" x2="${W}" y1="${base}" y2="${base}" stroke="#000"/>
+            <path d="${D.hours.map((h, i) => `${i ? "L" : "M"}${X(i).toFixed(1)},${Yt(h.t).toFixed(1)}`).join(" ")}" fill="none" stroke="#000" stroke-width="2"/>
+            <circle cx="${X(nowH)}" cy="${Yt(D.hours[nowH].t)}" r="5" fill="#000" stroke="#fff" stroke-width="2"/>
+            ${[0, 6, 12, 18].map((h) => `<text x="${X(h) + 2}" y="${H - 6}" ${mono}>${h} Uhr</text>`).join("")}
+            <text x="${W - 4}" y="${H - 6}" ${mono} text-anchor="end">mm Regen</text>
+          </svg>`;
+        }
+        // Gleitschirm: 10 Tage Paraglidable als Punkte
+        if (D.pgDays) {
+          const fc = (f) => (f >= 0.7 ? "#2f8a55" : f >= 0.35 ? "#e0a800" : "#d6452f");
+          pgViz = `<span class="dc-days">${D.pgDays.slice(0, 10).map((x) => `<span title="${new Date(x.d + "T12:00").toLocaleDateString("de-DE", { weekday: "long" })}: ${Math.round(x.fly * 100)} %"><i style="background:${fc(x.fly)};${x.d === D.todayIso ? "box-shadow:0 0 0 2px #f2f2f2,0 0 0 3px #000;" : ""}"></i>${new Date(x.d + "T12:00").toLocaleDateString("de-DE", { weekday: "narrow" })}</span>`).join("")}</span>`;
+        }
+        // Lawinen: Skala 1–5
+        if (D.aval && S.aval) avViz = `<span class="dc-scale">${[1, 2, 3, 4, 5].map((n) => `<span class="${n <= D.aval.level ? "on" : ""}" style="${n === D.aval.level ? `background:${OV_STATUS[S.aval.status[0]]};color:#fff` : ""}">${n}</span>`).join("")}</span>`;
+        // Heizöl: Tank als Balken mit Nachbestell-Marke
+        if (D.oil) oilViz = `<span class="dc-bar"><span style="width:${Math.min(100, (D.oil.liters / D.oil.cap) * 100)}%"></span><i style="left:${(D.oil.reorderL / D.oil.cap) * 100}%"></i></span>
+          <span class="dc-scale-lbl"><span>0</span><span>${ovNf(D.oil.liters)} von ${ovNf(D.oil.cap)} L · Strich = bestellen</span><span>${ovNf(D.oil.cap)}</span></span>`;
+        // Heizölpreis: 12 Monate als Linie
+        if (D.oilp && D.oilp.hist.length > 30) {
+          const W = 400, H = 90, h = D.oilp.hist, x0 = hzMs(h[0][0]), x1 = hzMs(h[h.length - 1][0]);
+          const X = (d) => 2 + ((hzMs(d) - x0) / (x1 - x0)) * (W - 8), Y = (v) => 8 + (1 - (v - D.oilp.lo) / (D.oilp.hi - D.oilp.lo)) * (H - 28);
+          priceViz = `<svg viewBox="0 0 ${W} ${H}" width="100%" style="display:block">
+            <path d="${h.map(([d, v], i) => `${i ? "L" : "M"}${X(d).toFixed(1)},${Y(v).toFixed(1)}`).join(" ")}" fill="none" stroke="#000" stroke-width="2" stroke-linejoin="round"/>
+            <circle cx="${X(h[h.length - 1][0])}" cy="${Y(h[h.length - 1][1])}" r="4.5" fill="#000" stroke="#fff" stroke-width="2"/>
+            <text x="2" y="${H - 4}" ${mono}>vor 12 Monaten ${ovNf(D.oilp.ago)} €</text>
+            <text x="${W - 4}" y="${H - 4}" ${mono} text-anchor="end">Tief ${ovNf(D.oilp.lo)} · Hoch ${ovNf(D.oilp.hi)}</text>
+          </svg>`;
+        }
+        // Rennrad: Fortschritt zum Jahresziel, Strich = Vorjahr
+        if (D.bike && D.bike.goal) bikeViz = `<span class="dc-bar"><span style="width:${Math.min(100, (D.bike.year / D.bike.goal) * 100)}%"></span>${D.bike.last ? `<i style="left:${Math.min(100, (D.bike.last / D.bike.goal) * 100)}%"></i>` : ""}</span>
+          <span class="dc-scale-lbl"><span>0</span><span>Strich = Vorjahr ${D.bike.last ? ovNf(D.bike.last) : "–"} km</span><span>Ziel ${ovNf(D.bike.goal)}</span></span>`;
+        // Wind: Pfeil zeigt, wohin der Wind weht
+        if (D.wind !== undefined) windViz = `<svg viewBox="0 0 60 60" width="64" height="64" class="dc-arrow"><circle cx="30" cy="30" r="27" fill="none" stroke="#d2d2d2"/><g transform="rotate(${(D.windDir + 180) % 360} 30 30)"><path d="M30 8 L39 34 L30 28 L21 34 Z" fill="#000"/></g></svg>`;
+        // Luftraum: Flugzeuge bis 60 km um Grassau
+        if (D.planeDots) {
+          const R = 70, c = CENTERS.grassau, kx = 111 * Math.cos((c.lat * Math.PI) / 180);
+          airViz = `<svg viewBox="0 0 150 150" width="150" height="150" class="dc-radar"><circle cx="75" cy="75" r="${R}" fill="none" stroke="#d2d2d2"/><circle cx="75" cy="75" r="${(R * 50) / 60}" fill="none" stroke="#e3e3e3" stroke-dasharray="2 3"/><circle cx="75" cy="75" r="3" fill="#000"/>
+            ${D.planeDots.map((p) => `<circle cx="${(75 + (((p.lon - c.lon) * kx) / 60) * R).toFixed(1)}" cy="${(75 - (((p.lat - c.lat) * 111) / 60) * R).toFixed(1)}" r="${p.mil ? 4 : 3}" fill="${p.mil ? "#d6452f" : p.sp ? "#000" : "#3a78c2"}"/>`).join("")}
+            <text x="75" y="148" text-anchor="middle" ${mono}>60 km</text></svg>`;
+        }
+      }
+      root.innerHTML = `<div class="dc-grid">
+          ${ovCamHtml()}
+          ${tile(6, "temp", wxViz, "", "tight")}
+          ${tile(3, "pg", pgViz)}
+          ${tile(3, "aval", avViz)}
+          ${tile(3, "snow", "", "", true)}
+          ${tile(3, "wind", "", windViz, true)}
+          ${tile(4, "oil", oilViz)}
+          ${tile(4, "oilp", priceViz)}
+          ${tile(4, "bike", bikeViz)}
+          ${tile(6, "air", "", airViz, true)}
+          ${tile(3, "fb", "", "", true)}
+          ${tile(3, "warn", "", "", true)}
+        </div>`;
+      ovBindGoto(root);
+      root.querySelectorAll(".dc-cam-tabs button").forEach((b) => b.addEventListener("click", (e) => {
+        e.stopPropagation();
+        ovCam = Number(b.dataset.cam);
+        const camEl = root.querySelector(".dc-cam");
+        camEl.outerHTML = ovCamHtml();
+        ovRender(ovLast, ovLast ? "done" : "loading");
+      }));
     }
 
     async function loadOverview() {
-      document.getElementById("briefingTime").textContent = new Date().toLocaleString("de-DE", {
-        weekday: "long", day: "2-digit", month: "long", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin",
-      });
-      ovBuild();
-      const nf = (v, d = 0) => Number(v).toLocaleString("de-DE", { minimumFractionDigits: d, maximumFractionDigits: d });
-      const run = (ids, fn) => fn().catch((e) => { console.warn("Übersicht:", ids, e); ids.forEach((id) => ovSet(id, null)); });
-      const json = (url) => fetchJson(url, { headers: { Accept: "application/json" } });
-
-      // Wetter Grassau + Wind Chiemsee in einer Abfrage (zwei Orte)
-      run(["temp", "rain", "wind"], async () => {
-        const params = new URLSearchParams({
-          latitude: `${LOCATION.lat},47.875`, longitude: `${LOCATION.lon},12.45`,
-          current: "temperature_2m,weathercode,wind_speed_10m,wind_direction_10m,wind_gusts_10m",
-          daily: "temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum",
-          timezone: "Europe/Berlin", forecast_days: "1",
-        });
-        const [g, c] = await json(`${WEATHER_API}?${params}`);
-        ovSet("temp", { value: Math.round(g.current.temperature_2m), unit: "°C", sub: `${weatherLabel(g.current.weathercode)} · ${Math.round(g.daily.temperature_2m_min[0])}° bis ${Math.round(g.daily.temperature_2m_max[0])}°` });
-        ovSet("rain", { value: Math.round(g.daily.precipitation_probability_max[0]), unit: "%", sub: `${nf(g.daily.precipitation_sum[0], 1)} mm erwartet` });
-        const gust = Math.round(c.current.wind_gusts_10m);
-        ovSet("wind", { value: Math.round(c.current.wind_speed_10m), unit: "km/h", sub: `aus ${compassLabel(c.current.wind_direction_10m)} · Böen ${gust}`, status: gust >= 60 ? ["bad", "Sturm"] : gust >= 40 ? ["warn", "böig"] : null });
-      });
-      run(["water"], async () => {
-        const d = await json(`${RUDI_WORKER}/chiemsee/watertemp`);
-        ovSet("water", { value: nf(d.temperatureC, 1), unit: "°C", sub: "Station Stock" });
-      });
-
-      // Berge
-      run(["pg"], async () => {
-        const d = await json(`${RUDI_WORKER}/paraglidable`);
-        const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Berlin" });
-        const spots = d[today] || d[Object.keys(d).sort()[0]] || [];
-        if (!spots.length) throw new Error("keine Spots");
-        const best = spots.reduce((a, b) => (b.forecast.fly > a.forecast.fly ? b : a));
-        const f = best.forecast.fly;
-        ovSet("pg", { value: Math.round(f * 100), unit: "%", sub: `beste Aussicht: ${best.name.split(" ")[0]} (Paraglidable)`, status: f >= 0.7 ? ["good", "fliegbar"] : f >= 0.35 ? ["warn", "mäßig"] : ["bad", "kaum"] });
-      });
-      run(["avalanche"], async () => {
-        const d = await json(`${RUDI_WORKER}/avalanche`);
-        if (!d.available || !d.dangerLevel) { ovSet("avalanche", { value: "–", sub: "kein Lagebericht" }); return; }
-        const lvl = d.dangerLevel;
-        ovSet("avalanche", { value: lvl, unit: "von 5", sub: d.region || "Chiemgau", status: [lvl <= 1 ? "good" : lvl === 2 ? "warn" : "bad", AVALANCHE_LEVELS[lvl] || ""] });
-      });
-      run(["snow"], async () => {
-        const d = await json(`${RUDI_WORKER}/snow/stations`);
-        const st = (d.stations || []).filter((s) => s.snowCm !== null && s.elevation >= 1000).sort((a, b) => a.distanceKm - b.distanceKm)[0];
-        if (!st) throw new Error("keine Station");
-        ovSet("snow", { value: Math.round(st.snowCm), unit: "cm", sub: `${st.name.replace(/ LWD$/, "")}, ${Math.round(st.elevation)} m` });
-      });
-      run(["warn"], async () => {
-        const d = await json(`${RUDI_WORKER}/warnings/traunstein`);
-        const n = d.count ?? 0;
-        ovSet("warn", { value: n, sub: "Landkreis Traunstein (DWD)", status: n ? ["bad", "aktiv"] : ["good", "keine"] });
-      });
-
-      // Luftraum
-      run(["planes", "mil", "special"], async () => {
-        const response = await fetch(`${API_BASE}/aircraft`, { headers: { Accept: "application/json" }, cache: "no-store" });
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        const payload = await response.json();
-        const center = CENTERS.grassau;
-        const all = (Array.isArray(payload.ac) ? payload.ac : []).map(normalizeAircraft).filter(Boolean).filter((a) => a.altitude !== 0)
-          .map((a) => ({ ...a, distKm: haversineKm(center, a) }));
-        const near = all.filter((a) => a.distKm <= 50);
-        const mil = all.filter((a) => a.isMilitary && a.distKm <= 150).sort((a, b) => a.distKm - b.distKm);
-        const special = all.filter((a) => a.isSpecial && !a.isMilitary && a.distKm <= 150).sort((a, b) => a.distKm - b.distKm);
-        const closest = (list) => (list.length ? `nächstes: ${list[0].callsign || list[0].registration || "?"} · ${Math.round(list[0].distKm)} km` : "keins in der Luft");
-        ovSet("planes", { value: near.length, sub: `${all.filter((a) => a.distKm <= 150).length} bis 150 km · live` });
-        ovSet("mil", { value: mil.length, sub: closest(mil) });
-        ovSet("special", { value: special.length, sub: closest(special) });
-      });
-      run(["fb"], async () => {
-        const { aircraft = [] } = await json(`${RUDI_WORKER}/flyingbulls/status`);
-        const airborne = aircraft.filter((a) => a.airborne);
-        const last = aircraft.filter((a) => a.landedAt).sort((a, b) => b.landedAt - a.landedAt)[0];
-        ovSet("fb", {
-          value: airborne.length,
-          sub: airborne.length ? airborne.map((a) => a.type).join(", ") : last ? `zuletzt ${fbRelative(last.landedAt)}` : "noch keine Flüge erfasst",
-          status: airborne.length ? ["good", "fliegt"] : null,
-        });
-      });
-
-      // Haus & Rennrad
-      run(["oil"], async () => {
-        const d = await json(`${RUDI_WORKER}/heizoel`);
-        const c = heizoelCalc(d, null);
-        if (!c.rate || !c.linEmpty) { ovSet("oil", { value: "–", sub: "zu wenige Messungen" }); return; }
-        const days = hzDays(hzToday(), c.linEmpty);
-        const toReorder = c.linReorder ? hzDays(hzToday(), c.linReorder) : null;
-        ovSet("oil", {
-          value: Math.max(0, days), unit: "Tage",
-          sub: `bis ${hzDate(c.linEmpty, { day: "numeric", month: "short" })} · ${nf(c.todayLin ?? c.last.liter)} L im Tank`,
-          status: toReorder !== null && toReorder <= 0 ? ["bad", "nachbestellen"] : toReorder !== null && toReorder <= 21 ? ["warn", `bestellen in ${toReorder} T.`] : ["good", `bestellen in ${toReorder} T.`],
-        });
-      });
-      run(["oilprice"], async () => {
-        const p = await json(`${RUDI_WORKER}/heizoel/preise`);
-        const offers = (p.offers || []).filter((o) => o.amount === 3000);
-        if (!offers.length) throw new Error("kein Preis");
-        const cur = Math.min(...offers.map((o) => o.per100));
-        const hist = (p.history && p.history.points) || [];
-        const startIso = hzIso(hzMs(hzToday()) - 365 * HZ_DAY);
-        const year = hist.filter(([dd]) => dd >= startIso);
-        let sub = "bei 3000 L", status = null;
-        if (year.length > 30) {
-          const ago = year[0][1], vals = year.map(([, v]) => v), lo = Math.min(...vals), hi = Math.max(...vals);
-          const pct = ((cur - ago) / ago) * 100;
-          sub = `${pct >= 0 ? "+" : ""}${nf(pct)} % zum Vorjahr · bei 3000 L`;
-          const pos = hi > lo ? (cur - lo) / (hi - lo) : 0.5;
-          status = pos <= 0.33 ? ["good", "günstig"] : pos >= 0.67 ? ["bad", "teuer"] : ["warn", "mittel"];
-        }
-        ovSet("oilprice", { value: nf(cur, 0), unit: "€", sub, status });
-      });
-      run(["bikeYear", "bikeWeek"], async () => {
-        const d = await json(`${RUDI_WORKER}/training`);
-        const y = d.year || {}, goal = d.goalKm || 0;
-        const vsLast = d.lastYearToDate && d.lastYearToDate.km ? Math.round(((y.km - d.lastYearToDate.km) / d.lastYearToDate.km) * 100) : null;
-        ovSet("bikeYear", { value: nf(y.km || 0), unit: "km", sub: `${goal ? `${Math.round(((y.km || 0) / goal) * 100)} % von ${nf(goal)} km` : ""}${vsLast !== null ? ` · ${vsLast >= 0 ? "+" : ""}${vsLast} % zum Vorjahr` : ""}` });
-        const w = d.week || {}, lw = d.lastWeek || {};
-        ovSet("bikeWeek", { value: nf(w.km || 0), unit: "km", sub: `${w.count || 0} Fahrten · letzte Woche ${nf(lw.km || 0)} km` });
-      });
+      document.getElementById("briefingTime").textContent = new Date().toLocaleString("de-DE", { weekday: "long", day: "2-digit", month: "long", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" });
+      if (!ovLast) ovRender(null, "loading");
+      ovLast = await ovLoadData();
+      ovRender(ovLast, "done");
     }
 
     // ---------------------------------------------------------------
