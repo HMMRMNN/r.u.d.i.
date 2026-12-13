@@ -524,6 +524,15 @@
   .hz-del:hover { color: var(--brick); }
   .hz-warn { color: var(--brick); }
   .hz-verdict { display: inline-block; font-family: var(--mono); font-size: 10px; font-weight: 400; padding: 1px 8px; margin-left: 4px; border-radius: 999px; background: var(--panel); vertical-align: 1px; }
+  .hz-chart-wrap { position: relative; }
+  .hz-tip { position: absolute; top: 6px; left: 0; display: none; pointer-events: none; z-index: 5; background: var(--bg); border: 1px solid var(--line-soft); border-radius: .5rem; padding: 6px 10px; font-family: var(--mono); font-size: 11px; line-height: 1.5; white-space: nowrap; box-shadow: 0 2px 10px rgba(0,0,0,.08); }
+  .hz-tip b { font-size: 13px; font-weight: 600; }
+  .hz-tip span { color: var(--ink-soft); }
+  .hz-tip-date { color: var(--ink-soft); margin-bottom: 2px; }
+  .hz-key { display: inline-block; width: 14px; height: 0; vertical-align: middle; margin-right: 6px; }
+  .hz-month-table td { text-align: center; padding: 6px 2px; border-bottom: none; font-family: var(--mono); }
+  .hz-month-table td b { font-size: 12px; font-weight: 600; }
+  .hz-bar { cursor: default; }
   .hz-verdict.good { background: var(--forest-soft); color: var(--forest); }
   .hz-verdict.bad { background: var(--brick-soft); color: var(--brick); }
 
@@ -1070,7 +1079,10 @@
 
         <div class="grid" style="grid-template-columns: 2fr 3fr; margin-top:18px; align-items:start;">
           <div class="panel" id="hzPricePanel"><p class="panel-label">Heizölpreise Grassau (83224)</p><div class="empty-note">Lädt…</div></div>
-          <div class="panel" id="hzPriceChartPanel"><p class="panel-label">Preisverlauf</p><div class="empty-note">Lädt…</div></div>
+          <div class="panel" id="hzPriceChartPanel"><p class="panel-label">Preisverlauf · letzte 12 Monate</p><div class="empty-note">Lädt…</div></div>
+        </div>
+        <div class="grid" style="grid-template-columns: 1fr; margin-top:18px;">
+          <div class="panel" id="hzPriceMonthsPanel"><p class="panel-label">Monatsdurchschnitt · letzte 12 Monate</p><div class="empty-note">Lädt…</div></div>
         </div>
         <p class="footer-note">Tank: rund, aufrecht, 3000 L = 108 cm (27,78 L je cm). Messwerte werden im R.U.D.I.-Worker gespeichert. Temperaturen: Open-Meteo. Preise: HeizOel24 und esyoil, Tagespreise inkl. MwSt. für eine Abladestelle, ohne Gewähr.</p>
       </section>
@@ -3952,25 +3964,40 @@
       const today = hzToday();
       const ry = Y(c.reorderL);
       el.innerHTML = `<p class="panel-label">Füllstand &amp; Hochrechnung</p>
-        <svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" style="width:100%;height:auto;display:block" xmlns="http://www.w3.org/2000/svg">
+        <div class="hz-chart-wrap">
+        <svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" style="width:100%;height:auto;display:block;touch-action:none" xmlns="http://www.w3.org/2000/svg">
           ${grid}
           <text x="${pl - 6}" y="${pt - 14}" text-anchor="end" font-size="9" fill="#8a8a8a" font-family="Geist Mono, monospace">Liter</text>
           <text x="${W - pr + 6}" y="${pt - 14}" font-size="9" fill="#8a8a8a" font-family="Geist Mono, monospace">cm</text>
           <line x1="${pl}" x2="${W - pr}" y1="${ry}" y2="${ry}" stroke="#d6452f" stroke-dasharray="5 4"/>
           <text x="${W - pr - 4}" y="${ry - 5}" text-anchor="end" font-size="10" fill="#d6452f" font-family="Geist Mono, monospace">Nachbestellen (${hzNum(data.reorderCm)} cm)</text>
           ${today >= first && hzMs(today) <= x1 ? `<line x1="${X(today)}" x2="${X(today)}" y1="${pt}" y2="${H - pb}" stroke="#8a8a8a" stroke-dasharray="2 3"/><text x="${X(today) + 4}" y="${pt + 10}" font-size="10" fill="#8a8a8a" font-family="Geist Mono, monospace">heute</text>` : ""}
-          ${c.rate ? `<path d="${path(clip(c.wx))}" fill="none" stroke="#3a78c2" stroke-width="1.5" stroke-dasharray="6 4"/>
-          <path d="${path(clip(c.lin))}" fill="none" stroke="#000" stroke-width="1.5" stroke-dasharray="6 4"/>` : ""}
+          ${c.rate ? `<path d="${path(clip(c.wx))}" fill="none" stroke="${HZ_SERIES_COLOR.regional}" stroke-width="2" stroke-dasharray="6 4"/>
+          <path d="${path(clip(c.lin))}" fill="none" stroke="${HZ_SERIES_COLOR.national}" stroke-width="2" stroke-dasharray="6 4"/>` : ""}
           <path d="${path(meas)}" fill="none" stroke="#000" stroke-width="2"/>
           ${meas.map(([d, l], i) => `<circle cx="${X(d)}" cy="${Y(l)}" r="4" fill="${c.rows[i].delivered ? "#2f8a55" : "#000"}"><title>${hzDate(d)}: ${hzNum(c.rows[i].cm, 1)} cm · ${hzNum(l)} L</title></circle>`).join("")}
         </svg>
+        <div class="hz-tip"></div>
+        </div>
         <div class="live-map-legend" style="position:static;margin-top:8px;justify-content:flex-start;background:none;padding:0;">
-          <span><span class="legend-swatch" style="background:#000"></span>gemessen</span>
-          <span>– – Hochrechnung linear (${c.rate ? hzNum(c.rate, 1) : "–"} L/Tag)</span>
-          <span style="color:#3a78c2">– – mit Kälte-Korrektur (Gradtage)</span>
+          <span><i class="hz-key" style="border-top:2px solid #000"></i>gemessen</span>
+          <span><i class="hz-key" style="border-top:2px dashed ${HZ_SERIES_COLOR.national}"></i>Hochrechnung linear (${c.rate ? hzNum(c.rate, 1) : "–"} L/Tag)</span>
+          <span><i class="hz-key" style="border-top:2px dashed ${HZ_SERIES_COLOR.regional}"></i>mit Kälte-Korrektur (Gradtage)</span>
           <span><span class="legend-swatch" style="background:#2f8a55"></span>Lieferung</span>
         </div>
         <p class="pg-note" style="margin-top:6px;">Linear: aktueller Tagesverbrauch bleibt gleich. Kälte-Korrektur: Verbrauch je Gradtag (20 °C innen, Heizgrenze 15 °C) aus dem Zeitraum ${c.base ? `${hzDate(c.base.date, { day: "2-digit", month: "2-digit" })}–${hzDate(c.last.date, { day: "2-digit", month: "2-digit" })}` : "–"}${c.tempMeanWin !== null && c.tempMeanWin !== undefined ? ` (Ø ${hzNum(c.tempMeanWin, 1)} °C${c.hddReal ? "" : ", teils geschätzt"})` : ""}, danach 16 Tage Wettervorhersage und langjährige Monatsmittel. Mindestens ${Math.round(HZ_BASELOAD * 100)} % für Warmwasser.</p>`;
+      const fmtL = (v) => `${hzNum(v)} L · ${hzNum(v / c.lpc, 1)} cm`;
+      hzCrosshair(el.querySelector(".hz-chart-wrap"), {
+        W, X, invX: (sx) => x0 + ((sx - pl) / (W - pl - pr)) * (x1 - x0), top: pt, bottom: H - pb,
+        series: [
+          { name: "gemessen", color: "#000", pts: meas, tol: 0, fmt: fmtL },
+          ...(c.rate ? [
+            { name: "linear", color: HZ_SERIES_COLOR.national, dash: true, pts: clip(c.lin).slice(1), tol: 0, fmt: fmtL },
+            { name: "Kälte-Korrektur", color: HZ_SERIES_COLOR.regional, dash: true, pts: clip(c.wx).slice(1), tol: 0, fmt: fmtL },
+          ] : []),
+        ],
+        dateFmt: (iso) => hzDate(iso, { weekday: "short", day: "2-digit", month: "2-digit", year: "numeric" }),
+      });
     }
 
     function renderHzTables(data, c) {
@@ -4013,18 +4040,75 @@
     }
     function hzTierFor(liters) { return liters >= 2500 ? 3000 : liters >= 1500 ? 2000 : 1000; }
 
+    // Farben je Datenreihe (feste Zuordnung, geprüft auf Farbfehlsichtigkeit)
+    const HZ_SERIES_COLOR = { regional: "#3a78c2", national: "#c98a00", own: "#7a4fd0" };
+
+    // Fadenkreuz mit Tooltip für Liniendiagramme mit Datumsachse.
+    // series: [{ name, color, pts: [[iso, wert]], tol (Tage), fmt }]
+    function hzCrosshair(wrap, { W, X, invX, series, top, bottom, dateFmt }) {
+      const svg = wrap.querySelector("svg"), tip = wrap.querySelector(".hz-tip");
+      const ns = "http://www.w3.org/2000/svg";
+      const line = document.createElementNS(ns, "line");
+      line.setAttribute("y1", top); line.setAttribute("y2", bottom);
+      line.setAttribute("stroke", "#000"); line.setAttribute("stroke-width", "1"); line.setAttribute("visibility", "hidden");
+      svg.appendChild(line);
+      const dates = [...new Set(series.flatMap((s) => s.pts.map(([d]) => d)))].sort();
+      if (!dates.length) return;
+      const dms = dates.map(hzMs);
+      const nearest = (pts, iso, tol) => {
+        let best = null, bd = Infinity;
+        for (const p of pts) { const dd = Math.abs(hzDays(p[0], iso)); if (dd < bd) { bd = dd; best = p; } }
+        return best && bd <= tol ? best : null;
+      };
+      const hide = () => { line.setAttribute("visibility", "hidden"); tip.style.display = "none"; };
+      svg.addEventListener("pointermove", (ev) => {
+        const r = svg.getBoundingClientRect();
+        const sx = (ev.clientX - r.left) * (W / r.width);
+        const ms = invX(sx);
+        let k = 0, bd = Infinity;
+        dms.forEach((t, i) => { const dd = Math.abs(t - ms); if (dd < bd) { bd = dd; k = i; } });
+        const iso = dates[k];
+        const x = X(iso);
+        line.setAttribute("x1", x); line.setAttribute("x2", x); line.setAttribute("visibility", "visible");
+        tip.replaceChildren();
+        const head = document.createElement("div");
+        head.className = "hz-tip-date"; head.textContent = dateFmt(iso);
+        tip.appendChild(head);
+        series.forEach((s) => {
+          const p = nearest(s.pts, iso, s.tol ?? 3);
+          if (!p) return;
+          const row = document.createElement("div");
+          const key = document.createElement("i"); key.className = "hz-key"; key.style.borderTop = `2px ${s.dash ? "dashed" : "solid"} ${s.color}`;
+          const val = document.createElement("b"); val.textContent = s.fmt(p[1]);
+          const name = document.createElement("span"); name.textContent = ` ${s.name}`;
+          row.append(key, val, name);
+          tip.appendChild(row);
+        });
+        tip.style.display = "block";
+        const px = (x / W) * r.width;
+        const tw = tip.offsetWidth;
+        tip.style.left = `${px + 14 + tw > r.width ? px - 14 - tw : px + 14}px`;
+      });
+      svg.addEventListener("pointerleave", hide);
+    }
+
     function renderHzPrices(data, c) {
       const pp = document.getElementById("hzPricePanel");
       const cp = document.getElementById("hzPriceChartPanel");
+      const mp = document.getElementById("hzPriceMonthsPanel");
       const p = hzState.prices;
       const links = `<a href="https://www.heizoel24.de/heizoelpreise/bayern/traunstein/grassau-83224" target="_blank" rel="noopener" style="color:inherit">HeizOel24</a> · <a href="https://www.esyoil.com/heizoelpreise/plz-83224" target="_blank" rel="noopener" style="color:inherit">esyoil</a>`;
       if (p === null) { pp.innerHTML = `<p class="panel-label">Heizölpreise Grassau (83224)</p><div class="empty-note">Lädt…</div>`; return; }
-      if (!p || (!p.offers.length && !(p.history && p.history.points.length) && !(p.own && p.own.length))) {
+      const histories = p ? (p.histories && p.histories.length ? p.histories : p.history ? [{ kind: "national", ...p.history }] : []) : [];
+      const own = p ? (p.own || []).map((x) => [x.date, x.h24_3000 ?? x.esy_3000]).filter(([, v]) => Number.isFinite(v)) : [];
+      if (!p || (!p.offers.length && !histories.length && !own.length)) {
         pp.innerHTML = `<p class="panel-label">Heizölpreise Grassau (83224)</p><div class="empty-note">Preise gerade nicht abrufbar.</div><p class="pg-note">Direkt vergleichen: ${links}</p>`;
-        cp.innerHTML = `<p class="panel-label">Preisverlauf</p><div class="empty-note">Kein Verlauf verfügbar.</div>`;
+        cp.innerHTML = `<p class="panel-label">Preisverlauf · letzte 12 Monate</p><div class="empty-note">Kein Verlauf verfügbar. Der Worker schreibt ab jetzt jeden Abend den Tagespreis für 83224 mit.</div>`;
+        mp.innerHTML = `<p class="panel-label">Monatsdurchschnitt · letzte 12 Monate</p><div class="empty-note">Kein Verlauf verfügbar.</div>`;
         return;
       }
-      // Bestellmengen: jetzt auffüllen und beim Nachbestellpunkt
+
+      // ---- Tagespreise und Kosten ----
       const target = data.tank.liter * HZ_FILL_TARGET;
       const nowL = c.last ? (c.todayLin ?? c.last.liter) : 0;
       const fillNow = Math.max(0, target - nowL), fillReorder = Math.max(0, target - c.reorderL);
@@ -4035,70 +4119,146 @@
         ${amounts.map((a) => `<tr><td>${hzNum(a)} L</td>${sources.map((s) => { const o = p.offers.find((x) => x.source === s && x.amount === a); return `<td class="num-cell">${o ? `${hzNum(o.per100, 2)} €<br><small>${hzNum(o.total)} € gesamt</small>` : "–"}</td>`; }).join("")}</tr>`).join("")}
         </tbody></table>` : `<div class="empty-note">Kein Tagespreis für 83224.</div>`;
       const cNow = cost(fillNow), cReorder = cost(fillReorder);
+      const p3000 = hzBestPrice(p, 3000);
       pp.innerHTML = `<p class="panel-label">Heizölpreise Grassau (83224) · je 100 L</p>
         ${table}
         <div class="pg-facts" style="grid-template-columns: repeat(2, minmax(0,1fr)); margin-top:14px;">
           <div><span>Jetzt auffüllen</span>${hzNum(fillNow)} L${cNow ? ` ≈ ${hzNum(cNow)} €` : ""}</div>
           <div><span>Beim Nachbestellpunkt</span>${hzNum(fillReorder)} L${cReorder ? ` ≈ ${hzNum(cReorder)} €` : ""}</div>
-          ${c.rate && hzBestPrice(p, 3000) ? `<div><span>Heizkosten aktuell</span>≈ ${hzNum((c.rate * hzBestPrice(p, 3000)) / 100, 2)} € am Tag · ${hzNum((c.rate * 30.4 * hzBestPrice(p, 3000)) / 100)} € im Monat</div>` : ""}
+          ${c.rate && p3000 ? `<div><span>Heizkosten aktuell</span>≈ ${hzNum((c.rate * p3000) / 100, 2)} € am Tag · ${hzNum((c.rate * 30.4 * p3000) / 100)} € im Monat</div>` : ""}
         </div>
         <p class="pg-note">Auffüllen bis ${Math.round(HZ_FILL_TARGET * 100)} % (${hzNum(target)} L). Stand: ${p.fetchedAt ? new Date(p.fetchedAt).toLocaleString("de-DE", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" }) : "–"} Uhr. Direkt vergleichen: ${links}</p>`;
 
-      // Verlauf: HeizOel24-Verlauf, ergänzt um den eigenen Tagesverlauf aus dem Worker
-      const series = [];
-      if (p.history && p.history.points.length) series.push({ name: p.history.source, color: "#000", pts: p.history.points });
-      const own = (p.own || []).map((x) => [x.date, x.h24_3000 ?? x.esy_3000]).filter(([, v]) => Number.isFinite(v));
-      if (own.length >= 2) series.push({ name: "eigene Tagesabfrage 83224 (3000 L)", color: "#3a78c2", pts: own });
-      const cur = hzBestPrice(p, 3000) ?? (series[0] ? series[0].pts[series[0].pts.length - 1][1] : null);
-      if (!series.length) {
-        cp.innerHTML = `<p class="panel-label">Preisverlauf</p><div class="empty-note">Noch kein Verlauf. Der Worker schreibt ab jetzt jeden Abend den Tagespreis für 83224 mit.</div>`;
+      // ---- Preisverlauf der letzten 12 Monate ----
+      const today = hzToday();
+      const startIso = hzIso(hzMs(today) - 365 * HZ_DAY);
+      const series = histories.map((h) => ({ name: h.source, kind: h.kind, color: HZ_SERIES_COLOR[h.kind] || HZ_SERIES_COLOR.national, pts: h.points.filter(([d]) => d >= startIso) })).filter((s) => s.pts.length);
+      if (own.length >= 2 || (!series.length && own.length)) series.push({ name: "eigene Tagesabfrage 83224", kind: "own", color: HZ_SERIES_COLOR.own, pts: own.filter(([d]) => d >= startIso) });
+      // Bezugsreihe für Kennzahlen und Monatswerte: die Reihe, die das Jahr am
+      // besten abdeckt (regional bevorzugt, wenn sie fast ein Jahr reicht).
+      const span = (s2) => (s2.pts.length > 1 ? hzDays(s2.pts[0][0], s2.pts[s2.pts.length - 1][0]) : 0);
+      const ref = [...series].sort((a2, b2) => {
+        const ca = span(a2) + (a2.kind === "regional" && span(a2) >= 300 ? 1000 : 0), cb = span(b2) + (b2.kind === "regional" && span(b2) >= 300 ? 1000 : 0);
+        return cb - ca;
+      })[0];
+      if (!ref || !ref.pts.length) {
+        cp.innerHTML = `<p class="panel-label">Preisverlauf · letzte 12 Monate</p><div class="empty-note">Noch kein Verlauf. Der Worker schreibt ab jetzt jeden Abend den Tagespreis für 83224 mit.</div>`;
+        mp.innerHTML = `<p class="panel-label">Monatsdurchschnitt · letzte 12 Monate</p><div class="empty-note">Noch kein Verlauf.</div>`;
         return;
       }
-      const ref = series[0].pts;
-      const vals = ref.map(([, v]) => v);
-      const lastIso = ref[ref.length - 1][0];
-      const since = (days) => ref.filter(([d]) => hzDays(d, lastIso) <= days).map(([, v]) => v);
-      const avg = (a) => a.reduce((s, v) => s + v, 0) / a.length;
-      const v30 = since(30), v365 = since(365);
-      const min = Math.min(...v365), max = Math.max(...v365);
-      const pos = cur !== null && max > min ? (cur - min) / (max - min) : null;
+      const rp = ref.pts;
+      const cur = p3000 ?? rp[rp.length - 1][1];
+      const vals = rp.map(([, v]) => v);
+      const avg = (a) => a.reduce((s2, v) => s2 + v, 0) / a.length;
+      const minP = rp.reduce((m2, q) => (q[1] < m2[1] ? q : m2)), maxP = rp.reduce((m2, q) => (q[1] > m2[1] ? q : m2));
+      const yearAgoP = rp.find(([d]) => hzDays(startIso, d) <= 14) || null;
+      const change = yearAgoP ? ((cur - yearAgoP[1]) / yearAgoP[1]) * 100 : null;
+      const pos = maxP[1] > minP[1] ? (cur - minP[1]) / (maxP[1] - minP[1]) : null;
       const verdict = pos === null ? "" : pos <= 0.33 ? `<b class="hz-verdict good">eher günstig</b>` : pos >= 0.67 ? `<b class="hz-verdict bad">eher teuer</b>` : `<b class="hz-verdict">mittel</b>`;
-      const wk = ref.filter(([d]) => hzDays(d, lastIso) >= 7).pop();
-      const trend = wk ? ref[ref.length - 1][1] - wk[1] : null;
-      const W = innerWidthOf(cp, 760), H = 240, pl = 44, pr = 12, pt = 12, pb = 26;
-      const all = series.flatMap((s) => s.pts);
-      const x0 = Math.min(...all.map(([d]) => hzMs(d))), x1 = Math.max(...all.map(([d]) => hzMs(d)), x0 + HZ_DAY);
-      const lo = Math.floor(Math.min(...all.map(([, v]) => v)) / 10) * 10 - 5, hi = Math.ceil(Math.max(...all.map(([, v]) => v)) / 10) * 10 + 5;
+      const lastIso = rp[rp.length - 1][0];
+      const wk = rp.filter(([d]) => hzDays(d, lastIso) >= 7).pop();
+      const trend = wk ? rp[rp.length - 1][1] - wk[1] : null;
+      const coverFrom = rp[0][0];
+      const dShort = (iso) => hzDate(iso, { day: "2-digit", month: "2-digit", year: "2-digit" });
+
+      const W = innerWidthOf(cp, 760), H = 260, pl = 44, pr = 14, pt = 14, pb = 26;
+      const x0 = hzMs(startIso), x1 = hzMs(today);
+      const all = series.flatMap((s2) => s2.pts.map(([, v]) => v));
+      const lo = Math.max(0, Math.floor(Math.min(...all, cur) / 10) * 10 - 10), hi = Math.ceil(Math.max(...all, cur) / 10) * 10 + 10;
       const X = (iso) => pl + ((hzMs(iso) - x0) / (x1 - x0)) * (W - pl - pr);
+      const invX = (sx) => x0 + ((sx - pl) / (W - pl - pr)) * (x1 - x0);
       const Y = (v) => pt + (1 - (v - lo) / (hi - lo)) * (H - pt - pb);
       let grid = "";
-      const step = hi - lo > 80 ? 20 : 10;
+      const step = hi - lo > 100 ? 20 : 10;
       for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) grid += `<line x1="${pl}" x2="${W - pr}" y1="${Y(v)}" y2="${Y(v)}" stroke="#ececec"/><text x="${pl - 6}" y="${Y(v) + 4}" text-anchor="end" font-size="10" fill="#8a8a8a" font-family="Geist Mono, monospace">${v}</text>`;
-      const spanDays = (x1 - x0) / HZ_DAY;
-      const labelEvery = spanDays > 200 ? 2 : 1;
-      let d = new Date(x0); d = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1));
-      for (let k = 0; d.getTime() <= x1 && k < 40; k++, d = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1))) {
-        if (spanDays > 60 && k % labelEvery) continue;
-        const iso = hzIso(d.getTime());
-        grid += `<line x1="${X(iso)}" x2="${X(iso)}" y1="${pt}" y2="${H - pb}" stroke="#f3f3f3"/><text x="${X(iso) + 3}" y="${H - pb + 14}" font-size="10" fill="#8a8a8a" font-family="Geist Mono, monospace">${d.toLocaleDateString("de-DE", { month: "short", timeZone: "UTC" })}${d.getUTCMonth() === 0 ? ` ${String(d.getUTCFullYear()).slice(2)}` : ""}</text>`;
+      for (let k = 0; k <= 12; k++) {
+        const dt = new Date(Date.UTC(+startIso.slice(0, 4), +startIso.slice(5, 7) - 1 + k, 1));
+        const iso = hzIso(dt.getTime());
+        if (iso < startIso || iso > today) continue;
+        grid += `<line x1="${X(iso)}" x2="${X(iso)}" y1="${pt}" y2="${H - pb}" stroke="#f3f3f3"/><text x="${X(iso) + 3}" y="${H - pb + 14}" font-size="10" fill="#8a8a8a" font-family="Geist Mono, monospace">${dt.toLocaleDateString("de-DE", { month: "short", timeZone: "UTC" })}${dt.getUTCMonth() === 0 ? ` ${String(dt.getUTCFullYear()).slice(2)}` : ""}</text>`;
       }
       const path = (pts) => pts.map(([dd, v], i) => `${i ? "L" : "M"}${X(dd).toFixed(1)},${Y(v).toFixed(1)}`).join(" ");
-      cp.innerHTML = `<p class="panel-label">Preisverlauf · € je 100 L</p>
-        <div class="pg-facts" style="grid-template-columns: repeat(4, minmax(0,1fr)); margin-top:0;">
-          <div><span>Heute (3000 L)</span>${cur !== null ? `${hzNum(cur, 2)} €` : "–"} ${verdict}</div>
-          <div><span>Ø 30 Tage</span>${v30.length ? `${hzNum(avg(v30), 2)} €` : "–"}</div>
-          <div><span>Spanne ${v365.length > 200 ? "12 Monate" : "im Zeitraum"}</span>${hzNum(min, 2)} – ${hzNum(max, 2)} €</div>
-          <div><span>Trend 7 Tage</span>${trend === null ? "–" : `${trend > 0 ? "▲ +" : trend < 0 ? "▼ " : "± "}${hzNum(trend, 2)} €`}</div>
+      const lbl = (q, txt, below) => `<text x="${Math.min(W - pr - 4, Math.max(pl + 4, X(q[0])))}" y="${Y(q[1]) + (below ? 16 : -8)}" text-anchor="middle" font-size="10" fill="#000" font-family="Geist Mono, monospace">${txt} ${hzNum(q[1], 0)}</text>`;
+      cp.innerHTML = `<p class="panel-label">Preisverlauf · letzte 12 Monate · € je 100 L</p>
+        <div class="pg-facts" style="grid-template-columns: repeat(5, minmax(0,1fr)); margin-top:0;">
+          <div><span>Heute (3000 L)</span>${hzNum(cur, 2)} € ${verdict}</div>
+          <div><span>Vor 12 Monaten</span>${yearAgoP ? `${hzNum(yearAgoP[1], 2)} € <small>(${change >= 0 ? "+" : ""}${hzNum(change, 0)} %)</small>` : `– <small>(Verlauf ab ${dShort(coverFrom)})</small>`}</div>
+          <div><span>Tiefstwert</span>${hzNum(minP[1], 2)} € <small>${dShort(minP[0])}</small></div>
+          <div><span>Höchstwert</span>${hzNum(maxP[1], 2)} € <small>${dShort(maxP[0])}</small></div>
+          <div><span>Ø 12 Monate · Trend 7 T.</span>${hzNum(avg(vals), 2)} € · ${trend === null ? "–" : `${trend > 0 ? "▲ +" : trend < 0 ? "▼ " : "± "}${hzNum(trend, 2)}`}</div>
         </div>
-        <svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" style="width:100%;height:auto;display:block" xmlns="http://www.w3.org/2000/svg">
-          ${grid}
-          ${series.map((s) => `<path d="${path(s.pts)}" fill="none" stroke="${s.color}" stroke-width="1.6"/>`).join("")}
-          ${cur !== null ? `<circle cx="${X(lastIso)}" cy="${Y(cur)}" r="3.5" fill="#d6452f"/>` : ""}
-        </svg>
+        <div class="hz-chart-wrap">
+          <svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" style="width:100%;height:auto;display:block;touch-action:none" xmlns="http://www.w3.org/2000/svg">
+            ${grid}
+            ${series.map((s2) => `<path d="${path(s2.pts)}" fill="none" stroke="${s2.color}" stroke-width="2" stroke-linejoin="round"/>`).join("")}
+            ${lbl(minP, "Tief", true)}${lbl(maxP, "Hoch", false)}
+            <circle cx="${X(lastIso)}" cy="${Y(rp[rp.length - 1][1])}" r="4" fill="${ref.color}" stroke="#fff" stroke-width="2"/>
+          </svg>
+          <div class="hz-tip"></div>
+        </div>
         <div class="live-map-legend" style="position:static;margin-top:6px;justify-content:flex-start;background:none;padding:0;">
-          ${series.map((s) => `<span><span class="legend-swatch" style="background:${s.color}"></span>${escapeHtml(s.name)}</span>`).join("")}
+          ${series.map((s2) => `<span><i class="hz-key" style="border-top:2px solid ${s2.color}"></i>${escapeHtml(s2.name)}</span>`).join("")}
         </div>
-        <p class="pg-note" style="margin-top:6px;">Einordnung: Lage des heutigen Preises zwischen Tiefst- und Höchstwert im Zeitraum (unteres Drittel = eher günstig). Keine Prognose – Heizöl folgt vor allem Rohöl (Brent) und Euro-Dollar-Kurs.</p>`;
+        <p class="pg-note" style="margin-top:6px;">Einordnung: Lage des heutigen Preises zwischen Tiefst- und Höchstwert der letzten 12 Monate (unteres Drittel = eher günstig). Keine Prognose – Heizöl folgt vor allem Rohöl (Brent) und dem Euro-Dollar-Kurs.${coverFrom > hzIso(hzMs(startIso) + 14 * HZ_DAY) ? ` Der Verlauf reicht erst ab ${hzDate(coverFrom)}.` : ""}</p>`;
+      hzCrosshair(cp.querySelector(".hz-chart-wrap"), {
+        W, X, invX, top: pt, bottom: H - pb,
+        series: series.map((s2) => ({ name: s2.name, color: s2.color, pts: s2.pts, tol: 3, fmt: (v) => `${hzNum(v, 2)} €` })),
+        dateFmt: (iso) => hzDate(iso, { weekday: "short", day: "2-digit", month: "2-digit", year: "numeric" }),
+      });
+
+      // ---- Monatsdurchschnitt (Balken ab 0, Werte für alle Monate in der Tabelle) ----
+      const months = [];
+      for (let k = 11; k >= 0; k--) {
+        const dt = new Date(Date.UTC(+today.slice(0, 4), +today.slice(5, 7) - 1 - k, 1));
+        const key = hzIso(dt.getTime()).slice(0, 7);
+        const mv = rp.filter(([d]) => d.startsWith(key)).map(([, v]) => v);
+        months.push({ key, label: dt.toLocaleDateString("de-DE", { month: "short", year: "2-digit", timeZone: "UTC" }), v: mv.length ? avg(mv) : null, n: mv.length });
+      }
+      const have = months.filter((m2) => m2.v !== null);
+      if (!have.length) { mp.innerHTML = `<p class="panel-label">Monatsdurchschnitt · letzte 12 Monate</p><div class="empty-note">Noch zu wenig Verlauf.</div>`; return; }
+      const mMin = have.reduce((a2, b2) => (b2.v < a2.v ? b2 : a2)), mMax = have.reduce((a2, b2) => (b2.v > a2.v ? b2 : a2));
+      const BW = innerWidthOf(mp, 1200), BH = 200, bl = 44, br = 10, bt = 22, bb = 24;
+      const top = Math.ceil(mMax.v / 20) * 20 + 20;
+      const slot = (BW - bl - br) / 12, bw = Math.max(8, slot - 10);
+      const BY = (v) => bt + (1 - v / top) * (BH - bt - bb);
+      let bgrid = "";
+      for (let v = 0; v <= top; v += 50) bgrid += `<line x1="${bl}" x2="${BW - br}" y1="${BY(v)}" y2="${BY(v)}" stroke="${v ? "#ececec" : "#000"}"/><text x="${bl - 6}" y="${BY(v) + 4}" text-anchor="end" font-size="10" fill="#8a8a8a" font-family="Geist Mono, monospace">${v}</text>`;
+      const bar = (x, y, w, base) => { const r2 = Math.min(4, w / 2, base - y); return `M${x},${base} V${y + r2} Q${x},${y} ${x + r2},${y} H${x + w - r2} Q${x + w},${y} ${x + w},${y + r2} V${base} Z`; };
+      const base = BY(0);
+      const bars = months.map((m2, i) => {
+        const x = bl + i * slot + (slot - bw) / 2;
+        const showLbl = m2 === mMin || m2 === mMax || i === 11;
+        return `<g class="hz-bar" data-i="${i}">
+          <rect x="${bl + i * slot}" y="${bt}" width="${slot}" height="${BH - bt - bb}" fill="transparent"/>
+          ${m2.v !== null ? `<path d="${bar(x, BY(m2.v), bw, base)}" fill="${ref.color}" ${m2.n < 10 ? 'fill-opacity="0.55"' : ""}/>` : ""}
+          ${m2.v !== null && showLbl ? `<text x="${x + bw / 2}" y="${BY(m2.v) - 6}" text-anchor="middle" font-size="10" fill="#000" font-family="Geist Mono, monospace">${hzNum(m2.v, 0)}</text>` : ""}
+          <text x="${x + bw / 2}" y="${BH - bb + 14}" text-anchor="middle" font-size="10" fill="#8a8a8a" font-family="Geist Mono, monospace">${m2.label}</text>
+        </g>`;
+      }).join("");
+      mp.innerHTML = `<p class="panel-label">Monatsdurchschnitt · letzte 12 Monate · € je 100 L · ${escapeHtml(ref.name)}</p>
+        <div class="hz-chart-wrap">
+          <svg viewBox="0 0 ${BW} ${BH}" width="${BW}" height="${BH}" style="width:100%;height:auto;display:block" xmlns="http://www.w3.org/2000/svg">${bgrid}${bars}</svg>
+          <div class="hz-tip"></div>
+        </div>
+        <table class="flight-table hz-month-table"><tbody><tr>${months.map((m2) => `<td><small>${m2.label}</small><br><b>${m2.v !== null ? hzNum(m2.v, 1) : "–"}</b></td>`).join("")}</tr></tbody></table>
+        <p class="pg-note" style="margin-top:6px;">Günstigster Monat: ${mMin.label} (${hzNum(mMin.v, 2)} €), teuerster: ${mMax.label} (${hzNum(mMax.v, 2)} €). Blasse Balken: weniger als 10 Tageswerte im Monat.</p>`;
+      const tipB = mp.querySelector(".hz-tip"), svgB = mp.querySelector("svg");
+      mp.querySelectorAll(".hz-bar").forEach((g) => {
+        g.addEventListener("pointermove", (ev) => {
+          const m2 = months[Number(g.dataset.i)];
+          tipB.replaceChildren();
+          const head = document.createElement("div"); head.className = "hz-tip-date"; head.textContent = m2.label;
+          const val = document.createElement("b"); val.textContent = m2.v !== null ? `${hzNum(m2.v, 2)} €` : "keine Daten";
+          const sub = document.createElement("div"); sub.textContent = m2.n ? `Ø aus ${m2.n} Tageswerten` : "";
+          tipB.append(head, val, sub);
+          tipB.style.display = "block";
+          const r = svgB.getBoundingClientRect();
+          const px = ev.clientX - r.left, tw = tipB.offsetWidth;
+          tipB.style.left = `${px + 14 + tw > r.width ? px - 14 - tw : px + 14}px`;
+          g.querySelector("path")?.setAttribute("stroke", "#000");
+        });
+        g.addEventListener("pointerleave", () => { tipB.style.display = "none"; g.querySelector("path")?.removeAttribute("stroke"); });
+      });
     }
 
     async function hzPost(body) {
