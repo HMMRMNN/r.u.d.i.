@@ -4380,17 +4380,19 @@ async function fetchHeizoelPrices({ debug = false } = {}) {
   const now = new Date();
   const yearAgo = new Date(now.getTime() - 370 * 86400000);
 
-  // Verlaufs-Kandidaten: welcher rangeType wie viele Tage liefert, ist nicht
-  // dokumentiert -- deshalb mehrere abfragen und den längsten nehmen.
+  // Verlaufs-Kandidaten. Live geprüft am 13.12.2026: rangeType 1 = 3 Monate,
+  // 3 = 6 Monate, 4 = 1 Monat, 5 = 1 Woche, 2 ungültig. Ein volles Jahr
+  // liefert der Jahresdurchschnitt (chartapi, Bund). Für die Region werden
+  // zusätzlich rangeType 0, 6 und 7 versucht (probe: Fehler werden nicht
+  // gemeldet), vielleicht reicht einer davon über ein Jahr.
   const histReqs = [
-    ...[1, 2, 3, 4, 5].map((rt) => ({ name: `heizoel24_history_rt${rt}`, kind: "national", url: `https://www.heizoel24.de/api/site/1/prices/history?amount=3000&productId=1&rangeType=${rt}` })),
-    ...[3, 4, 5].map((rt) => ({ name: `heizoel24_history_local_rt${rt}`, kind: "regional", url: `https://www.heizoel24.de/api/site/1/prices/history-local?${new URLSearchParams({ regionId: "0", rangeType: String(rt), withEndDate: "true", ...H24_LOCAL })}` })),
     { name: "heizoel24_average_year", kind: "national", url: `https://www.heizoel24.de/api/chartapi/GetAveragePriceHistory?countryId=1&minDate=${encodeURIComponent(yearAgo.toDateString())}&maxDate=${encodeURIComponent(now.toDateString())}` },
+    { name: "heizoel24_history_rt3", kind: "national", url: "https://www.heizoel24.de/api/site/1/prices/history?amount=3000&productId=1&rangeType=3" },
+    ...[3, 0, 6, 7].map((rt) => ({ name: `heizoel24_history_local_rt${rt}`, kind: "regional", probe: rt !== 3, url: `https://www.heizoel24.de/api/site/1/prices/history-local?${new URLSearchParams({ regionId: "0", rangeType: String(rt), withEndDate: "true", ...H24_LOCAL })}` })),
   ];
 
-  const [matrix, daily, esy, ...hists] = await Promise.allSettled([
+  const [matrix, esy, ...hists] = await Promise.allSettled([
     heizoelFetch(`https://www.heizoel24.de/api/site/1/prices/matrix?${qs}`),
-    heizoelFetch(`https://www.heizoel24.de/DailyPriceXml.ashx?zipCode=${HEIZOEL_PLZ}&litre=3000&unloadingpoints=1`, { headers: { Accept: "application/xml, text/xml, */*" } }),
     heizoelFetch("https://backbone.esyoil.com/heating-oil-calculator/v1/calculate", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -4398,10 +4400,10 @@ async function fetchHeizoelPrices({ debug = false } = {}) {
     }),
     ...histReqs.map((h) => heizoelFetch(h.url)),
   ]);
-  const settle = (name, r) => {
-    if (r.status !== "fulfilled") { out.errors.push(`${name}: ${errorMessage(r.reason)}`); return null; }
+  const settle = (name, r, probe = false) => {
+    if (r.status !== "fulfilled") { if (!probe) out.errors.push(`${name}: ${errorMessage(r.reason)}`); return null; }
     if (debug) raw[name] = { status: r.value.status, body: r.value.text };
-    if (!r.value.ok) { out.errors.push(`${name}: HTTP ${r.value.status}`); return null; }
+    if (!r.value.ok) { if (!probe) out.errors.push(`${name}: HTTP ${r.value.status}`); return null; }
     return r.value;
   };
 
@@ -4411,8 +4413,10 @@ async function fetchHeizoelPrices({ debug = false } = {}) {
     if (offers.length) out.offers.push(...offers);
     else out.errors.push("heizoel24_matrix: keine Preise erkannt");
   }
-  const d = settle("heizoel24_daily_xml", daily);
-  if (d && !out.offers.some((o) => o.amount === 3000)) {
+  // Tagespreis-XML nur als Ersatz, wenn die Matrix keinen 3000-L-Preis hat
+  const d = out.offers.some((o) => o.amount === 3000) ? null
+    : settle("heizoel24_daily_xml", (await Promise.allSettled([heizoelFetch(`https://www.heizoel24.de/DailyPriceXml.ashx?zipCode=${HEIZOEL_PLZ}&litre=3000&unloadingpoints=1`, { headers: { Accept: "application/xml, text/xml, */*" } })]))[0]);
+  if (d) {
     const per100 = heizoelXmlPrice(d.text);
     if (Number.isFinite(per100)) out.offers.push({ source: "HeizOel24", amount: 3000, per100: Math.round(per100 * 100) / 100, total: Math.round(per100 * 30) });
   }
@@ -4428,7 +4432,7 @@ async function fetchHeizoelPrices({ debug = false } = {}) {
   const cands = [];
   hists.forEach((r, i) => {
     const h = histReqs[i];
-    const v = settle(h.name, r);
+    const v = settle(h.name, r, h.probe);
     if (!v || !v.json) return;
     const points = heizoelHistoryFromJson(v.json);
     if (points.length >= 5) cands.push({ ...h, points, coverage: heizoelCoverage(points) });
@@ -4452,7 +4456,7 @@ async function handleHeizoelPrices(request, env) {
   const url = new URL(request.url);
   const debug = url.searchParams.get("debug") === "1";
   const cache = caches.default;
-  const cacheKey = new Request(`${url.origin}/__rudi_cache/heizoel-preise-v2`, { method: "GET" });
+  const cacheKey = new Request(`${url.origin}/__rudi_cache/heizoel-preise-v3`, { method: "GET" });
   if (!debug) {
     const cached = await cache.match(cacheKey);
     if (cached) {
