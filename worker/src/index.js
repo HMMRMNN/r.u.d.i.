@@ -247,6 +247,13 @@ export default {
         case "/pizza":
           return await handlePizza(request, env);
 
+        // Heizöl: Tank-Messwerte (GET/POST) und Preise für 83224.
+        case "/heizoel":
+          return await handleHeizoel(request, env);
+
+        case "/heizoel/preise":
+          return await handleHeizoelPrices(request, env);
+
         // Interessante-Flugzeuge-Alarm: /check von außen anstoßen
         // (z.B. alle 5 Min via cron-job.org), /flightalert liest nur
         // den zuletzt erkannten Zustand.
@@ -295,7 +302,7 @@ export default {
           return jsonResponse(
             {
               error: "Not found",
-              endpoints: ["/paraglidable", "/holfuy", "/paragliders", "/flights/aircraft", "/flights/route", "/flights/track", "/flights/airline-logo", "/flights/identify", "/flights/silhouette", "/avalanche", "/snow/stations", "/route", "/route/override", "/route/schedule", "/displays", "/displays/remove", "/location", "/channels", "/channels/remove", "/channels/reset", "/training", "/training/goal", "/pizza", "/flightalert", "/flightalert/check", "/flyingbulls/status", "/flyingbulls/archive", "/flyingbulls/backfill", "/flyingbulls/archive/import", "/training/debug", "/refresh", "/health"],
+              endpoints: ["/paraglidable", "/holfuy", "/paragliders", "/flights/aircraft", "/flights/route", "/flights/track", "/flights/airline-logo", "/flights/identify", "/flights/silhouette", "/avalanche", "/snow/stations", "/route", "/route/override", "/route/schedule", "/displays", "/displays/remove", "/location", "/channels", "/channels/remove", "/channels/reset", "/training", "/training/goal", "/pizza", "/heizoel", "/heizoel/preise", "/flightalert", "/flightalert/check", "/flyingbulls/status", "/flyingbulls/archive", "/flyingbulls/backfill", "/flyingbulls/archive/import", "/training/debug", "/refresh", "/health"],
             },
             404,
             request
@@ -347,6 +354,11 @@ export default {
       fetchTrainingActivities(env)
         .then((acts) => checkForNewRide(env, acts))
         .catch((error) => logEvent("pizza_check_failed", { error: errorMessage(error) }))
+    );
+
+    // Heizölpreis für 83224 einmal täglich mitschreiben (eigener Verlauf).
+    ctx.waitUntil(
+      recordHeizoelPrice(env).catch((error) => logEvent("heizoel_price_record_failed", { error: errorMessage(error) }))
     );
   },
 };
@@ -4153,6 +4165,320 @@ function requireKv(env) {
   if (!env.RUDI_KV) {
     throw new Error("KV binding RUDI_KV is not configured");
   }
+}
+
+/* =========================================================
+   HEIZÖL FÜR R.U.D.I. -- DESKTOP-SEITE "HEIZÖL"
+
+   Additiv (auf Nutzerwunsch, 13.12.2026). Zwei Teile:
+
+   1) GET/POST /heizoel -- Tank-Messwerte (Datum + Füllhöhe in cm) im
+      KV speichern. Alles Weitere (Liter, Verbrauch, "reicht bis")
+      rechnet die Desktop-Seite. Beim ersten Aufruf werden die drei
+      Startwerte aus der Übergabe angelegt. Vor jeder Änderung wird
+      der alte Stand als heizoel:data:prev gesichert.
+        POST {action:"add", date:"2026-12-20", cm:65.5, delivered?:L, price?:€/100L, note?}
+        POST {action:"remove", date:"2026-12-20"}
+        POST {action:"settings", reorderCm?, occupiedFrom?}
+
+   2) GET /heizoel/preise -- Heizölpreise für PLZ 83224 (Grassau):
+      HeizOel24 (Preis-Matrix je Menge + Preisverlauf) und esyoil
+      (Preisrechner). Beide APIs sind nicht offiziell dokumentiert,
+      deshalb werden die Antworten tolerant ausgewertet; ?debug=1
+      liefert gekürzte Rohantworten zum Nachjustieren. Cache 3 h.
+      Preisverlauf: mehrere HeizOel24-Verläufe (Bund, Region Traunstein),
+      der jeweils längste wird genommen, damit ein volles Jahr zu sehen ist.
+      Der tägliche Cron legt zusätzlich einen eigenen Preisverlauf an
+      (heizoel:preise:verlauf), damit die Seite auch dann einen
+      regionalen Verlauf zeigt, wenn die Verlaufs-API ausfällt.
+   ========================================================= */
+
+const HEIZOEL_KEY = "heizoel:data";
+const HEIZOEL_DEFAULT = {
+  tank: { liter: 3000, cm: 108, form: "rund, aufrecht" },
+  reorderCm: 28,
+  occupiedFrom: "2026-12-01",
+  measurements: [
+    { date: "2026-10-07", cm: 90.0, note: "Startwert, vorher Stand unklar" },
+    { date: "2026-12-01", cm: 76.0, note: "Herbst, noch nicht bewohnt" },
+    { date: "2026-12-13", cm: 68.8, note: "Seit 1.12. bewohnt" },
+  ],
+};
+const HEIZOEL_PLZ = "83224";
+const HEIZOEL_AMOUNTS = [1000, 2000, 3000];
+const HEIZOEL_UA = "rudi-dashboard/1.0 (privates Dashboard, wenige Abrufe pro Tag)";
+const H24_LOCAL = { stateName: "bayern", countyOrCityZipCode: "traunstein", cityZipCode: "grassau-83224" };
+
+async function loadHeizoel(env) {
+  const stored = await env.RUDI_KV.get(HEIZOEL_KEY, "json");
+  return stored && Array.isArray(stored.measurements) ? stored : { ...HEIZOEL_DEFAULT, measurements: [...HEIZOEL_DEFAULT.measurements] };
+}
+
+async function handleHeizoel(request, env) {
+  requireKv(env);
+  const data = await loadHeizoel(env);
+  if (request.method !== "POST") return jsonResponse(data, 200, request);
+
+  const body = await request.json().catch(() => null);
+  if (!body || typeof body !== "object") return jsonResponse({ error: "Ungültiger JSON-Body" }, 400, request);
+  const isDate = (v) => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v));
+  const optNum = (v, min, max) => (v === undefined || v === null || v === "" ? null : Number.isFinite(Number(v)) && Number(v) >= min && Number(v) <= max ? Math.round(Number(v) * 100) / 100 : NaN);
+
+  if (body.action === "add") {
+    const cm = optNum(body.cm, 0, data.tank.cm + 2);
+    const delivered = optNum(body.delivered, 0, 20000);
+    const price = optNum(body.price, 10, 1000);
+    if (!isDate(body.date) || cm === null || Number.isNaN(cm) || Number.isNaN(delivered) || Number.isNaN(price)) {
+      return jsonResponse({ error: "Datum (JJJJ-MM-TT) und Füllhöhe in cm (0–110) nötig", beispiel: { action: "add", date: "2026-12-20", cm: 65.5 } }, 400, request);
+    }
+    const entry = { date: body.date, cm };
+    if (delivered) entry.delivered = delivered;
+    if (price) entry.price = price;
+    if (typeof body.note === "string" && body.note.trim()) entry.note = body.note.trim().slice(0, 120);
+    data.measurements = data.measurements.filter((m) => m.date !== body.date).concat(entry).sort((a, b) => a.date.localeCompare(b.date)).slice(-1000);
+  } else if (body.action === "remove") {
+    if (!isDate(body.date)) return jsonResponse({ error: "Datum fehlt" }, 400, request);
+    data.measurements = data.measurements.filter((m) => m.date !== body.date);
+  } else if (body.action === "settings") {
+    const reorderCm = optNum(body.reorderCm, 0, 100);
+    if (Number.isNaN(reorderCm) || (body.occupiedFrom && !isDate(body.occupiedFrom))) return jsonResponse({ error: "Ungültige Einstellung" }, 400, request);
+    if (reorderCm !== null) data.reorderCm = reorderCm;
+    if (body.occupiedFrom) data.occupiedFrom = body.occupiedFrom;
+  } else {
+    return jsonResponse({ error: "action muss add, remove oder settings sein" }, 400, request);
+  }
+
+  const previous = await env.RUDI_KV.get(HEIZOEL_KEY);
+  if (previous) await env.RUDI_KV.put(`${HEIZOEL_KEY}:prev`, previous);
+  data.updatedAt = new Date().toISOString();
+  await env.RUDI_KV.put(HEIZOEL_KEY, JSON.stringify(data));
+  return jsonResponse(data, 200, request);
+}
+
+// ---- Preise ------------------------------------------------------------
+
+async function heizoelFetch(url, init = {}) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 12000);
+  try {
+    const response = await fetch(url, {
+      ...init,
+      signal: controller.signal,
+      headers: { Accept: "application/json", "User-Agent": HEIZOEL_UA, ...(init.headers || {}) },
+      cf: { cacheTtl: 0 },
+    });
+    const text = await response.text();
+    let json = null;
+    try { json = JSON.parse(text); } catch (_) { /* kein JSON */ }
+    return { ok: response.ok, status: response.status, json, text: text.slice(0, 4000) };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// Alle Objekte einer JSON-Antwort einsammeln (für tolerante Auswertung).
+function heizoelWalk(node, visit, path = "") {
+  if (Array.isArray(node)) node.forEach((v, i) => heizoelWalk(v, visit, `${path}[${i}]`));
+  else if (node && typeof node === "object") {
+    visit(node, path);
+    Object.entries(node).forEach(([k, v]) => heizoelWalk(v, visit, path ? `${path}.${k}` : k));
+  }
+}
+const heizoelNum = (v) => (typeof v === "number" ? v : typeof v === "string" && /^-?\d+([.,]\d+)?$/.test(v.trim()) ? Number(v.replace(",", ".")) : NaN);
+
+// Angebot je Menge aus einem beliebigen Objekt lesen: Mengenfeld + Preisfeld.
+// Preise über 400 gelten als Gesamtpreis und werden auf 100 L umgerechnet.
+function heizoelOffersFromJson(json, source) {
+  const offers = [];
+  heizoelWalk(json, (obj) => {
+    const keys = Object.keys(obj);
+    const amountKey = keys.find((k) => /^(amount|menge|liter|quantity|volume)$/i.test(k) && HEIZOEL_AMOUNTS.includes(heizoelNum(obj[k])));
+    if (!amountKey) return;
+    const amount = heizoelNum(obj[amountKey]);
+    const priceKeys = keys.filter((k) => /price|preis|brutto/i.test(k) && Number.isFinite(heizoelNum(obj[k])));
+    const per100Key = priceKeys.find((k) => /100/i.test(k)) || priceKeys.find((k) => { const v = heizoelNum(obj[k]); return v >= 30 && v <= 400; });
+    const totalKey = priceKeys.find((k) => /total|gesamt|sum/i.test(k)) || priceKeys.find((k) => heizoelNum(obj[k]) > 400);
+    let per100 = per100Key ? heizoelNum(obj[per100Key]) : NaN;
+    if (!(per100 >= 30 && per100 <= 400) && totalKey) per100 = (heizoelNum(obj[totalKey]) / amount) * 100;
+    if (per100 >= 30 && per100 <= 400) offers.push({ source, amount, per100: Math.round(per100 * 100) / 100, total: Math.round((per100 * amount) / 100) });
+  });
+  // pro Menge den günstigsten Wert behalten
+  const best = {};
+  offers.forEach((o) => { if (!best[o.amount] || o.per100 < best[o.amount].per100) best[o.amount] = o; });
+  return Object.values(best).sort((a, b) => a.amount - b.amount);
+}
+
+// esyoil: Preis je 100 L steckt laut Community-Skripten unter pricing["100L"|"_100L"].brutto.
+function heizoelEsyPer100(json) {
+  let found = NaN;
+  heizoelWalk(json, (obj) => {
+    if (Number.isFinite(found)) return;
+    for (const [k, v] of Object.entries(obj)) {
+      if (/^_?100\s*l$/i.test(k) && v && typeof v === "object") {
+        const b = heizoelNum(v.brutto ?? v.gross ?? v.price);
+        if (b >= 30 && b <= 400) { found = b; return; }
+      }
+    }
+  });
+  return found;
+}
+
+// Preisverlauf: größtes Array aus Objekten mit Datum + plausiblem Preis.
+function heizoelHistoryFromJson(json) {
+  let best = [];
+  const toDate = (v) => {
+    if (typeof v === "number" && v > 1e11) return new Date(v).toISOString().slice(0, 10);
+    if (typeof v === "string") {
+      const ms = v.match(/\/Date\((\d+)/);
+      if (ms) return new Date(Number(ms[1])).toISOString().slice(0, 10);
+      const d = v.match(/^(\d{4}-\d{2}-\d{2})/);
+      if (d) return d[1];
+      const de = v.match(/^(\d{2})\.(\d{2})\.(\d{4})/);
+      if (de) return `${de[3]}-${de[2]}-${de[1]}`;
+    }
+    return null;
+  };
+  const scan = (node) => {
+    if (Array.isArray(node)) {
+      const pts = node.map((o) => {
+        if (Array.isArray(o) && o.length >= 2) { const d = toDate(o[0]); const p = heizoelNum(o[1]); return d && p >= 30 && p <= 400 ? [d, p] : null; }
+        if (!o || typeof o !== "object") return null;
+        const dateKey = Object.keys(o).find((k) => toDate(o[k]) && /date|time|day|tag|datum|x/i.test(k)) || Object.keys(o).find((k) => toDate(o[k]));
+        const priceKey = Object.keys(o).find((k) => /price|preis|value|avg|y/i.test(k) && heizoelNum(o[k]) >= 30 && heizoelNum(o[k]) <= 400);
+        return dateKey && priceKey ? [toDate(o[dateKey]), heizoelNum(o[priceKey])] : null;
+      }).filter(Boolean);
+      if (pts.length > best.length) best = pts;
+      node.forEach(scan);
+    } else if (node && typeof node === "object") Object.values(node).forEach(scan);
+  };
+  scan(json);
+  const byDay = {};
+  best.forEach(([d, p]) => { byDay[d] = Math.round(p * 100) / 100; });
+  return Object.entries(byDay).sort((a, b) => a[0].localeCompare(b[0]));
+}
+
+// HeizOel24-Tagespreis als XML (DailyPriceXml.ashx): erster <price>-Wert,
+// deutsches Zahlenformat. Werte über 400 gelten als Gesamtpreis für 3000 L.
+function heizoelXmlPrice(text) {
+  const m = (text || "").match(/<price[^>]*>\s*([\d.,]+)\s*<\/price>/i);
+  if (!m) return NaN;
+  let v = m[1];
+  if (v.includes(",")) v = v.replace(/\./g, "").replace(",", ".");
+  let n = Number(v);
+  if (n > 400) n = (n / 3000) * 100;
+  return n >= 30 && n <= 400 ? n : NaN;
+}
+
+const heizoelCoverage = (pts) => (pts.length > 1 ? Math.round((Date.parse(pts[pts.length - 1][0]) - Date.parse(pts[0][0])) / 86400000) : 0);
+
+async function fetchHeizoelPrices({ debug = false } = {}) {
+  const out = { plz: HEIZOEL_PLZ, fetchedAt: new Date().toISOString(), offers: [], history: null, histories: [], errors: [] };
+  const raw = {};
+  const qs = new URLSearchParams({ zipCode: HEIZOEL_PLZ, productId: "1" });
+  HEIZOEL_AMOUNTS.forEach((a) => qs.append("amounts", String(a)));
+  qs.append("stations", "1");
+  const now = new Date();
+  const yearAgo = new Date(now.getTime() - 370 * 86400000);
+
+  // Verlaufs-Kandidaten: welcher rangeType wie viele Tage liefert, ist nicht
+  // dokumentiert -- deshalb mehrere abfragen und den längsten nehmen.
+  const histReqs = [
+    ...[1, 2, 3, 4, 5].map((rt) => ({ name: `heizoel24_history_rt${rt}`, kind: "national", url: `https://www.heizoel24.de/api/site/1/prices/history?amount=3000&productId=1&rangeType=${rt}` })),
+    ...[3, 4, 5].map((rt) => ({ name: `heizoel24_history_local_rt${rt}`, kind: "regional", url: `https://www.heizoel24.de/api/site/1/prices/history-local?${new URLSearchParams({ regionId: "0", rangeType: String(rt), withEndDate: "true", ...H24_LOCAL })}` })),
+    { name: "heizoel24_average_year", kind: "national", url: `https://www.heizoel24.de/api/chartapi/GetAveragePriceHistory?countryId=1&minDate=${encodeURIComponent(yearAgo.toDateString())}&maxDate=${encodeURIComponent(now.toDateString())}` },
+  ];
+
+  const [matrix, daily, esy, ...hists] = await Promise.allSettled([
+    heizoelFetch(`https://www.heizoel24.de/api/site/1/prices/matrix?${qs}`),
+    heizoelFetch(`https://www.heizoel24.de/DailyPriceXml.ashx?zipCode=${HEIZOEL_PLZ}&litre=3000&unloadingpoints=1`, { headers: { Accept: "application/xml, text/xml, */*" } }),
+    heizoelFetch("https://backbone.esyoil.com/heating-oil-calculator/v1/calculate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ zipcode: HEIZOEL_PLZ, amount: 3000, unloading_points: 1, payment_type: "ec", prod: "normal", hose: "fortyMetre", short_vehicle: "withTrailer", deliveryTimes: "normal" }),
+    }),
+    ...histReqs.map((h) => heizoelFetch(h.url)),
+  ]);
+  const settle = (name, r) => {
+    if (r.status !== "fulfilled") { out.errors.push(`${name}: ${errorMessage(r.reason)}`); return null; }
+    if (debug) raw[name] = { status: r.value.status, body: r.value.text };
+    if (!r.value.ok) { out.errors.push(`${name}: HTTP ${r.value.status}`); return null; }
+    return r.value;
+  };
+
+  const m = settle("heizoel24_matrix", matrix);
+  if (m && m.json) {
+    const offers = heizoelOffersFromJson(m.json, "HeizOel24");
+    if (offers.length) out.offers.push(...offers);
+    else out.errors.push("heizoel24_matrix: keine Preise erkannt");
+  }
+  const d = settle("heizoel24_daily_xml", daily);
+  if (d && !out.offers.some((o) => o.amount === 3000)) {
+    const per100 = heizoelXmlPrice(d.text);
+    if (Number.isFinite(per100)) out.offers.push({ source: "HeizOel24", amount: 3000, per100: Math.round(per100 * 100) / 100, total: Math.round(per100 * 30) });
+  }
+  const e = settle("esyoil", esy);
+  if (e && e.json) {
+    let per100 = heizoelEsyPer100(e.json);
+    if (!Number.isFinite(per100)) per100 = heizoelOffersFromJson(e.json, "esyoil").find((o) => o.amount === 3000)?.per100 ?? NaN;
+    if (Number.isFinite(per100)) out.offers.push({ source: "esyoil", amount: 3000, per100: Math.round(per100 * 100) / 100, total: Math.round(per100 * 30) });
+    else out.errors.push("esyoil: kein Preis erkannt");
+  }
+  out.offers.sort((a, b) => a.amount - b.amount || a.source.localeCompare(b.source));
+
+  const cands = [];
+  hists.forEach((r, i) => {
+    const h = histReqs[i];
+    const v = settle(h.name, r);
+    if (!v || !v.json) return;
+    const points = heizoelHistoryFromJson(v.json);
+    if (points.length >= 5) cands.push({ ...h, points, coverage: heizoelCoverage(points) });
+  });
+  const best = (kind) => cands.filter((c) => c.kind === kind).sort((a, b) => b.coverage - a.coverage || b.points.length - a.points.length)[0];
+  const reg = best("regional"), nat = best("national");
+  const cutoff = new Date(now.getTime() - 400 * 86400000).toISOString().slice(0, 10);
+  const pack = (c, source) => ({ source, kind: c.kind, coverageDays: c.coverage, points: c.points.filter(([day]) => day >= cutoff) });
+  if (reg) out.histories.push(pack(reg, "HeizOel24, Region Traunstein"));
+  if (nat) out.histories.push(pack(nat, "HeizOel24, Bundesdurchschnitt"));
+  // Hauptverlauf: regional, wenn er ein Jahr abdeckt, sonst der längere
+  out.history = reg && (reg.coverage >= 300 || !nat || reg.coverage >= nat.coverage) ? out.histories[0] : out.histories[out.histories.length - 1] || null;
+  if (debug) {
+    out.raw = raw;
+    out.candidates = cands.map((c) => ({ name: c.name, points: c.points.length, coverageDays: c.coverage, first: c.points[0][0], last: c.points[c.points.length - 1][0] }));
+  }
+  return out;
+}
+
+async function handleHeizoelPrices(request, env) {
+  const url = new URL(request.url);
+  const debug = url.searchParams.get("debug") === "1";
+  const cache = caches.default;
+  const cacheKey = new Request(`${url.origin}/__rudi_cache/heizoel-preise-v2`, { method: "GET" });
+  if (!debug) {
+    const cached = await cache.match(cacheKey);
+    if (cached) {
+      const payload = await cached.json();
+      if (env.RUDI_KV) payload.own = (await env.RUDI_KV.get("heizoel:preise:verlauf", "json")) || [];
+      return jsonResponse(payload, 200, request);
+    }
+  }
+  const payload = await fetchHeizoelPrices({ debug });
+  if (!debug && (payload.offers.length || payload.history)) {
+    await cache.put(cacheKey, new Response(JSON.stringify(payload), { headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=10800" } }));
+  }
+  if (env.RUDI_KV) payload.own = (await env.RUDI_KV.get("heizoel:preise:verlauf", "json")) || [];
+  return jsonResponse(payload, 200, request);
+}
+
+// Täglicher Cron: eigenen Preisverlauf für 83224 fortschreiben (max. 2 Jahre).
+async function recordHeizoelPrice(env) {
+  if (!env.RUDI_KV) return;
+  const p = await fetchHeizoelPrices();
+  const pick = (src, amount) => p.offers.find((o) => o.source === src && o.amount === amount)?.per100 ?? null;
+  const entry = { date: new Date().toISOString().slice(0, 10), h24_3000: pick("HeizOel24", 3000), h24_1000: pick("HeizOel24", 1000), esy_3000: pick("esyoil", 3000) };
+  if (entry.h24_3000 === null && entry.esy_3000 === null) return;
+  const list = ((await env.RUDI_KV.get("heizoel:preise:verlauf", "json")) || []).filter((x) => x.date !== entry.date);
+  list.push(entry);
+  await env.RUDI_KV.put("heizoel:preise:verlauf", JSON.stringify(list.slice(-730)));
 }
 
 /* =========================================================
