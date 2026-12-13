@@ -3412,12 +3412,14 @@
         daily: "temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,sunrise,sunset",
         timezone: "Europe/Berlin", forecast_days: "1",
       })}`;
-      const keys = ["wx", "water", "pg", "aval", "snow", "warn", "air", "fb", "oil", "oilp", "bike"];
+      // Skigebiet Kössen: Schneehöhe am Berg (Unterberghorn, 1.680 m) und im Tal (Kössen, 590 m), Modellwerte
+      const koessenUrl = `${WEATHER_API}?${new URLSearchParams({ latitude: "47.6206,47.6697", longitude: "12.4361,12.4053", elevation: "1680,590", hourly: "snow_depth,snowfall", past_days: "1", forecast_days: "1", timezone: "Europe/Berlin" })}`;
+      const keys = ["wx", "water", "pg", "aval", "snow", "warn", "air", "fb", "oil", "bike"];
       const res = await Promise.allSettled([
         fetchJson(wxUrl), j(`${RUDI_WORKER}/chiemsee/watertemp`), j(`${RUDI_WORKER}/paraglidable`), j(`${RUDI_WORKER}/avalanche`),
-        j(`${RUDI_WORKER}/snow/stations`), j(`${RUDI_WORKER}/warnings/traunstein`),
+        fetchJson(koessenUrl), j(`${RUDI_WORKER}/warnings/traunstein`),
         fetch(`${API_BASE}/aircraft`, { headers: { Accept: "application/json" }, cache: "no-store" }).then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); }),
-        j(`${RUDI_WORKER}/flyingbulls/status`), j(`${RUDI_WORKER}/heizoel`), j(`${RUDI_WORKER}/heizoel/preise`), j(`${RUDI_WORKER}/training`),
+        j(`${RUDI_WORKER}/flyingbulls/status`), j(`${RUDI_WORKER}/heizoel`), j(`${RUDI_WORKER}/training`),
       ].map((p) => ovTimeout(p)));
       const R = Object.fromEntries(keys.map((k, i) => [k, res[i].status === "fulfilled" ? res[i].value : null]));
       const D = { todayIso };
@@ -3439,9 +3441,12 @@
         D.pgNext = D.pgDays.find((x) => x.d > todayIso && x.fly >= 0.5) || null;
       }
       if (R.aval && R.aval.available && R.aval.dangerLevel) D.aval = { level: R.aval.dangerLevel, region: R.aval.region };
-      if (R.snow) {
-        const st = (R.snow.stations || []).filter((s) => s.snowCm !== null && s.elevation >= 1000).sort((a, b) => a.distanceKm - b.distanceKm)[0];
-        if (st) D.snow = { cm: st.snowCm, name: st.name.replace(/ LWD$/, ""), elev: st.elevation, new24: st.newSnow24Cm };
+      if (Array.isArray(R.snow) && R.snow.length === 2) {
+        const nowKey = new Date().toLocaleString("sv-SE", { timeZone: "Europe/Berlin" }).slice(0, 13).replace(" ", "T") + ":00";
+        const at = (loc) => { const i = loc.hourly.time.indexOf(nowKey); return i >= 0 ? loc.hourly.snow_depth[i] : null; };
+        const fresh = (loc) => { const i = loc.hourly.time.indexOf(nowKey); return i >= 0 ? loc.hourly.snowfall.slice(Math.max(0, i - 23), i + 1).reduce((a, b) => a + (b || 0), 0) : null; };
+        const berg = at(R.snow[0]), tal = at(R.snow[1]);
+        if (berg !== null) D.snow = { berg: berg * 100, tal: tal !== null ? tal * 100 : null, new24: fresh(R.snow[0]), bahn: pgBahnStatus("hochkoessen", todayIso) };
       }
       if (R.warn) D.warn = R.warn.count ?? 0;
       if (R.air) {
@@ -3461,18 +3466,6 @@
         const c = heizoelCalc(R.oil, null);
         if (c.rate) D.oil = { days: hzDays(hzToday(), c.linEmpty), empty: c.linEmpty, reorder: c.linReorder, reorderDays: c.linReorder ? hzDays(hzToday(), c.linReorder) : null,
           liters: c.todayLin ?? c.last.liter, cap: R.oil.tank.liter, reorderL: c.reorderL, rate: c.rate };
-      }
-      if (R.oilp) {
-        const offers = (R.oilp.offers || []).filter((o) => o.amount === 3000);
-        if (offers.length) {
-          const start = hzIso(hzMs(hzToday()) - 365 * HZ_DAY);
-          const hist = ((R.oilp.history && R.oilp.history.points) || []).filter(([d]) => d >= start);
-          D.oilp = { cur: Math.min(...offers.map((o) => o.per100)), hist };
-          if (hist.length > 30) {
-            const vals = hist.map(([, v]) => v), lo = Math.min(...vals), hi = Math.max(...vals);
-            Object.assign(D.oilp, { ago: hist[0][1], yoy: ((D.oilp.cur - hist[0][1]) / hist[0][1]) * 100, lo, hi, pos: hi > lo ? (D.oilp.cur - lo) / (hi - lo) : 0.5 });
-          }
-        }
       }
       if (R.bike) {
         const y = R.bike.year || {};
@@ -3508,14 +3501,16 @@
       if (D.warn !== undefined) S.push({ key: "warn", cat: "Warnungen", value: D.warn, unit: "", goto: "warnings",
         text: D.warn ? `${D.warn === 1 ? "Eine aktive Wetterwarnung" : `${D.warn} aktive Wetterwarnungen`}.` : "Keine Wetterwarnung.",
         sub: "Landkreis Traunstein, DWD", status: D.warn ? st("bad", "aktiv") : st("good", "keine") });
-      if (D.snow) S.push({ key: "snow", cat: "Schnee", value: Math.round(D.snow.cm), unit: "cm", goto: "snow",
-        text: `Schnee auf der ${D.snow.name}.`, sub: `${Math.round(D.snow.elev)} m · Neuschnee 24 h ${D.snow.new24 > 0 ? `${Math.round(D.snow.new24)} cm` : "keiner"}` });
+      if (D.snow) {
+        const b = D.snow.bahn;
+        S.push({ key: "snow", cat: "Skigebiet Kössen", value: Math.round(D.snow.berg), unit: "cm", goto: "snow",
+          text: b ? (b.open ? `Gondel heute ${b.short.replace("–", " bis ")} Uhr${b.est ? " (geschätzt)" : ""}.` : `Gondel heute zu (${b.text}).`) : "Schnee am Berg.",
+          sub: `Berg 1.680 m · Tal ${D.snow.tal !== null ? `${Math.round(D.snow.tal)} cm` : "–"} · Neuschnee ${D.snow.new24 > 0.5 ? `${Math.round(D.snow.new24)} cm` : "keiner"} · Modell`,
+          status: b ? (b.open ? ["good", "offen"] : ["bad", "zu"]) : null });
+      }
       if (D.wind !== undefined) S.push({ key: "wind", cat: "Chiemsee", value: Math.round(D.wind), unit: "km/h", goto: "chiemsee",
         text: `Wind aus ${compassLabel(D.windDir)}, Böen ${Math.round(D.gust)} km/h.`, sub: D.water !== undefined ? `Wasser ${ovNf(D.water, 1)} °C` : "Wassertemperatur gerade nicht verfügbar",
         status: D.gust >= 60 ? st("bad", "Sturm") : D.gust >= 40 ? st("warn", "böig") : null });
-      if (D.oilp) S.push({ key: "oilp", cat: "Heizölpreis", value: Math.round(D.oilp.cur), unit: "€", goto: "heizoel",
-        text: D.oilp.yoy !== undefined ? `${D.oilp.yoy >= 0 ? "Teurer" : "Günstiger"} als vor einem Jahr: ${D.oilp.yoy >= 0 ? "+" : ""}${ovNf(D.oilp.yoy)} %.` : "Tagespreis je 100 Liter.",
-        sub: "je 100 L bei 3000 L, Grassau", status: D.oilp.pos === undefined ? null : D.oilp.pos <= 0.33 ? st("good", "günstig") : D.oilp.pos >= 0.67 ? st("bad", "teuer") : st("warn", "mittel") });
       if (D.planes !== undefined) S.push({ key: "air", cat: "Luftraum", value: D.planes, unit: "", goto: "flightradar",
         text: `Flugzeuge über Grassau${D.mil ? `, ${D.mil} militärisch` : ""}.`, sub: `${D.planes150} bis 150 km · ${D.special} besondere` });
       if (D.fb) S.push({ key: "fb", cat: "Flying Bulls", value: D.fb.air, unit: "", goto: "flyingbulls",
@@ -3533,8 +3528,8 @@
     // Startseite: Kacheln in unterschiedlicher Größe, jede Zahl mit kurzer
     // Aussage und eigener kleiner Grafik (Verlauf, Skala, Füllstand, Ziel),
     // dazu eine Webcam. Farbe nur als Statuspunkt mit Wort.
-    const OV_LABEL = { temp: "Wetter", pg: "Gleitschirm", aval: "Lawinen", snow: "Schnee", wind: "Chiemsee", oil: "Heizöl", oilp: "Heizölpreis", bike: "Rennrad", air: "Luftraum", fb: "Flying Bulls", warn: "Warnungen" };
-    const OV_GOTO = { temp: "weather", pg: "paragliding", aval: "snow", snow: "snow", wind: "chiemsee", oil: "heizoel", oilp: "heizoel", bike: "training", air: "flightradar", fb: "flyingbulls", warn: "warnings" };
+    const OV_LABEL = { temp: "Wetter", pg: "Gleitschirm", aval: "Lawinen", snow: "Skigebiet Kössen", wind: "Chiemsee", oil: "Heizöl", bike: "Rennrad", air: "Luftraum", fb: "Flying Bulls", warn: "Warnungen" };
+    const OV_GOTO = { temp: "weather", pg: "paragliding", aval: "snow", snow: "snow", wind: "chiemsee", oil: "heizoel", bike: "training", air: "flightradar", fb: "flyingbulls", warn: "warnings" };
     const OV_CAMS = [
       { id: "grassau-zeppelin", name: "Zeppelinhöhe", page: "webcamZeppelin" },
       { id: "staffn", name: "Staffn-Alm", page: "webcam" },
@@ -3567,7 +3562,7 @@
             ${viz ? `<span class="dc-viz">${viz}</span>` : ""}${extra}
           </button>`;
       };
-      let wxViz = "", pgViz = "", avViz = "", oilViz = "", priceViz = "", bikeViz = "", windViz = "", airViz = "";
+      let wxViz = "", pgViz = "", avViz = "", oilViz = "", bikeViz = "", windViz = "", airViz = "";
       if (D) {
         // Wetter: Temperatur als Linie, Regen als Balken, über 24 Stunden
         if (D.hours && D.hours.length >= 24) {
@@ -3595,17 +3590,6 @@
         // Heizöl: Tank als Balken mit Nachbestell-Marke
         if (D.oil) oilViz = `<span class="dc-bar"><span style="width:${Math.min(100, (D.oil.liters / D.oil.cap) * 100)}%"></span><i style="left:${(D.oil.reorderL / D.oil.cap) * 100}%"></i></span>
           <span class="dc-scale-lbl"><span>0</span><span>${ovNf(D.oil.liters)} von ${ovNf(D.oil.cap)} L · Strich = bestellen</span><span>${ovNf(D.oil.cap)}</span></span>`;
-        // Heizölpreis: 12 Monate als Linie
-        if (D.oilp && D.oilp.hist.length > 30) {
-          const W = 400, H = 90, h = D.oilp.hist, x0 = hzMs(h[0][0]), x1 = hzMs(h[h.length - 1][0]);
-          const X = (d) => 2 + ((hzMs(d) - x0) / (x1 - x0)) * (W - 8), Y = (v) => 8 + (1 - (v - D.oilp.lo) / (D.oilp.hi - D.oilp.lo)) * (H - 28);
-          priceViz = `<svg viewBox="0 0 ${W} ${H}" width="100%" style="display:block">
-            <path d="${h.map(([d, v], i) => `${i ? "L" : "M"}${X(d).toFixed(1)},${Y(v).toFixed(1)}`).join(" ")}" fill="none" stroke="#000" stroke-width="2" stroke-linejoin="round"/>
-            <circle cx="${X(h[h.length - 1][0])}" cy="${Y(h[h.length - 1][1])}" r="4.5" fill="#000" stroke="#fff" stroke-width="2"/>
-            <text x="2" y="${H - 4}" ${mono}>vor 12 Monaten ${ovNf(D.oilp.ago)} €</text>
-            <text x="${W - 4}" y="${H - 4}" ${mono} text-anchor="end">Tief ${ovNf(D.oilp.lo)} · Hoch ${ovNf(D.oilp.hi)}</text>
-          </svg>`;
-        }
         // Rennrad: Fortschritt zum Jahresziel, Strich = Vorjahr
         if (D.bike && D.bike.goal) bikeViz = `<span class="dc-bar"><span style="width:${Math.min(100, (D.bike.year / D.bike.goal) * 100)}%"></span>${D.bike.last ? `<i style="left:${Math.min(100, (D.bike.last / D.bike.goal) * 100)}%"></i>` : ""}</span>
           <span class="dc-scale-lbl"><span>0</span><span>Strich = Vorjahr ${D.bike.last ? ovNf(D.bike.last) : "–"} km</span><span>Ziel ${ovNf(D.bike.goal)}</span></span>`;
@@ -3626,9 +3610,8 @@
           ${tile(3, "aval", avViz)}
           ${tile(3, "snow", "", "", true)}
           ${tile(3, "wind", "", windViz, true)}
-          ${tile(4, "oil", oilViz)}
-          ${tile(4, "oilp", priceViz)}
-          ${tile(4, "bike", bikeViz)}
+          ${tile(6, "oil", oilViz)}
+          ${tile(6, "bike", bikeViz)}
           ${tile(6, "air", "", airViz, true)}
           ${tile(3, "fb", "", "", true)}
           ${tile(3, "warn", "", "", true)}
