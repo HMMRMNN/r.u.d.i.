@@ -2965,13 +2965,13 @@
 
         cards.depth = `<div class="panel stat-card"><p class="panel-label">Schneehöhe Tal</p>
           <div class="stat-value">${valleyData.snowDepthCm}<span class="stat-unit">cm</span></div>
-          <p class="stat-meta">Grassau, ${SNOW_VALLEY.elevation} m</p></div>`;
+          <p class="stat-meta">Grassau, ${SNOW_VALLEY.elevation} m · Modell</p></div>`;
         cards.depthMountain = `<div class="panel stat-card"><p class="panel-label">Schneehöhe Berg</p>
           <div class="stat-value">${mainResort.snowDepthCm}<span class="stat-unit">cm</span></div>
-          <p class="stat-meta">${escapeHtml(mainResort.name)}, ${mainResort.elevation} m</p></div>`;
+          <p class="stat-meta">${escapeHtml(mainResort.name)}, ${mainResort.elevation} m · Modell</p></div>`;
         cards.newSnow = `<div class="panel stat-card"><p class="panel-label">Neuschnee Berg 24h</p>
           <div class="stat-value">+${mainResort.newSnow24hCm}<span class="stat-unit">cm</span></div>
-          <p class="stat-meta">${escapeHtml(mainResort.name)}</p></div>`;
+          <p class="stat-meta">${escapeHtml(mainResort.name)} · Modell</p></div>`;
         cards.freezing = `<div class="panel stat-card"><p class="panel-label">Nullgradgrenze</p>
           <div class="stat-value">${mainResort.freezingLevel.toLocaleString("de-DE")}<span class="stat-unit">m</span></div>
           <p class="stat-meta">Höhe über Meer</p></div>`;
@@ -3052,7 +3052,25 @@
       const stampEl = document.getElementById("snowStamp");
       if (stampEl) stampEl.textContent = `Stand: ${fbTime(Date.now())} Uhr`;
 
-      const snowLabels = ["Schneehöhe Tal", "Schneehöhe Berg", "Neuschnee Berg 24h", "Nullgradgrenze"];
+      // Gemessene Werte haben Vorrang vor Modellwerten: nächste Stationen mit Schneemessung
+      // (LWD/HD Tirol). Auf bayerischer Seite gibt es keine offene Stationsquelle.
+      if (stData?.stations?.length) {
+        const st = stData.stations;
+        const near = (pred) => st.filter(pred).sort((a, b) => a.distanceKm - b.distanceKm)[0];
+        const tal = near((x) => x.snowCm !== null && x.elevation < 1000);
+        const berg = near((x) => x.snowCm !== null && x.elevation >= 1000);
+        const warm = near((x) => x.tempC !== null && x.elevation >= 1000);
+        const nm = (x) => escapeHtml(x.name.replace(/ LWD$/, ""));
+        const tm = (x) => (x.time ? ` · ${new Date(x.time).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" })} Uhr` : "");
+        const card = (label, value, unit, meta) => `<div class="panel stat-card"><p class="panel-label">${label}</p><div class="stat-value">${value}<span class="stat-unit">${unit}</span></div><p class="stat-meta">${meta}</p></div>`;
+        if (tal) cards.depth = card("Schneehöhe Tal", Math.round(tal.snowCm), "cm", `${nm(tal)}, ${Math.round(tal.elevation)} m${tm(tal)}`);
+        if (berg) {
+          cards.depthMountain = card("Schneehöhe Berg", Math.round(berg.snowCm), "cm", `${nm(berg)}, ${Math.round(berg.elevation)} m${tm(berg)}`);
+          if (berg.newSnow24Cm !== null) cards.newSnow = card("Neuschnee Berg 24h", `+${Math.max(0, Math.round(berg.newSnow24Cm))}`, "cm", `${nm(berg)}${tm(berg)}`);
+        }
+        if (warm) cards.freezing = card("Temperatur Berg", warm.tempC.toLocaleString("de-DE", { maximumFractionDigits: 1 }), "°C", `${nm(warm)}, ${Math.round(warm.elevation)} m${tm(warm)}`);
+      }
+      const snowLabels = ["Schneehöhe Tal", "Schneehöhe Berg", "Neuschnee Berg 24h", "Temperatur Berg"];
       statsEl.innerHTML = [cards.depth, cards.depthMountain, cards.newSnow, cards.freezing]
         .map((c, i) => c || `<div class="panel stat-card"><p class="panel-label">${snowLabels[i]}</p><div class="empty-note">Gerade nicht verfügbar</div></div>`).join("");
     }
@@ -3412,12 +3430,10 @@
         daily: "temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,sunrise,sunset",
         timezone: "Europe/Berlin", forecast_days: "1",
       })}`;
-      // Skigebiet Kössen: Schneehöhe am Berg (Unterberghorn, 1.680 m) und im Tal (Kössen, 590 m), Modellwerte
-      const koessenUrl = `${WEATHER_API}?${new URLSearchParams({ latitude: "47.6206,47.6697", longitude: "12.4361,12.4053", elevation: "1680,590", hourly: "snow_depth,snowfall", past_days: "1", forecast_days: "1", timezone: "Europe/Berlin" })}`;
       const keys = ["wx", "water", "pg", "aval", "snow", "warn", "air", "fb", "oil", "bike"];
       const res = await Promise.allSettled([
         fetchJson(wxUrl), j(`${RUDI_WORKER}/chiemsee/watertemp`), j(`${RUDI_WORKER}/paraglidable`), j(`${RUDI_WORKER}/avalanche`),
-        fetchJson(koessenUrl), j(`${RUDI_WORKER}/warnings/traunstein`),
+        j(`${RUDI_WORKER}/snow/stations`), j(`${RUDI_WORKER}/warnings/traunstein`),
         fetch(`${API_BASE}/aircraft`, { headers: { Accept: "application/json" }, cache: "no-store" }).then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); }),
         j(`${RUDI_WORKER}/flyingbulls/status`), j(`${RUDI_WORKER}/heizoel`), j(`${RUDI_WORKER}/training`),
       ].map((p) => ovTimeout(p)));
@@ -3441,12 +3457,16 @@
         D.pgNext = D.pgDays.find((x) => x.d > todayIso && x.fly >= 0.5) || null;
       }
       if (R.aval && R.aval.available && R.aval.dangerLevel) D.aval = { level: R.aval.dangerLevel, region: R.aval.region };
-      if (Array.isArray(R.snow) && R.snow.length === 2) {
-        const nowKey = new Date().toLocaleString("sv-SE", { timeZone: "Europe/Berlin" }).slice(0, 13).replace(" ", "T") + ":00";
-        const at = (loc) => { const i = loc.hourly.time.indexOf(nowKey); return i >= 0 ? loc.hourly.snow_depth[i] : null; };
-        const fresh = (loc) => { const i = loc.hourly.time.indexOf(nowKey); return i >= 0 ? loc.hourly.snowfall.slice(Math.max(0, i - 23), i + 1).reduce((a, b) => a + (b || 0), 0) : null; };
-        const berg = at(R.snow[0]), tal = at(R.snow[1]);
-        if (berg !== null) D.snow = { berg: berg * 100, tal: tal !== null ? tal * 100 : null, new24: fresh(R.snow[0]), bahn: pgBahnStatus("hochkoessen", todayIso) };
+      // Skigebiet Kössen: gemessene Schneehöhen der nächsten Stationen (LWD/HD Tirol).
+      // Am Unterberghorn selbst gibt es keine Messstation.
+      if (R.snow && Array.isArray(R.snow.stations)) {
+        const K = { lat: 47.6697, lon: 12.4053 };
+        const withSnow = R.snow.stations.filter((st) => st.snowCm !== null && Number.isFinite(st.lat))
+          .map((st) => ({ ...st, kmK: haversineKm(K, st) })).sort((a, b) => a.kmK - b.kmK);
+        const berg = withSnow.find((st) => st.elevation >= 1000 && st.kmK <= 25);
+        const tal = withSnow.find((st) => st.elevation < 1000 && st.kmK <= 15);
+        const bahn = pgBahnStatus("hochkoessen", todayIso);
+        if (berg || tal) D.snow = { berg, tal, bahn: bahn && !bahn.est ? bahn : null };
       }
       if (R.warn) D.warn = R.warn.count ?? 0;
       if (R.air) {
@@ -3502,11 +3522,13 @@
         text: D.warn ? `${D.warn === 1 ? "Eine aktive Wetterwarnung" : `${D.warn} aktive Wetterwarnungen`}.` : "Keine Wetterwarnung.",
         sub: "Landkreis Traunstein, DWD", status: D.warn ? st("bad", "aktiv") : st("good", "keine") });
       if (D.snow) {
-        const b = D.snow.bahn;
-        S.push({ key: "snow", cat: "Skigebiet Kössen", value: Math.round(D.snow.berg), unit: "cm", goto: "snow",
-          text: b ? (b.open ? `Gondel heute ${b.short.replace("–", " bis ")} Uhr${b.est ? " (geschätzt)" : ""}.` : `Gondel heute zu (${b.text}).`) : "Schnee am Berg.",
-          sub: `Berg 1.680 m · Tal ${D.snow.tal !== null ? `${Math.round(D.snow.tal)} cm` : "–"} · Neuschnee ${D.snow.new24 > 0.5 ? `${Math.round(D.snow.new24)} cm` : "keiner"} · Modell`,
-          status: b ? (b.open ? ["good", "offen"] : ["bad", "zu"]) : null });
+        const { berg, tal, bahn: b } = D.snow, main = berg || tal;
+        const short = (st) => st.name.replace(/ LWD$/, "").replace(/-Kaiserwinkl$/, "");
+        const time = main.time ? new Date(main.time).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" }) : null;
+        S.push({ key: "snow", cat: "Skigebiet Kössen", value: Math.round(main.snowCm), unit: "cm", goto: "snow",
+          text: b ? (b.open ? `Gondel heute ${b.short.replace("–", " bis ")} Uhr.` : `Gondel heute zu (${b.text}).`) : `Gemessen ${berg ? "am Berg" : "im Tal"}: ${short(main)}, ${ovNf(main.elevation)} m.`,
+          sub: [berg && tal ? `Tal ${short(tal)} ${Math.round(tal.snowCm)} cm` : null, main.newSnow24Cm > 0 ? `Neuschnee 24 h ${Math.round(main.newSnow24Cm)} cm` : "kein Neuschnee", time ? `Messung ${time}` : null].filter(Boolean).join(" · "),
+          status: b ? (b.open ? ["good", "Gondel fährt"] : ["bad", "Gondel zu"]) : null });
       }
       if (D.wind !== undefined) S.push({ key: "wind", cat: "Chiemsee", value: Math.round(D.wind), unit: "km/h", goto: "chiemsee",
         text: `Wind aus ${compassLabel(D.windDir)}, Böen ${Math.round(D.gust)} km/h.`, sub: D.water !== undefined ? `Wasser ${ovNf(D.water, 1)} °C` : "Wassertemperatur gerade nicht verfügbar",
