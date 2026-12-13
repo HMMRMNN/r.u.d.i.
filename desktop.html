@@ -506,6 +506,27 @@
   .pg-site-label { font-family: var(--mono); font-size: 11px; color: var(--ink); background: none; border: none; box-shadow: none; padding: 0; }
   .pg-site-label::before { display: none; }
 
+  /* ---- Heizöl ---- */
+  .hz-main { grid-template-columns: minmax(0, 1fr) 460px; align-items: stretch; }
+  .hz-side-grid { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 18px; align-items: start; }
+  .hz-form { display: flex; flex-direction: column; gap: 10px; }
+  .hz-form label { display: flex; flex-direction: column; gap: 4px; font-family: var(--mono); font-size: 9px; letter-spacing: .04em; text-transform: uppercase; color: var(--ink-soft); }
+  .hz-form input { font: 500 14px/1.2 inherit; font-family: inherit; text-transform: none; letter-spacing: 0; color: var(--ink); padding: 7px 10px; border: 1px solid var(--line-soft); border-radius: .5rem; background: var(--bg); width: 100%; }
+  .hz-form input:focus { outline: none; border-color: var(--ink); }
+  .hz-form details, .hz-settings { font-family: var(--mono); font-size: 11px; }
+  .hz-form details[open] { display: flex; flex-direction: column; gap: 10px; }
+  .hz-form summary, .hz-settings summary { cursor: pointer; color: var(--ink); }
+  .hz-form .toggle-btn { align-self: flex-start; }
+  .hz-settings { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line-soft); }
+  .hz-form-row { flex-direction: row; align-items: flex-end; flex-wrap: wrap; margin-top: 10px; }
+  .hz-form-row label { flex: 1 1 140px; }
+  .hz-del { border: none; background: none; cursor: pointer; color: var(--ink-soft); font: 14px var(--mono); padding: 0 4px; }
+  .hz-del:hover { color: var(--brick); }
+  .hz-warn { color: var(--brick); }
+  .hz-verdict { display: inline-block; font-family: var(--mono); font-size: 10px; font-weight: 400; padding: 1px 8px; margin-left: 4px; border-radius: 999px; background: var(--panel); vertical-align: 1px; }
+  .hz-verdict.good { background: var(--forest-soft); color: var(--forest); }
+  .hz-verdict.bad { background: var(--brick-soft); color: var(--brick); }
+
   /* ---- Wetterlage & Fronten / Webcam ---- */
   .map-panel-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
   .map-panel-meta { font-size: 11px; color: var(--ink-soft); }
@@ -575,6 +596,8 @@
         <span class="tiny">Rennrad</span>
         <button class="nav-item" data-page="pizza">Pizza-Bilanz</button>
         <button class="nav-item" data-page="training">Training</button>
+        <span class="tiny" style="margin-top:.9em;">Haus</span>
+        <button class="nav-item" data-page="heizoel">Heizöl</button>
       </nav>
       <div class="head-col right caption">
         <span class="tiny">Automatik</span>
@@ -989,6 +1012,67 @@
         <div class="grid" style="grid-template-columns: 1fr; margin-top:18px;">
           <div class="panel" id="trainingRidesPanel"><p class="panel-label">Letzte Fahrten</p><div class="empty-note">Lädt…</div></div>
         </div>
+      </section>
+
+      <!-- ======================= HEIZÖL ======================= -->
+      <section class="page" id="page-heizoel">
+        <div class="page-head">
+          <div class="entry-title"><span class="spaced">Heizöl</span><span class="caption">16</span></div>
+          <div class="intro">
+            <div class="c4"><h1 class="t-head">Heizöl</h1><p class="t-sub">Tank · Verbrauch · Preise</p></div>
+            <div class="c5 caption"><p>Füllstand und Verbrauch aus deinen Messungen, Hochrechnung bis der Tank leer ist, und aktuelle Heizölpreise für Grassau (83224).</p></div>
+            <div class="push caption"><span id="hzStamp">Stand: lädt…</span></div>
+          </div>
+        </div>
+
+        <div class="grid overview-grid" id="hzStats">
+          <div class="panel stat-card"><p class="panel-label">Im Tank</p><div class="empty-note">Lädt…</div></div>
+          <div class="panel stat-card"><p class="panel-label">Verbrauch aktuell</p><div class="empty-note">Lädt…</div></div>
+          <div class="panel stat-card"><p class="panel-label">Nachbestellen bis</p><div class="empty-note">Lädt…</div></div>
+          <div class="panel stat-card"><p class="panel-label">Öl reicht bis</p><div class="empty-note">Lädt…</div></div>
+        </div>
+
+        <div class="grid hz-main" style="margin-top:18px;">
+          <div class="panel" id="hzChartPanel"><p class="panel-label">Füllstand &amp; Hochrechnung</p><div class="empty-note">Lädt…</div></div>
+          <div class="panel hz-side">
+            <p class="panel-label">Neue Messung</p>
+            <div class="hz-side-grid">
+              <div id="hzTank"></div>
+              <form id="hzForm" class="hz-form" autocomplete="off">
+                <label>Datum<input type="date" name="date" required></label>
+                <label>Füllhöhe in cm<input type="number" name="cm" step="0.1" min="0" max="110" inputmode="decimal" required></label>
+                <p class="pg-note" id="hzPreview">&nbsp;</p>
+                <details>
+                  <summary>Lieferung eintragen</summary>
+                  <label>Getankt (Liter)<input type="number" name="delivered" step="1" min="0"></label>
+                  <label>Bezahlt (€ je 100 L)<input type="number" name="price" step="0.01" min="0"></label>
+                </details>
+                <label>Notiz<input type="text" name="note" maxlength="120" placeholder="optional"></label>
+                <button type="submit" class="toggle-btn active">Messung speichern</button>
+                <p class="pg-note" id="hzFormMsg"></p>
+              </form>
+            </div>
+            <details class="hz-settings">
+              <summary>Einstellungen</summary>
+              <form id="hzSettings" class="hz-form hz-form-row">
+                <label>Nachbestellen ab (cm)<input type="number" name="reorderCm" step="1" min="0" max="100"></label>
+                <label>Haus bewohnt seit<input type="date" name="occupiedFrom"></label>
+                <button type="submit" class="toggle-btn">Speichern</button>
+              </form>
+            </details>
+          </div>
+        </div>
+
+        <div class="grid" style="grid-template-columns: 1fr 1fr; margin-top:18px; align-items:start;">
+          <div class="panel" id="hzMeasurePanel"><p class="panel-label">Messungen &amp; Verbrauch</p><div class="empty-note">Lädt…</div></div>
+          <div class="panel" id="hzForecastPanel"><p class="panel-label">Hochrechnung je Monatsende</p><div class="empty-note">Lädt…</div></div>
+        </div>
+
+        <div class="grid" style="grid-template-columns: 2fr 3fr; margin-top:18px; align-items:start;">
+          <div class="panel" id="hzPricePanel"><p class="panel-label">Heizölpreise Grassau (83224)</p><div class="empty-note">Lädt…</div></div>
+          <div class="panel" id="hzPriceChartPanel"><p class="panel-label">Preisverlauf</p><div class="empty-note">Lädt…</div></div>
+        </div>
+        <p class="footer-note">Tank: rund, aufrecht, 3000 L = 108 cm (27,78 L je cm). Messwerte werden im R.U.D.I.-Worker gespeichert. Temperaturen: Open-Meteo. Preise: HeizOel24 und esyoil, Tagespreise inkl. MwSt. für eine Abladestelle, ohne Gewähr.</p>
       </section>
 
     </main>
@@ -3281,6 +3365,7 @@
       });
       const statsEl = document.getElementById("overviewStats");
       const cards = {};
+      const hzPromise = fetchJson(`${RUDI_WORKER}/heizoel`, { headers: { Accept: "application/json" } }).catch(() => null);
       let waterC = null, goodParagliding = null, avalancheLevel = null, warningCount = null;
 
       try {
@@ -3378,6 +3463,12 @@
       if (goodParagliding !== null) parts.push(goodParagliding ? "Gleitschirm fliegbar" : "Gleitschirm eingeschränkt");
       if (avalancheLevel !== null) parts.push(`Lawinenstufe ${avalancheLevel}`);
       parts.push(warningCount ? `${warningCount} Wetterwarnung${warningCount === 1 ? "" : "en"}` : "keine Wetterwarnungen");
+      const hzData = await hzPromise;
+      if (hzData) {
+        const hz = heizoelCalc(hzData, null);
+        if (hz.linReorder && hzDays(hzToday(), hz.linReorder) <= 21) parts.push(`Heizöl nachbestellen bis ${hzDate(hz.linReorder, { day: "numeric", month: "long" })}`);
+        else if (hz.linEmpty) parts.push(`Heizöl reicht bis ca. ${hzDate(hz.linEmpty, { day: "numeric", month: "long" })}`);
+      }
       document.getElementById("briefingLine").innerHTML = parts.length ? `Heute: <strong>${parts.join(" · ")}</strong>.` : `Aktuelle Lage wird geladen…`;
     }
 
@@ -3665,6 +3756,424 @@
     // ---------------------------------------------------------------
     // Start
     // ---------------------------------------------------------------
+    // =================================================================
+    // Heizöl: Tank, Verbrauch, Hochrechnung, Preise
+    // =================================================================
+    // Langjährige Monatsmittel der Temperatur für Grassau (~540 m, Näherung
+    // aus den Chiemgau-Stationen). Nur für Tage ohne echte Vorhersage.
+    const HZ_CLIMATE = [-1.0, 0.0, 4.0, 8.3, 12.8, 16.3, 18.0, 17.6, 13.5, 9.0, 4.0, 0.3];
+    const HZ_BASELOAD = 0.15; // Mindestverbrauch (Warmwasser) als Anteil des aktuellen Tagesverbrauchs
+    const HZ_FILL_TARGET = 0.95; // beim Bestellen bis 95 % füllen
+    const HZ_DAY = 86400000;
+    const hzMs = (d) => Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10));
+    const hzIso = (ms) => new Date(ms).toISOString().slice(0, 10);
+    const hzDays = (a, b) => Math.round((hzMs(b) - hzMs(a)) / HZ_DAY);
+    const hzDate = (iso, opts = { day: "2-digit", month: "2-digit", year: "numeric" }) => new Date(iso + "T12:00:00").toLocaleDateString("de-DE", opts);
+    const hzLong = (iso) => hzDate(iso, { day: "numeric", month: "long", year: "numeric" });
+    const hzNum = (v, d = 0) => Number(v).toLocaleString("de-DE", { minimumFractionDigits: d, maximumFractionDigits: d });
+    const hzHdd = (t) => (t < 15 ? 20 - t : 0); // Gradtage G20/15
+    const hzToday = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Berlin" });
+    let hzState = { data: null, temps: null, prices: null };
+
+    // Rechnet alles aus den Messwerten: Liter, Verbrauch je Zeitraum,
+    // aktueller Tagesverbrauch, Hochrechnung linear und mit Gradtagen.
+    function heizoelCalc(data, temps) {
+      const lpc = data.tank.liter / data.tank.cm;
+      const reorderL = data.reorderCm * lpc;
+      const rows = [...data.measurements].sort((a, b) => a.date.localeCompare(b.date)).map((m) => ({ ...m, liter: m.cm * lpc }));
+      rows.forEach((r, i) => {
+        if (!i) return;
+        const p = rows[i - 1];
+        r.days = hzDays(p.date, r.date);
+        r.used = p.liter + (r.delivered || 0) - r.liter;
+        // Stand gestiegen, aber keine Liefermenge eingetragen: Verbrauch unbekannt
+        if (!r.delivered && r.liter > p.liter + 30) { r.unknown = true; r.used = null; }
+        r.perDay = r.used !== null && r.days > 0 ? r.used / r.days : null;
+      });
+      const res = { lpc, reorderL, rows, last: rows[rows.length - 1] || null, rate: null };
+      if (rows.length < 2) return res;
+      const last = res.last;
+
+      // Basis für den aktuellen Verbrauch: erst ab "bewohnt seit" und nach der
+      // letzten unbekannten Befüllung; möglichst die letzten 3 Wochen.
+      let minIdx = 0;
+      rows.forEach((r, i) => { if (r.unknown) minIdx = i; });
+      const occIdx = data.occupiedFrom ? rows.findIndex((r) => r.date >= data.occupiedFrom) : 0;
+      if (occIdx > minIdx) minIdx = occIdx;
+      minIdx = Math.min(minIdx, rows.length - 2);
+      let base = minIdx;
+      for (let i = rows.length - 2; i >= minIdx; i--) if (hzDays(rows[i].date, last.date) >= 21) { base = i; break; }
+      const baseRow = rows[base];
+      const winDays = hzDays(baseRow.date, last.date);
+      const winUsed = rows.slice(base + 1).reduce((s, r) => s + (r.used || 0), 0);
+      if (winDays <= 0 || winUsed <= 0) return res;
+      res.base = baseRow;
+      res.rate = winUsed / winDays;
+      res.winDays = winDays;
+      res.winUsed = winUsed;
+
+      // Gesamtschnitt über alle Messungen ohne unbekannte Befüllung
+      const allUsed = rows.slice(1).filter((r) => r.used !== null);
+      res.totalUsed = allUsed.reduce((s, r) => s + r.used, 0);
+      res.totalDays = allUsed.reduce((s, r) => s + r.days, 0);
+
+      // Temperaturen: echte Werte (Vergangenheit + 16 Tage Vorhersage), sonst Monatsmittel
+      const tFor = (iso) => (temps && temps[iso] !== undefined ? temps[iso] : HZ_CLIMATE[+iso.slice(5, 7) - 1]);
+      let hddWin = 0, realDays = 0;
+      for (let t = hzMs(baseRow.date) + HZ_DAY; t <= hzMs(last.date); t += HZ_DAY) {
+        const iso = hzIso(t);
+        if (temps && temps[iso] !== undefined) realDays++;
+        hddWin += hzHdd(tFor(iso));
+      }
+      res.k = hddWin > 0 ? winUsed / hddWin : null;
+      res.hddReal = realDays === winDays;
+      res.tempMeanWin = hddWin > 0 ? 20 - hddWin / winDays : null;
+
+      // Hochrechnung Tag für Tag
+      const lin = [], wx = [];
+      let lL = last.liter, wL = last.liter;
+      const start = hzMs(last.date);
+      for (let n = 1; n <= 730; n++) {
+        const iso = hzIso(start + n * HZ_DAY);
+        lL -= res.rate;
+        wL -= res.k ? Math.max(res.k * hzHdd(tFor(iso)), HZ_BASELOAD * res.rate) : res.rate;
+        lin.push([iso, Math.max(0, lL)]);
+        wx.push([iso, Math.max(0, wL)]);
+        if (!res.linReorder && lL <= reorderL) res.linReorder = iso;
+        if (!res.wxReorder && wL <= reorderL) res.wxReorder = iso;
+        if (!res.linEmpty && lL <= 0) res.linEmpty = iso;
+        if (!res.wxEmpty && wL <= 0) res.wxEmpty = iso;
+        if (res.linEmpty && res.wxEmpty) break;
+      }
+      res.lin = lin; res.wx = wx;
+      // Doku-Formel: Datum der letzten Messung + Liter / Tagesverbrauch
+      res.linEmpty = hzIso(start + Math.floor(last.liter / res.rate) * HZ_DAY);
+      const today = hzToday();
+      const at = (series, iso) => (iso <= last.date ? last.liter : (series.find(([d]) => d === iso) || [null, null])[1]);
+      res.todayLin = at(lin, today);
+      res.todayWx = at(wx, today);
+      res.daysSinceLast = hzDays(last.date, today);
+
+      // Monatsenden (Rechenweg wie in der Übergabe)
+      const months = [];
+      let prevIso = last.date, liter = last.liter;
+      let y = +last.date.slice(0, 4), mo = +last.date.slice(5, 7);
+      for (let k = 0; k < 14 && liter > 0; k++) {
+        const endIso = hzIso(Date.UTC(y, mo, 0));
+        if (endIso > last.date) {
+          const days = hzDays(prevIso, endIso);
+          const used = days * res.rate;
+          liter = Math.max(0, liter - used);
+          const wxL = (wx.find(([d]) => d === endIso) || [null, 0])[1];
+          months.push({ end: endIso, days, used, liter, cm: liter / lpc, wxL, note: liter <= 0 ? "Tank leer" : liter / lpc <= data.reorderCm ? "Nachbestellen" : "" });
+          prevIso = endIso;
+        }
+        mo++; if (mo > 12) { mo = 1; y++; }
+      }
+      res.months = months;
+      return res;
+    }
+
+    async function loadHeizoelTemps() {
+      const params = new URLSearchParams({ latitude: LOCATION.lat, longitude: LOCATION.lon, daily: "temperature_2m_mean", past_days: "92", forecast_days: "16", timezone: "Europe/Berlin" });
+      const d = await fetchJson(`${WEATHER_API}?${params}`);
+      const map = {};
+      d.daily.time.forEach((t, i) => { if (Number.isFinite(d.daily.temperature_2m_mean[i])) map[t] = d.daily.temperature_2m_mean[i]; });
+      return map;
+    }
+
+    function renderHeizoel() {
+      const { data, temps, prices } = hzState;
+      if (!data) return;
+      const c = heizoelCalc(data, temps);
+      const last = c.last;
+      const pct = last ? (last.liter / data.tank.liter) * 100 : 0;
+      const today = hzToday();
+      const soon = (iso, days) => iso && hzDays(today, iso) <= days;
+      const price3000 = hzBestPrice(prices, 3000);
+      const card = (label, value, meta, cls = "") => `<div class="panel stat-card ${cls}"><p class="panel-label">${label}</p><div class="stat-value">${value}</div><p class="stat-meta">${meta}</p></div>`;
+      document.getElementById("hzStats").innerHTML = !last ? "" : [
+        card("Im Tank", `${hzNum(last.liter)}<span class="stat-unit">L</span>`,
+          `${hzNum(last.cm, 1)} cm · ${hzNum(pct)} % · Messung ${hzDate(last.date, { day: "2-digit", month: "2-digit" })}${c.rate && c.daysSinceLast > 0 ? ` · heute ca. ${hzNum(c.todayLin)} L` : ""}`),
+        card("Verbrauch aktuell", c.rate ? `${hzNum(c.rate, 1)}<span class="stat-unit">L/Tag</span>` : "–",
+          c.rate ? `${hzDate(c.base.date, { day: "2-digit", month: "2-digit" })}–${hzDate(last.date, { day: "2-digit", month: "2-digit" })} · ca. ${hzNum(c.rate * 30.4)} L/Monat${price3000 ? ` · ≈ ${hzNum((c.rate * price3000) / 100, 2)} €/Tag` : ""}` : "Noch zu wenige Messungen"),
+        card("Nachbestellen bis", c.linReorder ? hzDate(c.linReorder, { day: "numeric", month: "short", year: "numeric" }) : "–",
+          c.linReorder ? `bei ${hzNum(data.reorderCm)} cm (${hzNum(c.reorderL)} L)${c.wxReorder ? ` · mit Kälte-Korrektur ${hzDate(c.wxReorder, { day: "numeric", month: "short" })}` : ""}` : "–",
+          soon(c.linReorder, 21) || soon(c.wxReorder, 14) ? "accent" : ""),
+        card("Öl reicht bis", c.linEmpty ? hzDate(c.linEmpty, { day: "numeric", month: "short", year: "numeric" }) : "–",
+          c.linEmpty ? `noch ${hzNum(hzDays(today, c.linEmpty))} Tage${c.wxEmpty ? ` · mit Kälte-Korrektur ${hzDate(c.wxEmpty, { day: "numeric", month: "short" })}` : ""}` : "–"),
+      ].join("");
+      document.getElementById("hzStamp").textContent = last ? `Letzte Messung: ${hzLong(last.date)}` : "Noch keine Messung";
+
+      renderHzTank(data, c);
+      renderHzChart(data, c);
+      renderHzTables(data, c);
+      renderHzPrices(data, c);
+    }
+
+    function renderHzTank(data, c) {
+      const el = document.getElementById("hzTank");
+      if (!c.last) { el.innerHTML = ""; return; }
+      const H = 230, W = 110, top = 8, h = H - 30;
+      const fill = Math.max(0, Math.min(1, c.last.cm / data.tank.cm));
+      const ry = top + h * (1 - data.reorderCm / data.tank.cm);
+      el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%" style="display:block" xmlns="http://www.w3.org/2000/svg">
+        <rect x="12" y="${top}" width="${W - 24}" height="${h}" rx="14" fill="#f2f2f2" stroke="#000" stroke-width="1.2"/>
+        <clipPath id="hzClip"><rect x="12" y="${top}" width="${W - 24}" height="${h}" rx="14"/></clipPath>
+        <rect x="12" y="${top + h * (1 - fill)}" width="${W - 24}" height="${h * fill}" fill="${c.last.cm <= data.reorderCm ? "#d6452f" : "#000"}" clip-path="url(#hzClip)"/>
+        <line x1="4" x2="${W - 4}" y1="${ry}" y2="${ry}" stroke="#d6452f" stroke-width="1.2" stroke-dasharray="4 3"/>
+        <text x="${W / 2}" y="${H - 6}" text-anchor="middle" font-family="Geist Mono, monospace" font-size="11">${hzNum(c.last.cm, 1)} cm</text>
+      </svg>`;
+    }
+
+    function renderHzChart(data, c) {
+      const el = document.getElementById("hzChartPanel");
+      if (!c.last) { el.innerHTML = `<p class="panel-label">Füllstand &amp; Hochrechnung</p><div class="empty-note">Noch keine Messung.</div>`; return; }
+      const W = innerWidthOf(el, 860), H = 340, pl = 52, pr = 44, pt = 26, pb = 30;
+      const first = c.rows[0].date;
+      const endCand = [c.linEmpty, c.wxEmpty].filter(Boolean).sort().pop() || c.last.date;
+      const endIso = hzIso(Math.min(hzMs(endCand) + 10 * HZ_DAY, hzMs(c.last.date) + 300 * HZ_DAY));
+      const x0 = hzMs(first), x1 = Math.max(hzMs(endIso), x0 + 30 * HZ_DAY);
+      const X = (iso) => pl + ((hzMs(iso) - x0) / (x1 - x0)) * (W - pl - pr);
+      const Y = (l) => pt + (1 - l / data.tank.liter) * (H - pt - pb);
+      const path = (pts) => pts.map(([d, l], i) => `${i ? "L" : "M"}${X(d).toFixed(1)},${Y(l).toFixed(1)}`).join(" ");
+      let grid = "";
+      for (let l = 0; l <= data.tank.liter; l += 500) grid += `<line x1="${pl}" x2="${W - pr}" y1="${Y(l)}" y2="${Y(l)}" stroke="#ececec"/><text x="${pl - 6}" y="${Y(l) + 4}" text-anchor="end" font-size="10" fill="#8a8a8a" font-family="Geist Mono, monospace">${hzNum(l)}</text>`;
+      for (let cm = 0; cm <= data.tank.cm; cm += 20) grid += `<text x="${W - pr + 6}" y="${Y(cm * c.lpc) + 4}" font-size="10" fill="#8a8a8a" font-family="Geist Mono, monospace">${cm}</text>`;
+      let y = +first.slice(0, 4), m = +first.slice(5, 7);
+      for (let k = 0; k < 30; k++) {
+        const iso = hzIso(Date.UTC(y, m - 1, 1));
+        if (hzMs(iso) > x1) break;
+        if (hzMs(iso) >= x0) grid += `<line x1="${X(iso)}" x2="${X(iso)}" y1="${pt}" y2="${H - pb}" stroke="#f0f0f0"/><text x="${X(iso) + 3}" y="${H - pb + 14}" font-size="10" fill="#8a8a8a" font-family="Geist Mono, monospace">${new Date(iso + "T12:00").toLocaleDateString("de-DE", { month: "short" })}${m === 1 ? ` ${String(y).slice(2)}` : ""}</text>`;
+        m++; if (m > 12) { m = 1; y++; }
+      }
+      const meas = c.rows.map((r) => [r.date, r.liter]);
+      const clip = (series) => [[c.last.date, c.last.liter], ...(series || []).filter(([d]) => d <= endIso)];
+      const today = hzToday();
+      const ry = Y(c.reorderL);
+      el.innerHTML = `<p class="panel-label">Füllstand &amp; Hochrechnung</p>
+        <svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" style="width:100%;height:auto;display:block" xmlns="http://www.w3.org/2000/svg">
+          ${grid}
+          <text x="${pl - 6}" y="${pt - 14}" text-anchor="end" font-size="9" fill="#8a8a8a" font-family="Geist Mono, monospace">Liter</text>
+          <text x="${W - pr + 6}" y="${pt - 14}" font-size="9" fill="#8a8a8a" font-family="Geist Mono, monospace">cm</text>
+          <line x1="${pl}" x2="${W - pr}" y1="${ry}" y2="${ry}" stroke="#d6452f" stroke-dasharray="5 4"/>
+          <text x="${W - pr - 4}" y="${ry - 5}" text-anchor="end" font-size="10" fill="#d6452f" font-family="Geist Mono, monospace">Nachbestellen (${hzNum(data.reorderCm)} cm)</text>
+          ${today >= first && hzMs(today) <= x1 ? `<line x1="${X(today)}" x2="${X(today)}" y1="${pt}" y2="${H - pb}" stroke="#8a8a8a" stroke-dasharray="2 3"/><text x="${X(today) + 4}" y="${pt + 10}" font-size="10" fill="#8a8a8a" font-family="Geist Mono, monospace">heute</text>` : ""}
+          ${c.rate ? `<path d="${path(clip(c.wx))}" fill="none" stroke="#3a78c2" stroke-width="1.5" stroke-dasharray="6 4"/>
+          <path d="${path(clip(c.lin))}" fill="none" stroke="#000" stroke-width="1.5" stroke-dasharray="6 4"/>` : ""}
+          <path d="${path(meas)}" fill="none" stroke="#000" stroke-width="2"/>
+          ${meas.map(([d, l], i) => `<circle cx="${X(d)}" cy="${Y(l)}" r="4" fill="${c.rows[i].delivered ? "#2f8a55" : "#000"}"><title>${hzDate(d)}: ${hzNum(c.rows[i].cm, 1)} cm · ${hzNum(l)} L</title></circle>`).join("")}
+        </svg>
+        <div class="live-map-legend" style="position:static;margin-top:8px;justify-content:flex-start;background:none;padding:0;">
+          <span><span class="legend-swatch" style="background:#000"></span>gemessen</span>
+          <span>– – Hochrechnung linear (${c.rate ? hzNum(c.rate, 1) : "–"} L/Tag)</span>
+          <span style="color:#3a78c2">– – mit Kälte-Korrektur (Gradtage)</span>
+          <span><span class="legend-swatch" style="background:#2f8a55"></span>Lieferung</span>
+        </div>
+        <p class="pg-note" style="margin-top:6px;">Linear: aktueller Tagesverbrauch bleibt gleich. Kälte-Korrektur: Verbrauch je Gradtag (20 °C innen, Heizgrenze 15 °C) aus dem Zeitraum ${c.base ? `${hzDate(c.base.date, { day: "2-digit", month: "2-digit" })}–${hzDate(c.last.date, { day: "2-digit", month: "2-digit" })}` : "–"}${c.tempMeanWin !== null && c.tempMeanWin !== undefined ? ` (Ø ${hzNum(c.tempMeanWin, 1)} °C${c.hddReal ? "" : ", teils geschätzt"})` : ""}, danach 16 Tage Wettervorhersage und langjährige Monatsmittel. Mindestens ${Math.round(HZ_BASELOAD * 100)} % für Warmwasser.</p>`;
+    }
+
+    function renderHzTables(data, c) {
+      const mp = document.getElementById("hzMeasurePanel");
+      const rows = c.rows.map((r, i) => `<tr>
+          <td style="white-space:nowrap">${hzDate(r.date)}</td>
+          <td class="num-cell">${hzNum(r.cm, 1)}</td>
+          <td class="num-cell">${hzNum(r.liter)}</td>
+          <td class="num-cell">${i ? hzNum(r.days) : "–"}</td>
+          <td class="num-cell">${i ? (r.used === null ? "?" : `${hzNum(r.used)} L`) : "–"}</td>
+          <td class="num-cell">${r.perDay !== null && r.perDay !== undefined ? `${hzNum(r.perDay, 1)} L` : "–"}</td>
+          <td><small>${r.delivered ? `<b>+${hzNum(r.delivered)} L getankt</b>${r.price ? ` à ${hzNum(r.price, 2)} €` : ""} · ` : ""}${r.unknown ? `<span class="hz-warn">Stand gestiegen – Liefermenge fehlt</span> · ` : ""}${escapeHtml(r.note || "")}</small></td>
+          <td><button class="hz-del" data-del="${r.date}" title="Messung löschen">×</button></td>
+        </tr>`).join("");
+      mp.innerHTML = `<p class="panel-label">Messungen &amp; Verbrauch</p>
+        <table class="flight-table"><thead><tr><th>Datum</th><th style="text-align:right">cm</th><th style="text-align:right">Liter</th><th style="text-align:right">Tage</th><th style="text-align:right">Verbrauch</th><th style="text-align:right">pro Tag</th><th>Notiz</th><th></th></tr></thead>
+        <tbody>${rows}</tbody>
+        ${c.totalDays ? `<tfoot><tr><td colspan="3"><b>Gesamt</b></td><td class="num-cell"><b>${hzNum(c.totalDays)}</b></td><td class="num-cell"><b>${hzNum(c.totalUsed)} L</b></td><td class="num-cell"><b>${hzNum(c.totalUsed / c.totalDays, 1)} L</b></td><td colspan="2"></td></tr></tfoot>` : ""}</table>
+        <p class="pg-note" style="margin-top:6px;">Liter = cm × 3000 / 108. Für den aktuellen Verbrauch zählen nur Messungen ab „bewohnt seit“ (${data.occupiedFrom ? hzDate(data.occupiedFrom) : "–"}), möglichst die letzten 3 Wochen. Messgenauigkeit ±0,5 cm ≈ ±14 L. Nach dem Tanken die Liefermenge mit eintragen, sonst fehlt der Verbrauch für diesen Zeitraum.</p>`;
+      mp.querySelectorAll("[data-del]").forEach((b) => b.addEventListener("click", () => {
+        if (confirm(`Messung vom ${hzDate(b.dataset.del)} löschen?`)) hzPost({ action: "remove", date: b.dataset.del });
+      }));
+
+      const fp = document.getElementById("hzForecastPanel");
+      if (!c.rate) { fp.innerHTML = `<p class="panel-label">Hochrechnung je Monatsende</p><div class="empty-note">Mindestens zwei Messungen nötig.</div>`; return; }
+      fp.innerHTML = `<p class="panel-label">Hochrechnung je Monatsende · ${hzNum(c.rate, 1)} L/Tag</p>
+        <table class="flight-table"><thead><tr><th>Monatsende</th><th style="text-align:right">Tage</th><th style="text-align:right">Verbrauch</th><th style="text-align:right">Liter</th><th style="text-align:right">cm</th><th style="text-align:right">mit Kälte-Korr.</th><th>Hinweis</th></tr></thead>
+        <tbody>${c.months.map((m) => `<tr>
+          <td>${hzDate(m.end)}</td><td class="num-cell">${m.days}</td><td class="num-cell">${hzNum(m.used)} L</td>
+          <td class="num-cell">${hzNum(m.liter)} L</td><td class="num-cell">${hzNum(m.cm, 1)}</td><td class="num-cell">${hzNum(m.wxL)} L</td>
+          <td>${m.note ? `<span class="tour-tag warn">${m.note}</span>` : ""}</td></tr>`).join("")}</tbody></table>
+        <p class="pg-note" style="margin-top:6px;">Die Pumpe saugt den Tank nicht ganz leer, unten bleibt ein Rest. Deshalb spätestens bei ${hzNum(data.reorderCm)} cm bestellen. Im Januar ist es meist kälter als im Dezember, die Kälte-Korrektur zeigt das.</p>`;
+    }
+
+    // ---- Preise ----
+    function hzBestPrice(prices, amount) {
+      if (!prices || !prices.offers) return null;
+      const list = prices.offers.filter((o) => o.amount === amount).map((o) => o.per100);
+      return list.length ? Math.min(...list) : null;
+    }
+    function hzTierFor(liters) { return liters >= 2500 ? 3000 : liters >= 1500 ? 2000 : 1000; }
+
+    function renderHzPrices(data, c) {
+      const pp = document.getElementById("hzPricePanel");
+      const cp = document.getElementById("hzPriceChartPanel");
+      const p = hzState.prices;
+      const links = `<a href="https://www.heizoel24.de/heizoelpreise/bayern/traunstein/grassau-83224" target="_blank" rel="noopener" style="color:inherit">HeizOel24</a> · <a href="https://www.esyoil.com/heizoelpreise/plz-83224" target="_blank" rel="noopener" style="color:inherit">esyoil</a>`;
+      if (p === null) { pp.innerHTML = `<p class="panel-label">Heizölpreise Grassau (83224)</p><div class="empty-note">Lädt…</div>`; return; }
+      if (!p || (!p.offers.length && !(p.history && p.history.points.length) && !(p.own && p.own.length))) {
+        pp.innerHTML = `<p class="panel-label">Heizölpreise Grassau (83224)</p><div class="empty-note">Preise gerade nicht abrufbar.</div><p class="pg-note">Direkt vergleichen: ${links}</p>`;
+        cp.innerHTML = `<p class="panel-label">Preisverlauf</p><div class="empty-note">Kein Verlauf verfügbar.</div>`;
+        return;
+      }
+      // Bestellmengen: jetzt auffüllen und beim Nachbestellpunkt
+      const target = data.tank.liter * HZ_FILL_TARGET;
+      const nowL = c.last ? (c.todayLin ?? c.last.liter) : 0;
+      const fillNow = Math.max(0, target - nowL), fillReorder = Math.max(0, target - c.reorderL);
+      const cost = (l) => { const pr = hzBestPrice(p, hzTierFor(l)) ?? hzBestPrice(p, 3000); return pr ? (l * pr) / 100 : null; };
+      const amounts = [...new Set(p.offers.map((o) => o.amount))].sort((a, b) => a - b);
+      const sources = [...new Set(p.offers.map((o) => o.source))];
+      const table = amounts.length ? `<table class="flight-table"><thead><tr><th>Menge</th>${sources.map((s) => `<th style="text-align:right">${escapeHtml(s)}</th>`).join("")}</tr></thead><tbody>
+        ${amounts.map((a) => `<tr><td>${hzNum(a)} L</td>${sources.map((s) => { const o = p.offers.find((x) => x.source === s && x.amount === a); return `<td class="num-cell">${o ? `${hzNum(o.per100, 2)} €<br><small>${hzNum(o.total)} € gesamt</small>` : "–"}</td>`; }).join("")}</tr>`).join("")}
+        </tbody></table>` : `<div class="empty-note">Kein Tagespreis für 83224.</div>`;
+      const cNow = cost(fillNow), cReorder = cost(fillReorder);
+      pp.innerHTML = `<p class="panel-label">Heizölpreise Grassau (83224) · je 100 L</p>
+        ${table}
+        <div class="pg-facts" style="grid-template-columns: repeat(2, minmax(0,1fr)); margin-top:14px;">
+          <div><span>Jetzt auffüllen</span>${hzNum(fillNow)} L${cNow ? ` ≈ ${hzNum(cNow)} €` : ""}</div>
+          <div><span>Beim Nachbestellpunkt</span>${hzNum(fillReorder)} L${cReorder ? ` ≈ ${hzNum(cReorder)} €` : ""}</div>
+          ${c.rate && hzBestPrice(p, 3000) ? `<div><span>Heizkosten aktuell</span>≈ ${hzNum((c.rate * hzBestPrice(p, 3000)) / 100, 2)} € am Tag · ${hzNum((c.rate * 30.4 * hzBestPrice(p, 3000)) / 100)} € im Monat</div>` : ""}
+        </div>
+        <p class="pg-note">Auffüllen bis ${Math.round(HZ_FILL_TARGET * 100)} % (${hzNum(target)} L). Stand: ${p.fetchedAt ? new Date(p.fetchedAt).toLocaleString("de-DE", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" }) : "–"} Uhr. Direkt vergleichen: ${links}</p>`;
+
+      // Verlauf: HeizOel24-Verlauf, ergänzt um den eigenen Tagesverlauf aus dem Worker
+      const series = [];
+      if (p.history && p.history.points.length) series.push({ name: p.history.source, color: "#000", pts: p.history.points });
+      const own = (p.own || []).map((x) => [x.date, x.h24_3000 ?? x.esy_3000]).filter(([, v]) => Number.isFinite(v));
+      if (own.length >= 2) series.push({ name: "eigene Tagesabfrage 83224 (3000 L)", color: "#3a78c2", pts: own });
+      const cur = hzBestPrice(p, 3000) ?? (series[0] ? series[0].pts[series[0].pts.length - 1][1] : null);
+      if (!series.length) {
+        cp.innerHTML = `<p class="panel-label">Preisverlauf</p><div class="empty-note">Noch kein Verlauf. Der Worker schreibt ab jetzt jeden Abend den Tagespreis für 83224 mit.</div>`;
+        return;
+      }
+      const ref = series[0].pts;
+      const vals = ref.map(([, v]) => v);
+      const lastIso = ref[ref.length - 1][0];
+      const since = (days) => ref.filter(([d]) => hzDays(d, lastIso) <= days).map(([, v]) => v);
+      const avg = (a) => a.reduce((s, v) => s + v, 0) / a.length;
+      const v30 = since(30), v365 = since(365);
+      const min = Math.min(...v365), max = Math.max(...v365);
+      const pos = cur !== null && max > min ? (cur - min) / (max - min) : null;
+      const verdict = pos === null ? "" : pos <= 0.33 ? `<b class="hz-verdict good">eher günstig</b>` : pos >= 0.67 ? `<b class="hz-verdict bad">eher teuer</b>` : `<b class="hz-verdict">mittel</b>`;
+      const wk = ref.filter(([d]) => hzDays(d, lastIso) >= 7).pop();
+      const trend = wk ? ref[ref.length - 1][1] - wk[1] : null;
+      const W = innerWidthOf(cp, 760), H = 240, pl = 44, pr = 12, pt = 12, pb = 26;
+      const all = series.flatMap((s) => s.pts);
+      const x0 = Math.min(...all.map(([d]) => hzMs(d))), x1 = Math.max(...all.map(([d]) => hzMs(d)), x0 + HZ_DAY);
+      const lo = Math.floor(Math.min(...all.map(([, v]) => v)) / 10) * 10 - 5, hi = Math.ceil(Math.max(...all.map(([, v]) => v)) / 10) * 10 + 5;
+      const X = (iso) => pl + ((hzMs(iso) - x0) / (x1 - x0)) * (W - pl - pr);
+      const Y = (v) => pt + (1 - (v - lo) / (hi - lo)) * (H - pt - pb);
+      let grid = "";
+      const step = hi - lo > 80 ? 20 : 10;
+      for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) grid += `<line x1="${pl}" x2="${W - pr}" y1="${Y(v)}" y2="${Y(v)}" stroke="#ececec"/><text x="${pl - 6}" y="${Y(v) + 4}" text-anchor="end" font-size="10" fill="#8a8a8a" font-family="Geist Mono, monospace">${v}</text>`;
+      const spanDays = (x1 - x0) / HZ_DAY;
+      const labelEvery = spanDays > 200 ? 2 : 1;
+      let d = new Date(x0); d = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1));
+      for (let k = 0; d.getTime() <= x1 && k < 40; k++, d = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1))) {
+        if (spanDays > 60 && k % labelEvery) continue;
+        const iso = hzIso(d.getTime());
+        grid += `<line x1="${X(iso)}" x2="${X(iso)}" y1="${pt}" y2="${H - pb}" stroke="#f3f3f3"/><text x="${X(iso) + 3}" y="${H - pb + 14}" font-size="10" fill="#8a8a8a" font-family="Geist Mono, monospace">${d.toLocaleDateString("de-DE", { month: "short", timeZone: "UTC" })}${d.getUTCMonth() === 0 ? ` ${String(d.getUTCFullYear()).slice(2)}` : ""}</text>`;
+      }
+      const path = (pts) => pts.map(([dd, v], i) => `${i ? "L" : "M"}${X(dd).toFixed(1)},${Y(v).toFixed(1)}`).join(" ");
+      cp.innerHTML = `<p class="panel-label">Preisverlauf · € je 100 L</p>
+        <div class="pg-facts" style="grid-template-columns: repeat(4, minmax(0,1fr)); margin-top:0;">
+          <div><span>Heute (3000 L)</span>${cur !== null ? `${hzNum(cur, 2)} €` : "–"} ${verdict}</div>
+          <div><span>Ø 30 Tage</span>${v30.length ? `${hzNum(avg(v30), 2)} €` : "–"}</div>
+          <div><span>Spanne ${v365.length > 200 ? "12 Monate" : "im Zeitraum"}</span>${hzNum(min, 2)} – ${hzNum(max, 2)} €</div>
+          <div><span>Trend 7 Tage</span>${trend === null ? "–" : `${trend > 0 ? "▲ +" : trend < 0 ? "▼ " : "± "}${hzNum(trend, 2)} €`}</div>
+        </div>
+        <svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" style="width:100%;height:auto;display:block" xmlns="http://www.w3.org/2000/svg">
+          ${grid}
+          ${series.map((s) => `<path d="${path(s.pts)}" fill="none" stroke="${s.color}" stroke-width="1.6"/>`).join("")}
+          ${cur !== null ? `<circle cx="${X(lastIso)}" cy="${Y(cur)}" r="3.5" fill="#d6452f"/>` : ""}
+        </svg>
+        <div class="live-map-legend" style="position:static;margin-top:6px;justify-content:flex-start;background:none;padding:0;">
+          ${series.map((s) => `<span><span class="legend-swatch" style="background:${s.color}"></span>${escapeHtml(s.name)}</span>`).join("")}
+        </div>
+        <p class="pg-note" style="margin-top:6px;">Einordnung: Lage des heutigen Preises zwischen Tiefst- und Höchstwert im Zeitraum (unteres Drittel = eher günstig). Keine Prognose – Heizöl folgt vor allem Rohöl (Brent) und Euro-Dollar-Kurs.</p>`;
+    }
+
+    async function hzPost(body) {
+      const msg = document.getElementById("hzFormMsg");
+      try {
+        const res = await fetch(`${RUDI_WORKER}/heizoel`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+        const json = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(json.error || `HTTP ${res.status}`);
+        hzState.data = json;
+        msg.textContent = body.action === "add" ? `Gespeichert: ${hzDate(body.date)}, ${hzNum(body.cm, 1)} cm.` : body.action === "remove" ? "Messung gelöscht." : "Einstellungen gespeichert.";
+        msg.classList.remove("hz-warn");
+        renderHeizoel();
+        hzFillSettings();
+        return true;
+      } catch (e) {
+        msg.textContent = `Nicht gespeichert: ${e.message}`;
+        msg.classList.add("hz-warn");
+        return false;
+      }
+    }
+
+    function hzFillSettings() {
+      const f = document.getElementById("hzSettings");
+      if (!hzState.data || !f) return;
+      f.reorderCm.value = hzState.data.reorderCm;
+      f.occupiedFrom.value = hzState.data.occupiedFrom || "";
+    }
+
+    let hzFormsBound = false;
+    function bindHeizoelForms() {
+      if (hzFormsBound) return;
+      hzFormsBound = true;
+      const f = document.getElementById("hzForm");
+      f.date.value = hzToday();
+      const preview = () => {
+        const cm = parseFloat(String(f.cm.value).replace(",", "."));
+        const lpc = hzState.data ? hzState.data.tank.liter / hzState.data.tank.cm : 3000 / 108;
+        const tankCm = hzState.data ? hzState.data.tank.cm : 108;
+        document.getElementById("hzPreview").textContent = Number.isFinite(cm) ? `= ${hzNum(cm * lpc)} Liter (${hzNum((cm / tankCm) * 100)} %)` : "\u00a0";
+      };
+      f.cm.addEventListener("input", preview);
+      f.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const body = { action: "add", date: f.date.value, cm: parseFloat(String(f.cm.value).replace(",", ".")) };
+        if (f.delivered.value) body.delivered = Number(f.delivered.value);
+        if (f.price.value) body.price = Number(f.price.value);
+        if (f.note.value.trim()) body.note = f.note.value.trim();
+        if (await hzPost(body)) { f.cm.value = ""; f.delivered.value = ""; f.price.value = ""; f.note.value = ""; preview(); }
+      });
+      document.getElementById("hzSettings").addEventListener("submit", (e) => {
+        e.preventDefault();
+        const s = e.target;
+        hzPost({ action: "settings", reorderCm: Number(s.reorderCm.value), occupiedFrom: s.occupiedFrom.value || undefined });
+      });
+    }
+
+    async function loadHeizoel() {
+      bindHeizoelForms();
+      hzState.prices = null;
+      const [data, temps, prices] = await Promise.allSettled([
+        fetchJson(`${RUDI_WORKER}/heizoel`, { headers: { Accept: "application/json" } }),
+        loadHeizoelTemps(),
+        fetchJson(`${RUDI_WORKER}/heizoel/preise`, { headers: { Accept: "application/json" } }),
+      ]);
+      if (data.status !== "fulfilled") {
+        document.getElementById("hzStats").innerHTML = `<div class="panel" style="grid-column:1/-1"><div class="empty-note">Messwerte gerade nicht erreichbar (Worker).</div></div>`;
+        return;
+      }
+      hzState.data = data.value;
+      hzState.temps = temps.status === "fulfilled" ? temps.value : null;
+      hzState.prices = prices.status === "fulfilled" ? prices.value : false;
+      hzFillSettings();
+      renderHeizoel();
+    }
+
     pageLoaders.flyingbulls = { loaded: false, fn: loadFlyingBulls };
     pageLoaders.wetterlage = { loaded: false, fn: loadWetterlage };
     pageLoaders.webcam = { loaded: false, fn: loadWebcam };
@@ -3678,6 +4187,7 @@
     pageLoaders.warnings = { loaded: false, fn: loadWarnings };
     pageLoaders.pizza = { loaded: false, fn: loadPizza };
     pageLoaders.training = { loaded: false, fn: loadTraining };
+    pageLoaders.heizoel = { loaded: false, fn: loadHeizoel };
 
     loadOverview();
     loadFlightRadar();

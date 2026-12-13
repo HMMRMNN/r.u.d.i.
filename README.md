@@ -12,3 +12,4 @@ Sammlung statischer HTML-Seiten (800&times;480, schwarz/wei&szlig; optimiert) f&
 - **Lawinenlage und Messstationen:** Lawinenwarndienst Bayern und Lawinenwarndienst Tirol über [avalanche.report](https://avalanche.report) (EAWS).
 - **Wetter:** [Open-Meteo](https://open-meteo.com), Deutscher Wetterdienst.
 - **Webcams:** [terra-hd.com](https://terra-hd.com).
+- **Heizölpreise** (Desktop, Seite „Heizöl“): Tagespreise für PLZ 83224 von [HeizOel24](https://www.heizoel24.de) und [esyoil](https://www.esyoil.com), über den Worker abgefragt (`/heizoel/preise`, Cache 3 h, abends ein Eintrag für den eigenen Verlauf). Tank-Messwerte liegen im Worker-KV (`/heizoel`).
