@@ -2375,8 +2375,10 @@
         dirNote: "Startrichtung N–NO und SW–W laut DHV-Geländedatenbank (Unterberghorn Kössen, Startplatz 3 auf dem Grat im Gipfelbereich).", bahn: "Gondelbahn Hochkössen", landing: "Talstation / Fliegerbar Kössen", holfuy: 1868,
         links: [["DHV-Gelände Unterberghorn", "https://service.dhv.de/db2/details.php?qi=glp_details&item=1311"]] },
       { id: "hochgern", name: "Hochgern (Moarbichl)", lat: 47.750351, lon: 12.515429, elev: 1597, dirs: [[160, 250]], verified: true,
-        dirNote: "Start nur vom Moarbichl, Abflug nur nach Süd oder Südwest, ideal 230° (Süddeutsche Gleitschirmschule). Gesperrt vom 1. April bis 31. Juli. Start nur nach Eintrag in die Startliste. Lage auf der Karte ungefähr.", bahn: "keine (Aufstieg zu Fuß)", landing: "Unterwössen",
-        links: [["Hochgern (Süddeutsche Gleitschirmschule)", "https://sueddeutsche-gleitschirmschule.de/hochgern"]] },
+        closed: [["04-01", "07-31", "Sperrzeit 1. April bis 31. Juli"]],
+        dirNote: "Start nur vom Moarbichl (nicht vom Gipfel oder Hochgernhaus), Abflug nur nach Süd oder Südwest, ideal 230°. Starts nur von 1 Stunde nach Sonnenaufgang bis 1 Stunde vor Sonnenuntergang. Gesperrt vom 1. April bis 31. Juli. Gastpiloten nur nach Eintrag in die Startliste; B-Lizenz, A-Lizenz mit Einweisung. Raufußhühner östlich/südöstlich des Moarbichl nur mit mehr als 300 m über Grund überfliegen. Landen im Ortsgebiet Unterwössen verboten. Quelle: GoVertical / Süddeutsche Gleitschirmschule. Lage auf der Karte ungefähr.",
+        bahn: "keine (Aufstieg zu Fuß)", landing: "LP Süddeutsche Gleitschirmschule Unterwössen oder Wessner Hof (Marquartstein)",
+        links: [["Hochgern (GoVertical)", "https://sueddeutsche-gleitschirmschule.de/hochgern"], ["Startliste", "https://sueddeutsche-gleitschirmschule.de/startliste-hochgern"]] },
       { id: "geigelstein", name: "Geigelstein", lat: 47.70774, lon: 12.334315, elev: 1700, dirs: null,
         dirNote: "Hike & Fly, Startrichtung nicht belegt.", bahn: "keine (Aufstieg zu Fuß)", landing: "Schleching / Sachrang" },
     ];
@@ -2466,6 +2468,10 @@
     function pgVerdict(site, h) {
       if (!h) return { c: "off", why: "–" };
       if (!h.isDay) return { c: "off", why: "Nacht" };
+      // Belegte Sperrzeiten des Startplatzes (MM-TT, inklusive)
+      const md = h.iso ? h.iso.slice(5) : null;
+      const shut = md && site.closed ? site.closed.find(([a, b]) => (a <= b ? md >= a && md <= b : md >= a || md <= b)) : null;
+      if (shut) return { c: "bad", why: shut[2] };
       if (h.precip >= 0.2) return { c: "bad", why: `Regen ${h.precip.toFixed(1)} mm` };
       if (h.visibility !== null && h.visibility < 1500) return { c: "bad", why: "Wolken/Nebel am Start" };
       const wind = `${Math.round(h.wind)}/${Math.round(h.gust)} km/h ${compassLabel(h.dir)}`;
@@ -2499,7 +2505,7 @@
         temp: H.temperature_2m ? H.temperature_2m[i] : null, code: H.weather_code ? H.weather_code[i] : null,
         wind850: H.wind_speed_850hPa ? H.wind_speed_850hPa[i] : null, cloudLow: H.cloud_cover_low ? H.cloud_cover_low[i] : null,
         foehn: pgState.foehnByTime && pgState.foehnByTime[t] !== undefined ? pgState.foehnByTime[t] : null,
-        foehnDay: pgFoehnDay(iso),
+        foehnDay: pgFoehnDay(iso), iso,
       };
     }
 
