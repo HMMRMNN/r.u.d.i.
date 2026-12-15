@@ -41,7 +41,7 @@ crons = [
                  # Konfiguration zuverlässig schnell.
 ]
 
-# Secrets (GITHUB_TOKEN, HOLFUY_KEY, INTERVALS_API_KEY,
+# Secrets (ADSB_LOL_KEY, GITHUB_TOKEN, HOLFUY_KEY, INTERVALS_API_KEY,
 # INTERVALS_ATHLETE_ID, PARAGLIDABLE_KEY, TELEGRAM_BOT_TOKEN,
 # TELEGRAM_CHAT_ID) stehen bewusst NICHT hier -- die bleiben, wie sie
 # im Cloudflare-Dashboard unter Settings -> Variables and secrets
