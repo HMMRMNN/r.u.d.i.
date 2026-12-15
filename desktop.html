@@ -2457,12 +2457,14 @@
       if (!site.dirs) return { c: "none", why: `Wind ${wind}` };
       if (site.avoid && h.wind >= 3 && site.avoid.some((sec) => angleDiffToSector(h.dir, sec) === 0)) return { c: "bad", why: `gefährliche Windrichtung ${wind}` };
       const off = Math.min(...site.dirs.map((sec) => angleDiffToSector(h.dir, sec)));
+      // Föhn und Höhenwind vor "Schwachwind" prüfen: Gerade bei Föhn ist es am
+      // Start oft ruhig, während es darüber stark weht.
+      if (h.foehn !== null && (h.foehn >= 6 || (h.foehn >= 3 && site.foehnWarning))) return { c: "warn", why: `Föhn möglich (Δp ${h.foehn.toFixed(1)} hPa)` };
+      if (h.wind850 !== null && h.wind850 > 40) return { c: "warn", why: `starker Höhenwind ${Math.round(h.wind850)} km/h` };
       if (h.wind < 5) return { c: h.gust > 25 ? "warn" : "good", why: `Schwachwind ${wind}` };
       if (off > 60) return { c: "bad", why: `Rücken-/Seitenwind ${wind}` };
       if (off > 30 && h.wind >= 8) return { c: "bad", why: `Wind passt nicht ${wind}` };
       if (off > 0 || h.wind > 20 || h.gust > 30) return { c: "warn", why: `grenzwertig ${wind}` };
-      if (h.wind850 !== null && h.wind850 > 40) return { c: "warn", why: `starker Höhenwind ${Math.round(h.wind850)} km/h` };
-      if (h.foehn !== null && (h.foehn >= 6 || (h.foehn >= 3 && site.foehnWarning))) return { c: "warn", why: `Föhn möglich (Δp ${h.foehn.toFixed(1)} hPa)` };
       return { c: "good", why: `passt ${wind}` };
     }
     function pgHourData(siteWx, iso, hour) {
@@ -2863,7 +2865,7 @@
                 <p class="dhv-day-title">${escapeHtml(d.weekday)}. ${escapeHtml(d.date)}: ${escapeHtml(d.headline)}</p>
                 <p class="dhv-day-desc">${escapeHtml(d.description)}</p>
                 ${d.thermik ? `<p class="dhv-strip-line">Thermik: ${escapeHtml(d.thermik)}</p>` : ""}
-                <p class="dhv-strip-line">Wind: ${escapeHtml(d.wind)}</p>
+                ${d.wind ? `<p class="dhv-strip-line">Wind: ${escapeHtml(d.wind)}</p>` : ""}
               </div>
             `).join("")
           : `<div class="report-text">${escapeHtml(data.text)}</div>`;
