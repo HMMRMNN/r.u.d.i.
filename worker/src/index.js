@@ -148,6 +148,11 @@ export default {
         case "/flights/route":
           return await handleFlightProxy(request, env, "/route");
 
+        // Live-Positionen direkt von adsb.lol (Schlüssel ADSB_LOL_KEY), nur
+        // solange der Flugradar im Desktop offen ist. Rückfall: /aircraft.
+        case "/flights/live":
+          return await handleFlightLive(request, env, ctx);
+
         // Tatsächlich geflogene Spur des laufenden Flugs (OpenSky
         // /tracks/all), nur für das im Desktop angeklickte Flugzeug.
         case "/flights/track":
@@ -3114,7 +3119,27 @@ const ADSB_LOL_TRACES = "https://adsb.lol/data/traces";
 const ADSB_LOL_API = "https://api.adsb.lol/v2";
 const ADSB_LOL_BACKOFF_KEY = "https://rudi-cache.internal/adsblol/backoff";
 
+// Tageszähler der adsb.lol-Abfragen (Edge-Cache, je Rechenzentrum,
+// ungefähr): der Gratis-Schlüssel erlaubt 1000 Abfragen pro Tag (UTC).
+// Live-Positionen laufen bis ADSB_LOL_LIVE_BUDGET, danach kommen die
+// Positionen wieder vom aviradar-Worker; der Rest bleibt für Spuren.
+const ADSB_LOL_LIVE_BUDGET = 700;
+const ADSB_LOL_TRACK_BUDGET = 950;
+function adsbLolCountKey() {
+  return new Request(`https://rudi-cache.internal/adsblol/count/${new Date().toISOString().slice(0, 10)}`);
+}
+async function adsbLolCount() {
+  const hit = await caches.default.match(adsbLolCountKey());
+  return hit ? Number(await hit.text()) || 0 : 0;
+}
+async function adsbLolCountUp() {
+  const n = (await adsbLolCount()) + 1;
+  await caches.default.put(adsbLolCountKey(), new Response(String(n), { headers: { "Cache-Control": "public, max-age=90000" } }));
+  return n;
+}
+
 async function adsbLolFetch(env, url) {
+  await adsbLolCountUp();
   return fetch(url, {
     headers: {
       "x-api-key": env.ADSB_LOL_KEY,
@@ -3268,7 +3293,11 @@ async function handleFlightTrack(request, env, ctx) {
   const diagnostics = { adsbLolKey: Boolean(env.ADSB_LOL_KEY) };
   let body = null;
 
-  if (env.ADSB_LOL_KEY && !(await adsbLolBackoffActive())) {
+  const usedToday = env.ADSB_LOL_KEY ? await adsbLolCount() : 0;
+  diagnostics.usedToday = usedToday;
+  if (env.ADSB_LOL_KEY && usedToday >= ADSB_LOL_TRACK_BUDGET) {
+    diagnostics.adsbLol = `Tagesbudget erreicht (${usedToday}/${ADSB_LOL_TRACK_BUDGET})`;
+  } else if (env.ADSB_LOL_KEY && !(await adsbLolBackoffActive())) {
     if (debug) {
       // Schlüsseltest gegen den dokumentierten Endpunkt
       try {
@@ -3297,9 +3326,86 @@ async function handleFlightTrack(request, env, ctx) {
   }
 
   ctx.waitUntil(caches.default.put(cacheKey, new Response(JSON.stringify(body), {
-    headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=60" },
+    headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=30" },
   })));
   return jsonResponse(debug ? { ...body, diagnostics } : body, 200, request);
+}
+
+/**
+ * GET /flights/live?center=grassau|ismaning[&debug=1]
+ * Flugzeuge im Umkreis von 100 km (54 NM) um eines der beiden festen
+ * Zentren des Desktop-Flugradars, frisch von adsb.lol (Schlüssel
+ * ADSB_LOL_KEY). Gleiche Form wie /flights/aircraft ({ ac, now, total,
+ * msg }), mit isSpecial-Anreicherung und X-MARVIN-Fetched-At.
+ * 25 s im Edge-Cache je Zentrum; Tagesbudget ADSB_LOL_LIVE_BUDGET;
+ * nach 429, ohne Schlüssel oder bei Fehlern: Rückfall auf /aircraft
+ * (aviradar-Worker, etwa 5 Minuten alt).
+ */
+const LIVE_CENTERS = {
+  grassau: { lat: 47.7756, lon: 12.4552 },
+  ismaning: { lat: 48.226, lon: 11.674 },
+};
+async function handleFlightLive(request, env, ctx) {
+  const url = new URL(request.url);
+  const centerId = LIVE_CENTERS[url.searchParams.get("center")] ? url.searchParams.get("center") : "grassau";
+  const center = LIVE_CENTERS[centerId];
+  const debug = url.searchParams.get("debug") === "1";
+  const diagnostics = { center: centerId, adsbLolKey: Boolean(env.ADSB_LOL_KEY) };
+  const fallback = async (reason) => {
+    diagnostics.fallback = reason;
+    const proxied = await handleFlightProxy(new Request(`${url.origin}/flights/aircraft`, { headers: request.headers }), env, "/aircraft");
+    if (!debug) return proxied;
+    const body = await proxied.json().catch(() => ({}));
+    return jsonResponse({ diagnostics, msg: body.msg, total: body.total }, proxied.status, request);
+  };
+
+  if (!env.ADSB_LOL_KEY) return fallback("kein ADSB_LOL_KEY");
+  const cacheKey = new Request(`https://rudi-cache.internal/flights/live/${centerId}`);
+  if (!debug) {
+    const cached = await caches.default.match(cacheKey);
+    if (cached) {
+      const body = await cached.json();
+      return jsonResponse(body, 200, request, { "X-MARVIN-Fetched-At": new Date(body.now).toISOString(), "X-MARVIN-Data-Age-Seconds": String(Math.max(0, Math.round((Date.now() - body.now) / 1000))) });
+    }
+  }
+  const used = await adsbLolCount();
+  diagnostics.usedToday = used;
+  if (used >= ADSB_LOL_LIVE_BUDGET) return fallback(`Tagesbudget erreicht (${used}/${ADSB_LOL_LIVE_BUDGET})`);
+  if (await adsbLolBackoffActive()) return fallback("Pause nach 429 (Retry-After)");
+
+  const target = `${ADSB_LOL_API}/point/${center.lat}/${center.lon}/54`;
+  let data;
+  try {
+    const response = await adsbLolFetch(env, target);
+    diagnostics.upstream = { url: target, status: response.status };
+    if (debug) {
+      diagnostics.upstream.headers = Object.fromEntries([...response.headers].filter(([k]) => /rate|limit|retry|remaining/i.test(k)));
+    }
+    if (response.status === 429) { await adsbLolStartBackoff(response); return fallback("429"); }
+    if (!response.ok) return fallback(`adsb.lol HTTP ${response.status}`);
+    data = await response.json();
+  } catch (error) {
+    return fallback(errorMessage(error));
+  }
+  const list = Array.isArray(data.ac) ? data.ac : Array.isArray(data.aircraft) ? data.aircraft : null;
+  if (!list) return fallback("unerwartetes Format");
+  const nowMs = Number(data.now) > 1e12 ? Number(data.now) : Number(data.now) > 0 ? Number(data.now) * 1000 : Date.now();
+  const body = {
+    ac: list.map((ac) => {
+      const reason = classifyInterestingAircraft(ac);
+      return reason ? { ...ac, isSpecial: true, specialReason: reason } : ac;
+    }),
+    now: nowMs,
+    total: list.length,
+    msg: "adsb.lol live",
+    ...ADSB_LOL_ATTRIBUTION,
+  };
+  ctx.waitUntil(caches.default.put(cacheKey, new Response(JSON.stringify(body), {
+    headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=25" },
+  })));
+  const extra = { "X-MARVIN-Fetched-At": new Date(nowMs).toISOString(), "X-MARVIN-Data-Age-Seconds": String(Math.max(0, Math.round((Date.now() - nowMs) / 1000))) };
+  if (debug) return jsonResponse({ diagnostics, total: body.total, now: body.now, sample: body.ac.slice(0, 2) }, 200, request, extra);
+  return jsonResponse(body, 200, request, extra);
 }
 
 /**

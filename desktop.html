@@ -1202,6 +1202,7 @@
         if (pageId === "military" && milMap) { milMap.invalidateSize(); if (milBounds) milMap.fitBounds(milBounds, { padding: [24, 24] }); }
         if (pageId === "paragliding" && pgSiteMap) pgSiteMap.invalidateSize();
       });
+      if (pageId === "flightradar") loadFlightRadar();
       if (pageLoaders[pageId] && (forceRefresh || !pageLoaders[pageId].loaded)) {
         pageLoaders[pageId].loaded = true;
         pageLoaders[pageId].fn();
@@ -1439,6 +1440,7 @@
     let liveMapMarkers = null;
     const liveMapMarkerByIdx = new Map();
     let selectedFlightIdx = null;
+    let liveMapCenterKey = null;
 
     function initLiveMap() {
       if (liveMap) return;
@@ -1593,7 +1595,10 @@
       const here = [item.lat, item.lon];
       const hereAltM = item.altitude !== null ? item.altitude * 0.3048 : null;
 
-      const track = trackData?.found && Array.isArray(trackData.path) ? trackData.path : null;
+      // Spur nur bis zum Zeitpunkt der Symbol-Position: sonst läuft sie am Symbol
+      // vorbei, wenn die Spur neuer ist als die Position in der Liste.
+      const fullTrack = trackData?.found && Array.isArray(trackData.path) ? trackData.path : null;
+      const track = fullTrack && Number.isFinite(item.posTime) ? fullTrack.filter((p) => p.t <= item.posTime + 2) : fullTrack;
       if (track && track.length > 1) {
         // Echte Spur: jedes Teilstück in der Farbe seiner Höhe, das letzte
         // Stück vom jüngsten Wegpunkt bis zur aktuellen Position.
@@ -1625,7 +1630,10 @@
 
     function renderLiveMap(aircraft, center) {
       initLiveMap();
-      liveMap.setView([center.lat, center.lon]);
+      // Nur beim ersten Mal oder Zentrumswechsel neu ausrichten, sonst bleiben
+      // Zoom und Ausschnitt bei der 30-Sekunden-Aktualisierung erhalten.
+      const centerKey = `${center.lat},${center.lon}`;
+      if (liveMapCenterKey !== centerKey) { liveMap.setView([center.lat, center.lon]); liveMapCenterKey = centerKey; }
       liveMapMarkers.clearLayers();
       liveMapRoute.clearLayers();
       routeRequestSeq++;
@@ -1642,10 +1650,11 @@
       requestAnimationFrame(() => liveMap.invalidateSize());
     }
 
-    function selectFlight(idx) {
+    function selectFlight(idx, { quiet = false } = {}) {
       const item = currentFlightList[idx];
       if (!item) return;
-      openFlightDetail(item, "flightDetailFloat");
+      // quiet: Wiederauswahl nach der Aktualisierung, ohne Detail neu zu laden und ohne Schwenk
+      if (!quiet) openFlightDetail(item, "flightDetailFloat");
       document.querySelectorAll(".flight-chip").forEach((chip) => chip.classList.toggle("active", Number(chip.dataset.idx) === idx));
 
       if (selectedFlightIdx !== null && selectedFlightIdx !== idx) {
@@ -1663,7 +1672,7 @@
         const { isEmergency, color } = markerColor(item);
         marker.setIcon(planeDivIcon(item, color, isEmergency, true));
         marker.setZIndexOffset(1000);
-        liveMap.panTo(marker.getLatLng());
+        if (!quiet) liveMap.panTo(marker.getLatLng());
         drawSelectedRoute(item);
       }
     }
@@ -1754,14 +1763,23 @@
     }
 
 
+    // Live (adsb.lol, alle 30 s) nur, solange der Flugradar sichtbar ist --
+    // schont das Tageskontingent des Schlüssels. Sonst die Liste des
+    // aviradar-Workers (etwa 5 Minuten alt).
+    const flightRadarVisible = () => document.getElementById("page-flightradar")?.classList.contains("active") && document.visibilityState === "visible";
     async function loadFlightRadar() {
       try {
-        const response = await fetch(`${API_BASE}/aircraft`, { headers: { Accept: "application/json" }, cache: "no-store" });
+        const live = flightRadarVisible();
+        const response = await fetch(live ? `${API_BASE}/live?center=${encodeURIComponent(activeCenter)}` : `${API_BASE}/aircraft`, { headers: { Accept: "application/json" }, cache: "no-store" });
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         const payload = await response.json();
         const center = CENTERS[activeCenter];
+        const keepHex = selectedFlightIdx !== null ? currentFlightList[selectedFlightIdx]?.hex : null;
+        // Zeitpunkt jeder Position (Sekunden): Abrufzeit minus Alter der Position
+        const nowSec = Number(payload.now) > 0 ? Number(payload.now) / 1000 : Date.now() / 1000;
         const aircraft = (Array.isArray(payload.ac) ? payload.ac : [])
-          .map(normalizeAircraft).filter(Boolean).filter((a) => a.altitude !== 0 && a.callsign)
+          .map((raw) => { const a = normalizeAircraft(raw); if (a) a.posTime = nowSec - (Number(raw.seen_pos ?? raw.seen) || 0); return a; })
+          .filter(Boolean).filter((a) => a.altitude !== 0 && a.callsign)
           .map((a) => ({ ...a, distKm: haversineKm(center, a) })).filter((a) => a.distKm <= 100)
           .sort((a, b) => a.distKm - b.distKm);
         // Eigener try/catch fürs Kartenrendering: falls Leaflet aus
@@ -1779,7 +1797,9 @@
           }
         }
         renderFlightStrip(aircraft);
-        document.getElementById("flightDetailFloat").classList.remove("visible");
+        const keepIdx = keepHex ? aircraft.findIndex((a) => a.hex === keepHex) : -1;
+        if (keepIdx >= 0) selectFlight(keepIdx, { quiet: true });
+        else document.getElementById("flightDetailFloat").classList.remove("visible");
 
         const fetchedAtHeader = response.headers.get("X-MARVIN-Fetched-At");
         const stamp = fetchedAtHeader ? new Date(fetchedAtHeader) : new Date();
@@ -4548,6 +4568,8 @@
     loadFlightRadar();
     setInterval(loadOverview, REFRESH_INTERVAL_MS);
     setInterval(loadFlightRadar, REFRESH_INTERVAL_MS);
+    setInterval(() => { if (flightRadarVisible()) loadFlightRadar(); }, 30000);
+    document.addEventListener("visibilitychange", () => { if (flightRadarVisible()) loadFlightRadar(); });
 
     // Direkt-Link auf eine Seite (z. B. desktop.html#flyingbulls): Seite öffnen,
     // automatischen Wechsel aus. Sonst startet die Übersicht mit Automatik.
