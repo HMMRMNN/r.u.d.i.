@@ -3160,19 +3160,34 @@ function adsbLolTracePoints(data) {
     }));
 }
 
-// Nur der laufende Flug: ab dem letzten Abschnittsbeginn (Flag) oder
-// ab der letzten Lücke von mehr als 30 Minuten, höchstens 600 Punkte.
+// Nur der laufende Flug, höchstens 600 Punkte. Ein neuer Flug beginnt
+// - am readsb-Abschnittsflag (Bit 2), oder
+// - nach einer Lücke von mehr als 30 Minuten, wenn die Maschine davor
+//   oder danach am Boden bzw. unter 1500 m war (gelandet und neu
+//   gestartet, ohne dass es empfangen wurde), oder
+// - nach einer Lücke von mehr als 12 Stunden.
+// Eine Lücke in Reiseflughöhe (Meer, Gebiete ohne Empfänger) trennt
+// den Flug dagegen nicht. cut sagt für ?debug=1, wo und warum geschnitten
+// wurde.
 function adsbLolCurrentLeg(points) {
+  const low = (p) => p.onGround || (p.altM !== null && p.altM < 1500);
   let start = 0;
+  let cut = null;
   for (let i = 1; i < points.length; i++) {
-    if (points[i].newLeg || points[i].t - points[i - 1].t > 1800) start = i;
+    const prev = points[i - 1], cur = points[i];
+    const gap = cur.t - prev.t;
+    let reason = null;
+    if (cur.newLeg) reason = "flag";
+    else if (gap > 43200) reason = "lücke>12h";
+    else if (gap > 1800 && (low(prev) || low(cur))) reason = "lücke am boden";
+    if (reason) { start = i; cut = { reason, t: cur.t, gapS: gap }; }
   }
   let leg = points.slice(start);
   if (leg.length > 600) {
     const step = leg.length / 600;
     leg = Array.from({ length: 600 }, (_, k) => leg[Math.floor(k * step)]).concat(leg[leg.length - 1]);
   }
-  return leg;
+  return { leg, cut };
 }
 
 async function fetchAdsbLolTrack(env, hex, debug) {
@@ -3204,7 +3219,8 @@ async function fetchAdsbLolTrack(env, hex, debug) {
     byTime.set(p.t, prev ? { ...p, callsign: p.callsign || prev.callsign } : p);
   }
   const sorted = [...byTime.values()].sort((a, b) => a.t - b.t);
-  const leg = adsbLolCurrentLeg(sorted);
+  const { leg, cut } = adsbLolCurrentLeg(sorted);
+  sources.push({ cut, totalPoints: sorted.length });
   const callsign = [...leg].reverse().find((p) => p.callsign)?.callsign || null;
   return {
     found: leg.length > 1,
