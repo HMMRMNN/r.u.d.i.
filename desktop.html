@@ -508,7 +508,7 @@
   .pg-cockpit { display: grid; grid-template-columns: minmax(0, 1fr) 420px; gap: var(--gutter); align-items: stretch; }
   .pg-map-shell { height: auto; min-height: 560px; }
   .pg-side { display: flex; flex-direction: column; gap: 10px; padding-bottom: 0; }
-  .pg-hours { display: grid; grid-template-columns: repeat(10, 1fr); gap: 4px; }
+  .pg-hours { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
   .pg-hours button { font-family: var(--mono); font-size: 11px; padding: 4px 0; border-radius: 6px; border: 1px solid var(--line-soft); background: var(--bg); cursor: pointer; }
   .pg-hours button.active { background: var(--ink); color: var(--accent-ink); border-color: var(--ink); }
   .pg-site-row { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: .6rem; background: var(--panel); cursor: pointer; margin-bottom: 6px; }
@@ -523,8 +523,16 @@
   .bahn-cell { font-family: var(--mono); font-size: 11px; white-space: nowrap; }
   .bahn-cell.closed { color: var(--brick); }
   .pg-c-good { background: #2f8a55; } .pg-c-warn { background: #e0a800; } .pg-c-bad { background: #d6452f; } .pg-c-none { background: #b0b0b0; } .pg-c-off { background: #e6e6e6; }
-  .pg-strip { display: grid; grid-template-columns: 90px repeat(10, minmax(0, 1fr)); gap: 3px; align-items: stretch; font-family: var(--mono); font-size: 11px; }
-  .pg-strip .pg-cell { border-radius: 4px; padding: 4px 2px; min-height: 34px; display: flex; flex-direction: column; justify-content: center; text-align: center; line-height: 1.25; color: #000; }
+  .pg-periodrow { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .pg-per { padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line-soft); display: flex; flex-direction: column; gap: 3px; font-size: 13px; min-width: 0; }
+  .pg-per.active { border-color: var(--ink); }
+  .pg-per span { font-family: var(--mono); font-size: 9px; letter-spacing: .04em; text-transform: uppercase; color: var(--ink-soft); }
+  .pg-per b { display: flex; align-items: center; gap: 6px; font-weight: 600; }
+  .pg-per b i { width: 10px; height: 10px; border-radius: 50%; display: block; flex-shrink: 0; }
+  .pg-per small { font-family: var(--mono); font-size: 10px; color: var(--ink-soft); line-height: 1.4; }
+  .pg-detail-head { display: flex; align-items: center; gap: 10px; }
+  .pg-detail-head .panel-label { margin: 0; }
+  .pg-detail-close { margin-left: auto; border: 0; background: none; cursor: pointer; font: 500 18px/1 var(--mono); color: var(--ink-soft); padding: 4px 8px; }
   .pg-days { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 4px; }
   .pg-day { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 5px 0 6px; border-radius: 8px; border: 1px solid var(--line-soft); background: var(--bg); cursor: pointer; font-family: var(--mono); color: var(--ink); }
   .pg-day span { font-size: 9px; text-transform: uppercase; color: var(--ink-soft); }
@@ -537,8 +545,6 @@
   .pg-hours button:disabled { opacity: .35; cursor: default; }
   .pg-pgable { font: 600 11px/16px var(--mono); height: 20px; padding: 0 6px; border-radius: 4px; text-align: center; color: #000; background: #fff; border: 2px solid; box-shadow: 0 1px 3px rgba(0,0,0,.25); white-space: nowrap; }
 
-  .pg-strip .pg-cell.pg-c-good, .pg-strip .pg-cell.pg-c-bad { color: #fff; }
-  .pg-strip .pg-head { color: var(--ink-soft); text-align: center; }
   .pg-facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 18px; margin: 12px 0; font-size: 13px; }
   .pg-facts span { display: block; font-family: var(--mono); font-size: 9px; letter-spacing: .04em; text-transform: uppercase; color: var(--ink-soft); }
   .pg-note { font-family: var(--mono); font-size: 11px; color: var(--ink-soft); line-height: 1.5; }
@@ -988,7 +994,7 @@
             <div id="pgPilotList"><div class="empty-note">Lädt…</div></div>
           </div>
         </div>
-        <div class="panel" id="pgSiteDetail"><p class="panel-label">Startplatz</p><div class="empty-note">Startplatz auf der Karte oder in der Liste wählen.</div></div>
+        <div class="panel" id="pgSiteDetail" hidden></div>
         <div class="grid" style="grid-template-columns: 3fr 2fr; align-items:start;">
           <div class="panel" id="pgThermalPanel"><p class="panel-label">Thermik &amp; Strecke</p><div class="empty-note">Lädt…</div></div>
           <div class="panel" id="pgEmagramPanel"><p class="panel-label">Emagramm</p><div class="empty-note">Lädt…</div></div>
@@ -2336,7 +2342,6 @@
       { id: "geigelstein", name: "Geigelstein", lat: 47.70774, lon: 12.334315, elev: 1700, dirs: null,
         dirNote: "Hike & Fly, Startrichtung nicht belegt.", bahn: "keine (Aufstieg zu Fuß)", landing: "Schleching / Sachrang" },
     ];
-    const PG_HOURS = [9, 10, 11, 12, 13, 14, 15, 16, 17, 18];
 
     // ---- Bergbahnen: belegte Fahrzeiten (Stand 13.12.2026) -------------------
     // Nur Zeiträume mit Quelle. Alles andere gilt als "keine belegte Zeit" und
@@ -2412,7 +2417,7 @@
     function berlinDateOffset(days) {
       return new Date(Date.now() + days * 86400000).toLocaleDateString("sv-SE", { timeZone: "Europe/Berlin" });
     }
-    let pgState = { day: 0, hour: null, site: null, wx: null, sitesWx: [] };
+    let pgState = { day: 0, period: 1, site: null, wx: null, sitesWx: [] };
 
     function angleDiffToSector(deg, [a, b]) {
       const inSector = a <= b ? deg >= a && deg <= b : deg >= a || deg <= b;
@@ -2449,9 +2454,50 @@
       return {
         wind: H.wind_speed_10m[i] ?? 0, gust: H.wind_gusts_10m[i] ?? 0, dir: H.wind_direction_10m[i] ?? 0,
         precip: H.precipitation[i] ?? 0, visibility: H.visibility ? H.visibility[i] : null, isDay: Boolean(H.is_day[i]),
+        temp: H.temperature_2m ? H.temperature_2m[i] : null, code: H.weather_code ? H.weather_code[i] : null,
         wind850: H.wind_speed_850hPa ? H.wind_speed_850hPa[i] : null, cloudLow: H.cloud_cover_low ? H.cloud_cover_low[i] : null,
         foehn: pgState.foehnByTime && pgState.foehnByTime[t] !== undefined ? pgState.foehnByTime[t] : null,
       };
+    }
+
+    // Drei Zeitfenster statt Einzelstunden (auf Nutzerwunsch)
+    const PG_PERIODS = [
+      { label: "Vormittag", range: "9–12 Uhr", hours: [9, 10, 11] },
+      { label: "Nachmittag", range: "12–16 Uhr", hours: [12, 13, 14, 15] },
+      { label: "Abend", range: "16–19 Uhr", hours: [16, 17, 18] },
+    ];
+    // Zusammenfassung eines Zeitfensters aus den Stundenwerten (nur helle Stunden,
+    // falls es welche gibt): mittlerer Wind, stärkste Böe, Richtung als
+    // windgewichtetes Mittel, Regensumme, Mitteltemperatur, ungünstigster Wettercode.
+    function pgPeriodData(wx, iso, p) {
+      const all = PG_PERIODS[p].hours.map((h) => pgHourData(wx, iso, h)).filter(Boolean);
+      if (!all.length) return null;
+      const light = all.filter((d) => d.isDay);
+      const use = light.length ? light : all;
+      const mean = (f) => { const v = use.map(f).filter((n) => n !== null && n !== undefined && Number.isFinite(n)); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
+      let sx = 0, sy = 0;
+      use.forEach((d) => { const r = (d.dir * Math.PI) / 180; sx += Math.sin(r) * Math.max(d.wind, 0.1); sy += Math.cos(r) * Math.max(d.wind, 0.1); });
+      const codes = use.map((d) => d.code).filter((c) => c !== null && c !== undefined);
+      const vis = use.map((d) => d.visibility).filter((v) => v !== null && v !== undefined);
+      return {
+        light: light.length, wind: mean((d) => d.wind), gust: Math.max(...use.map((d) => d.gust)),
+        dir: ((Math.atan2(sx, sy) * 180) / Math.PI + 360) % 360, precip: use.reduce((a, d) => a + d.precip, 0),
+        temp: mean((d) => d.temp), code: codes.length ? Math.max(...codes) : null,
+        wind850: mean((d) => d.wind850), cloudLow: mean((d) => d.cloudLow), visibility: vis.length ? Math.min(...vis) : null,
+      };
+    }
+    // Ampel eines Zeitfensters: die Farbe, die die meisten hellen Stunden haben
+    // (bei Gleichstand die ungünstigere), dazu "x von y Stunden passen".
+    function pgPeriodVerdict(site, wx, iso, p) {
+      const vs = PG_PERIODS[p].hours.map((h) => pgVerdict(site, pgHourData(wx, iso, h))).filter((v) => v.c !== "off");
+      if (!vs.length) return { c: "off", why: "dunkel" };
+      const rank = { good: 0, none: 1, warn: 2, bad: 3 };
+      const count = {};
+      vs.forEach((v) => { count[v.c] = (count[v.c] || 0) + 1; });
+      const c = Object.keys(count).sort((a, b) => count[b] - count[a] || rank[b] - rank[a])[0];
+      const good = count.good || 0;
+      const why = vs.find((v) => v.c === c).why;
+      return { c, why: c === "none" ? why : `${why} · ${good} von ${vs.length} Std. passen` };
     }
 
     let pgSiteMap = null, pgSiteLayers = null, pgLiveLayer = null, pgPgableLayer = null;
@@ -2493,13 +2539,13 @@
     }
 
     function pgRenderAll() {
-      const { day, hour, sitesWx } = pgState;
+      const { day, period, sitesWx } = pgState;
       if (!sitesWx.length) return;
       const iso = pgState.days[day];
       const hourly = sitesWx[0].dayDates.includes(iso);
       // Tag-/Stundenknöpfe
       document.querySelectorAll("#pgDaySteps button").forEach((b) => b.classList.toggle("active", Number(b.dataset.day) === day));
-      document.querySelectorAll("#pgHourSteps button").forEach((b) => { b.classList.toggle("active", hourly && Number(b.dataset.hour) === hour); b.disabled = !hourly; });
+      document.querySelectorAll("#pgHourSteps button").forEach((b) => { b.classList.toggle("active", hourly && Number(b.dataset.period) === period); b.disabled = !hourly; });
       // Paraglidable-Spots des Tages auf der Karte
       pgPgableLayer.clearLayers();
       ((pgState.pgable && pgState.pgable[iso]) || []).forEach((sp) => {
@@ -2512,7 +2558,7 @@
       // Karte + Liste
       pgSiteLayers.clearLayers();
       const rows = PG_SITES.map((site, k) => {
-        const v = hourly ? pgVerdict(site, pgHourData(sitesWx[k], iso, hour)) : { c: "off", why: "nur Tagesausblick (Paraglidable)" };
+        const v = hourly ? pgPeriodVerdict(site, sitesWx[k], iso, period) : { c: "off", why: "nur Tagesausblick (Paraglidable)" };
         L.marker([site.lat, site.lon], { icon: pgSiteIcon(site, v.c, pgState.site === k), zIndexOffset: pgState.site === k ? 1000 : 0 })
           .bindTooltip(`${escapeHtml(site.name)} · ${escapeHtml(v.why)}`, { direction: "top", offset: [0, -14] })
           .on("click", () => { pgState.site = k; pgRenderAll(); })
@@ -2528,14 +2574,23 @@
     function pgRenderDetail() {
       const el = document.getElementById("pgSiteDetail");
       const k = pgState.site;
-      if (k === null) return;
+      el.hidden = k === null;
+      if (k === null) { el.innerHTML = ""; return; }
       const site = PG_SITES[k], wx = pgState.sitesWx[k];
-      const dayNames = wx.dayDates.map((d) => new Date(d + "T12:00").toLocaleDateString("de-DE", { weekday: "short", day: "2-digit", month: "2-digit" }));
-      const strip = wx.dayDates.map((d, di) => `<div class="pg-head" style="text-align:left">${escapeHtml(dayNames[di])}</div>` + PG_HOURS.map((h) => {
-        const hd = pgHourData(wx, d, h), v = pgVerdict(site, hd);
-        return `<div class="pg-cell pg-c-${v.c}" title="${escapeHtml(v.why)}">${hd ? `${Math.round(hd.wind)}<br>${hd.isDay ? compassLabel(hd.dir) : ""}` : "–"}</div>`;
-      }).join("")).join("");
-      const now = pgHourData(wx, pgState.days[pgState.day], pgState.hour);
+      const iso = pgState.days[pgState.day];
+      const dayName = iso ? new Date(iso + "T12:00").toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long" }) : "";
+      // Nur der oben gewählte Tag: Vormittag, Nachmittag, Abend
+      const hourly = wx.dayDates.includes(iso);
+      const verdictWord = { good: "passt", warn: "grenzwertig", bad: "nicht fliegbar", none: "Richtung unbekannt", off: "dunkel" };
+      const row = hourly
+        ? `<div class="pg-periodrow">${PG_PERIODS.map((per, p) => {
+            const d = pgPeriodData(wx, iso, p), v = pgPeriodVerdict(site, wx, iso, p);
+            const weather = d ? [d.code !== null ? weatherLabel(d.code) : "", d.temp !== null ? `${Math.round(d.temp)} °C` : ""].filter(Boolean).join(" · ") : "–";
+            const wind = d ? `Wind ${Math.round(d.wind)} km/h ${compassLabel(d.dir)} · Böen ${Math.round(d.gust)}` : "";
+            return `<div class="pg-per${p === pgState.period ? " active" : ""}" title="${escapeHtml(v.why)}"><span>${per.label} · ${per.range}</span><b><i class="pg-c-${v.c}"></i>${verdictWord[v.c] || ""}</b><div>${escapeHtml(weather)}</div><small>${wind}${d && d.precip >= 0.2 ? ` · Regen ${d.precip.toFixed(1)} mm` : ""}</small></div>`;
+          }).join("")}</div>`
+        : `<p class="pg-note">Für diesen Tag gibt es keine Stundenwerte, nur die Paraglidable-Tageswertung auf der Karte.</p>`;
+      const per = PG_PERIODS[pgState.period];
       const dirText = site.dirs ? site.dirs.map(([a, b]) => `${a}–${b}°`).join(", ") : "nicht belegt";
       const bst = site.bahnId ? pgBahnStatus(site.bahnId, pgState.days[pgState.day]) : null;
       let bahnText = "";
@@ -2543,24 +2598,21 @@
         bahnText = bst.open === null
           ? `<br><span style="color:var(--ink-soft)">keine belegte Fahrzeit – beim Betreiber prüfen</span>`
           : `<br><b style="color:${bst.open ? "inherit" : "var(--brick)"}">${bst.open ? escapeHtml(bst.text) : `zu · ${escapeHtml(bst.text)}`}</b>`;
-        if (bst.open && (pgState.hour < bst.from || pgState.hour >= bst.to)) bahnText += `<br><small>um ${pgState.hour} Uhr fährt die Bahn nicht</small>`;
+        if (bst.open && per.hours.every((h) => h < bst.from || h >= bst.to)) bahnText += `<br><small>am ${per.label} fährt die Bahn nicht</small>`;
       }
       el.innerHTML = `
-        <p class="panel-label">Startplatz · ${escapeHtml(site.name)}</p>
-        <div class="pg-strip"><div></div>${PG_HOURS.map((h) => `<div class="pg-head">${h}</div>`).join("")}${strip}</div>
-        <p class="pg-note" style="margin-top:6px;">Zahl = mittlerer Wind in Starthöhe (km/h), darunter Windrichtung. Farbe: Ampel für Startrichtung ${escapeHtml(dirText)}.</p>
+        <div class="pg-detail-head"><p class="panel-label">Startplatz · ${escapeHtml(site.name)} · ${escapeHtml(dayName)}</p><button class="pg-detail-close" type="button" aria-label="Startplatz schließen">×</button></div>
+        ${row}
+        ${hourly ? `<p class="pg-note" style="margin-top:4px;">Wind = Mittel in Starthöhe, Böen = Höchstwert im Zeitfenster. Punkt: Ampel für Startrichtung ${escapeHtml(dirText)}, die Farbe der meisten Stunden.</p>` : ""}
         <div class="pg-facts">
           <div><span>Startrichtung</span>${escapeHtml(dirText)}${site.verified ? "" : " (Annahme)"}</div>
           <div><span>Höhe</span>${site.elev} m</div>
           <div><span>Bahn / Aufstieg</span>${escapeHtml(site.bahn)}${bahnText}</div>
           <div><span>Landeplatz</span>${escapeHtml(site.landing)}</div>
-          <div><span>Wind ${pgState.hour} Uhr</span>${now ? `${Math.round(now.wind)} km/h, Böen ${Math.round(now.gust)} · ${compassLabel(now.dir)}` : "–"}</div>
-          <div><span>Höhenwind 850 hPa</span>${now && now.wind850 !== null ? `${Math.round(now.wind850)} km/h` : "–"}</div>
-          <div><span>Tiefe Wolken</span>${now && now.cloudLow !== null ? `${Math.round(now.cloudLow)} %` : "–"}</div>
-          <div><span>Sicht</span>${now && now.visibility !== null ? `${(now.visibility / 1000).toFixed(1)} km` : "–"}</div>
         </div>
         <p class="pg-note">${escapeHtml(site.dirNote)}${site.links ? " · " + site.links.map(([t, u]) => `<a href="${u}" target="_blank" rel="noopener" style="color:inherit">${escapeHtml(t)}</a>`).join(" · ") : ""}${site.webcam ? ` · <a href="#" data-goto="${site.webcam}" style="color:inherit">Webcam Staffn-Alm</a>` : ""}</p>`;
       el.querySelectorAll("[data-goto]").forEach((a) => a.addEventListener("click", (e) => { e.preventDefault(); activatePage(a.dataset.goto); }));
+      el.querySelector(".pg-detail-close").addEventListener("click", () => { pgState.site = null; pgRenderAll(); });
     }
 
     async function loadPgCockpit() {
@@ -2569,7 +2621,7 @@
       const params = new URLSearchParams({
         latitude: PG_SITES.map((s) => s.lat).join(","), longitude: PG_SITES.map((s) => s.lon).join(","),
         elevation: PG_SITES.map((s) => s.elev).join(","),
-        hourly: ["wind_speed_10m", "wind_direction_10m", "wind_gusts_10m", "precipitation", "visibility", "is_day", "cloud_cover_low", "wind_speed_850hPa"].join(","),
+        hourly: ["wind_speed_10m", "wind_direction_10m", "wind_gusts_10m", "precipitation", "visibility", "is_day", "cloud_cover_low", "wind_speed_850hPa", "temperature_2m", "weather_code"].join(","),
         timezone: "Europe/Berlin", forecast_days: "7",
       });
       const pgablePromise = fetchJson(`${RUDI_WORKER}/paraglidable`, { headers: { Accept: "application/json" } }).catch(() => null);
@@ -2599,17 +2651,16 @@
         if (stampEl) stampEl.textContent = `Stand: ${new Date().toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" })} Uhr`;
         const nowH = Number(new Date().toLocaleString("en-GB", { hour: "2-digit", hour12: false, timeZone: "Europe/Berlin" }));
         pgState.day = nowH >= 18 ? 1 : 0;
-        pgState.hour = nowH >= 18 || nowH < 9 ? 12 : Math.min(18, nowH);
-        if (pgState.site === null) pgState.site = Math.max(0, PG_SITES.findIndex((x) => x.id === "kampenwand"));
+        pgState.period = nowH >= 18 ? 1 : nowH < 12 ? 0 : nowH < 16 ? 1 : 2;
         document.getElementById("pgDaySteps").innerHTML = pgState.days.map((d, i) => {
           const dt = new Date(d + "T12:00");
           const sp = (pgState.pgable && pgState.pgable[d]) || [];
           const best = sp.length ? Math.max(...sp.map((x) => x.forecast.fly)) : null;
           return `<button class="pg-day" data-day="${i}" title="${dt.toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long" })}${best !== null ? ` · Paraglidable bis ${Math.round(best * 100)} %` : ""}"><span>${i ? dt.toLocaleDateString("de-DE", { weekday: "short" }).replace(".", "") : "Heute"}</span><b>${dt.getDate()}</b><i>${pgDayDots(d)}</i></button>`;
         }).join("");
-        document.getElementById("pgHourSteps").innerHTML = PG_HOURS.map((h) => `<button data-hour="${h}">${h}</button>`).join("");
+        document.getElementById("pgHourSteps").innerHTML = PG_PERIODS.map((per, p) => `<button data-period="${p}" title="${per.range}">${per.label}</button>`).join("");
         document.querySelectorAll("#pgDaySteps button").forEach((b) => b.addEventListener("click", () => { pgState.day = Number(b.dataset.day); pgRenderAll(); }));
-        document.querySelectorAll("#pgHourSteps button").forEach((b) => b.addEventListener("click", () => { pgState.hour = Number(b.dataset.hour); pgRenderAll(); }));
+        document.querySelectorAll("#pgHourSteps button").forEach((b) => b.addEventListener("click", () => { pgState.period = Number(b.dataset.period); pgRenderAll(); }));
         pgRenderAll();
         // Die Karte wächst mit der Startplatzliste: Größe neu messen und Ausschnitt anpassen
         requestAnimationFrame(() => { pgSiteMap.invalidateSize(); pgSiteMap.fitBounds(L.latLngBounds(PG_SITES.map((s) => [s.lat, s.lon])).pad(0.15)); });
