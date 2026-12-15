@@ -2358,14 +2358,25 @@
       { id: "hochries-sued", bahnId: "hochries", name: "Hochries Süd", lat: 47.7456, lon: 12.2483, elev: 1550, dirs: [[170, 220]], verified: true,
         dirNote: "Startrichtung Süd (170–220°) laut DHV-Geländegutachten 12/2024.", bahn: "Hochriesbahn (Samerberg)", landing: "Samerberg",
         links: [["DHV-Gutachten (PDF)", "https://service.dhv.de/dbfiles/managed/gelaende/2025/01/hochries_sd_ga_12.12.2024.pdf"]] },
-      { id: "hochries-nord", bahnId: "hochries", name: "Hochries Nord", lat: 47.7470, lon: 12.2480, elev: 1530, dirs: [[315, 45]], verified: false,
-        dirNote: "Startrichtung Nord abgeleitet aus dem Namen, Sektor angenommen – bitte bestätigen.", bahn: "Hochriesbahn (Samerberg)", landing: "Samerberg" },
-      { id: "hochplatte", bahnId: "hochplatte", name: "Hochplatte", lat: 47.750874, lon: 12.404959, elev: 1550, dirs: null,
-        dirNote: "Startrichtung nicht belegt – bitte nachtragen.", bahn: "Hochplattenbahn (Marquartstein)", landing: "Wessner Hof (Marquartstein)", webcam: "webcam" },
-      { id: "unterberg", bahnId: "hochkoessen", name: "Unterberghorn (Kössen)", lat: 47.62056, lon: 12.43611, elev: 1600, dirs: null,
-        dirNote: "Drei Startplätze je nach Windrichtung – Richtungen nicht belegt, bitte nachtragen.", bahn: "Gondelbahn Hochkössen", landing: "Talstation / Fliegerbar Kössen", holfuy: 1868 },
-      { id: "hochgern", name: "Hochgern", lat: 47.750351, lon: 12.515429, elev: 1700, dirs: null,
-        dirNote: "Hike & Fly, Startrichtung nicht belegt.", bahn: "keine (Aufstieg zu Fuß)", landing: "Unterwössen" },
+      // Sektoren aus DHV-Richtungsangaben: Himmelsrichtung ±22,5°, auf 5° nach außen gerundet
+      { id: "hochries-nord", bahnId: "hochries", name: "Hochries Nord", lat: 47.748333, lon: 12.250667, elev: 1520, dirs: [[290, 20]], verified: true,
+        dirNote: "Startrichtung NNW laut DHV-Geländedatenbank; Startrichtung 340°, geeignet bei Wind aus 290°–020° laut GSC Hochries-Samerberg (Archivseite, Nordstartplatz S1, 1520 m). Bei Ostlagen, starkem Ostwind und südlichen Windrichtungen ungeeignet (DHV).", bahn: "Hochriesbahn (Samerberg)", landing: "Samerberg",
+        links: [["DHV-Gelände Hochries", "https://service.dhv.de/db2/details.php?qi=glp_details&item=613"]] },
+      { id: "hochplatte", bahnId: "hochplatte", name: "Hochplatte Rachelhang", lat: 47.767383, lon: 12.421019, elev: 1020, dirs: [[20, 70]], verified: true,
+        dirNote: "Startrichtung NO laut DHV-Geländedatenbank (SP Hochplatte Rachelhang, Startrampe unterhalb der Bergstation, Wiesenstart vor der Rampe nur für geübte Starter). Schön bei Wind aus östlicher Richtung. Keine Seitenwindstarts mit Leebedingungen. Langer Flugweg zum Landeplatz.", bahn: "Hochplattenbahn (Marquartstein)", landing: "Wessner Hof (Marquartstein), Ausweich-LP Piesenhausen", webcam: "webcam",
+        links: [["DHV-Gelände Hochplatte", "https://service.dhv.de/db2/details.php?qi=glp_details&item=347"]] },
+      { id: "unterberg-1", bahnId: "hochkoessen", name: "Unterberghorn Startplatz 1", lat: 47.631167, lon: 12.431056, elev: 1497, dirs: [[200, 295]], verified: true,
+        dirNote: "Startrichtung SW–W laut DHV-Geländedatenbank (Unterberghorn Kössen, Startplatz 1).", bahn: "Gondelbahn Hochkössen", landing: "Talstation / Fliegerbar Kössen",
+        links: [["DHV-Gelände Unterberghorn", "https://service.dhv.de/db2/details.php?qi=glp_details&item=1311"]] },
+      { id: "unterberg-2", bahnId: "hochkoessen", name: "Unterberghorn Startplatz 2 (Nord)", lat: 47.631850, lon: 12.431558, elev: 1480, dirs: [[335, 70]], verified: true,
+        dirNote: "Startrichtung N–NO laut DHV-Geländedatenbank (Unterberghorn Kössen, Startplatz 2, flacher Nordstartplatz).", bahn: "Gondelbahn Hochkössen", landing: "Talstation / Fliegerbar Kössen",
+        links: [["DHV-Gelände Unterberghorn", "https://service.dhv.de/db2/details.php?qi=glp_details&item=1311"]] },
+      { id: "unterberg-3", bahnId: "hochkoessen", name: "Unterberghorn Startplatz 3 (Grat)", lat: 47.626250, lon: 12.435933, elev: 1642, dirs: [[335, 70], [200, 295]], verified: true,
+        dirNote: "Startrichtung N–NO und SW–W laut DHV-Geländedatenbank (Unterberghorn Kössen, Startplatz 3 auf dem Grat im Gipfelbereich).", bahn: "Gondelbahn Hochkössen", landing: "Talstation / Fliegerbar Kössen", holfuy: 1868,
+        links: [["DHV-Gelände Unterberghorn", "https://service.dhv.de/db2/details.php?qi=glp_details&item=1311"]] },
+      { id: "hochgern", name: "Hochgern (Moarbichl)", lat: 47.750351, lon: 12.515429, elev: 1597, dirs: [[160, 250]], verified: true,
+        dirNote: "Start nur vom Moarbichl, Abflug nur nach Süd oder Südwest, ideal 230° (Süddeutsche Gleitschirmschule). Gesperrt vom 1. April bis 31. Juli. Start nur nach Eintrag in die Startliste. Lage auf der Karte ungefähr.", bahn: "keine (Aufstieg zu Fuß)", landing: "Unterwössen",
+        links: [["Hochgern (Süddeutsche Gleitschirmschule)", "https://sueddeutsche-gleitschirmschule.de/hochgern"]] },
       { id: "geigelstein", name: "Geigelstein", lat: 47.70774, lon: 12.334315, elev: 1700, dirs: null,
         dirNote: "Hike & Fly, Startrichtung nicht belegt.", bahn: "keine (Aufstieg zu Fuß)", landing: "Schleching / Sachrang" },
     ];
@@ -2468,6 +2479,8 @@
       // Start oft ruhig, während es darüber stark weht.
       if (h.foehn !== null && (h.foehn >= 6 || (h.foehn >= 3 && site.foehnWarning))) return { c: "warn", why: `Föhn möglich (Δp ${h.foehn.toFixed(1)} hPa)` };
       if (h.wind850 !== null && h.wind850 > 40) return { c: "warn", why: `starker Höhenwind ${Math.round(h.wind850)} km/h` };
+      // Föhn-Ampel des Tages rot (Δp ab 6 hPa oder DHV "starker Föhn"/"stark föhnig"): überall mindestens gelb
+      if (h.foehnDay && h.foehnDay.level === 2) return { c: "warn", why: `Föhn-Tag (${h.foehnDay.why})` };
       if (h.wind < 5) return { c: h.gust > 25 ? "warn" : "good", why: `Schwachwind ${wind}` };
       if (off > 60) return { c: "bad", why: `Rücken-/Seitenwind ${wind}` };
       if (off > 30 && h.wind >= 8) return { c: "bad", why: `Wind passt nicht ${wind}` };
@@ -2486,6 +2499,7 @@
         temp: H.temperature_2m ? H.temperature_2m[i] : null, code: H.weather_code ? H.weather_code[i] : null,
         wind850: H.wind_speed_850hPa ? H.wind_speed_850hPa[i] : null, cloudLow: H.cloud_cover_low ? H.cloud_cover_low[i] : null,
         foehn: pgState.foehnByTime && pgState.foehnByTime[t] !== undefined ? pgState.foehnByTime[t] : null,
+        foehnDay: pgFoehnDay(iso),
       };
     }
 
@@ -2577,17 +2591,19 @@
       const dp = dps.length ? Math.max(...dps) : null;
       const dpLevel = dp === null ? -1 : dp >= 6 ? 2 : dp >= 3 ? 1 : 0;
       const dhv = (pgState.dhvDays || []).find((d) => d.iso === iso);
-      let dhvLevel = -1;
+      let dhvLevel = -1, dhvWord = null;
       if (dhv) {
         const t = `${dhv.headline} ${dhv.description}`;
-        dhvLevel = /stark(er)?\s+föhn|stark\s+föhnig/i.test(t) ? 2 : /föhn/i.test(t) ? 1 : 0;
+        const strong = t.match(/(sehr\s+)?stark(er)?\s+föhn\w*/i), any = t.match(/\S*föhn\w*/i);
+        dhvLevel = strong ? 2 : any ? 1 : 0;
+        dhvWord = strong ? strong[0] : any ? any[0] : null;
       }
       const level = Math.max(dpLevel, dhvLevel);
       if (level < 0) return null;
       const words = ["kein Föhn", "föhnig", "Föhn"];
       const parts = [];
       if (dp !== null) parts.push(`Δp ${dp.toFixed(1)} hPa`);
-      if (dhv) parts.push(`DHV: ${dhv.headline}`);
+      if (dhv) parts.push(dhvWord ? `DHV: „${dhvWord}“` : `DHV: ${dhv.headline}`);
       return { level, dp, word: words[level], why: parts.join(" · ") };
     }
     function pgRenderFoehn() {
