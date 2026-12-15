@@ -3090,54 +3090,200 @@ async function getOpenSkyToken(env) {
 }
 
 /**
- * GET /flights/track?hex=3c6444
- * Spur des aktuellen Flugs aus OpenSky (/tracks/all?time=0): markante
- * Wegpunkte seit dem Start mit Höhe. 60 s im Edge-Cache, damit mehrfaches
- * Anklicken kein OpenSky-Kontingent kostet. Antwort ohne Spur:
- * { found: false } -- der Desktop zeichnet dann die Start-Ziel-Linie.
+ * GET /flights/track?hex=3c6444[&debug=1]
+ * Tatsächlich geflogene Spur des laufenden Flugs, nur für das im Desktop
+ * angeklickte Flugzeug. Antwort: { found, hex, callsign, source, path:
+ * [{ t, lat, lon, altM, onGround }] }. Ohne Spur: { found: false } --
+ * der Desktop zeichnet dann die Start-Ziel-Linie.
+ *
+ * Quelle 1: adsb.lol-Trace-Dateien (readsb/tar1090-Format) mit dem
+ * Schlüssel aus dem Worker-Secret ADSB_LOL_KEY (Header x-api-key).
+ * Quelle 2 (Rückfall): OpenSky /tracks/all.
+ *
+ * Kontingent des adsb.lol-Schlüssels: 20 Anfragen/30 s, 300/h, 1000/Tag;
+ * wiederholte 429 können einen Gratis-Schlüssel sperren. Deshalb:
+ * Ergebnis (auch "keine Spur") 60 s im Edge-Cache, und nach einem 429
+ * wird adsb.lol bis zum Ablauf von Retry-After gar nicht mehr gefragt.
+ *
+ * ?debug=1 umgeht den Cache und listet je Quelle URL (ohne Schlüssel),
+ * HTTP-Status und Punktzahl, dazu einen Schlüsseltest gegen
+ * api.adsb.lol/v2/hex -- so lässt sich messen, welche Quelle mit dem
+ * Schlüssel tatsächlich antwortet.
  */
+const ADSB_LOL_TRACES = "https://adsb.lol/data/traces";
+const ADSB_LOL_API = "https://api.adsb.lol/v2";
+const ADSB_LOL_BACKOFF_KEY = "https://rudi-cache.internal/adsblol/backoff";
+
+async function adsbLolFetch(env, url) {
+  return fetch(url, {
+    headers: {
+      "x-api-key": env.ADSB_LOL_KEY,
+      Accept: "application/json",
+      "User-Agent": "RUDI-Weatherstation/1.0 (+https://hmmrmnn.github.io/r.u.d.i./)",
+    },
+    signal: AbortSignal.timeout(9000),
+  });
+}
+
+async function adsbLolBackoffActive() {
+  return Boolean(await caches.default.match(new Request(ADSB_LOL_BACKOFF_KEY)));
+}
+
+async function adsbLolStartBackoff(response) {
+  const retryAfter = Number(response.headers.get("Retry-After"));
+  const seconds = Number.isFinite(retryAfter) && retryAfter > 0 ? Math.min(Math.ceil(retryAfter), 3600) : 300;
+  await caches.default.put(new Request(ADSB_LOL_BACKOFF_KEY), new Response("1", {
+    headers: { "Cache-Control": `public, max-age=${seconds}` },
+  }));
+  logEvent("adsblol_rate_limited", { retryAfterSeconds: seconds });
+}
+
+/**
+ * Wandelt eine readsb-Trace-Datei in Wegpunkte um. Format je Punkt:
+ * [Sekunden seit data.timestamp, lat, lon, Höhe (ft | "ground" | null),
+ *  Geschwindigkeit, Kurs, Flags, Steigrate, Flugzeug-Objekt | null, ...].
+ * Flags-Bit 2 markiert den Beginn eines neuen Flugabschnitts.
+ */
+function adsbLolTracePoints(data) {
+  const base = Number(data?.timestamp);
+  if (!Number.isFinite(base) || !Array.isArray(data?.trace)) return [];
+  return data.trace
+    .filter((p) => Array.isArray(p) && Number.isFinite(p[1]) && Number.isFinite(p[2]) && Number.isFinite(p[0]))
+    .map((p) => ({
+      t: Math.round(base + p[0]),
+      lat: p[1],
+      lon: p[2],
+      altM: Number.isFinite(p[3]) ? Math.round(p[3] * 0.3048) : null,
+      onGround: p[3] === "ground",
+      newLeg: Boolean(Number(p[6]) & 2),
+      callsign: typeof p[8]?.flight === "string" ? p[8].flight.trim() : "",
+    }));
+}
+
+// Nur der laufende Flug: ab dem letzten Abschnittsbeginn (Flag) oder
+// ab der letzten Lücke von mehr als 30 Minuten, höchstens 600 Punkte.
+function adsbLolCurrentLeg(points) {
+  let start = 0;
+  for (let i = 1; i < points.length; i++) {
+    if (points[i].newLeg || points[i].t - points[i - 1].t > 1800) start = i;
+  }
+  let leg = points.slice(start);
+  if (leg.length > 600) {
+    const step = leg.length / 600;
+    leg = Array.from({ length: 600 }, (_, k) => leg[Math.floor(k * step)]).concat(leg[leg.length - 1]);
+  }
+  return leg;
+}
+
+async function fetchAdsbLolTrack(env, hex, debug) {
+  const sources = [];
+  const all = [];
+  for (const kind of ["full", "recent"]) {
+    const url = `${ADSB_LOL_TRACES}/${hex.slice(-2)}/trace_${kind}_${hex}.json`;
+    try {
+      const response = await adsbLolFetch(env, url);
+      if (response.status === 429) {
+        await adsbLolStartBackoff(response);
+        sources.push({ url, status: 429 });
+        break;
+      }
+      if (!response.ok) {
+        sources.push({ url, status: response.status, body: debug ? (await response.text().catch(() => "")).slice(0, 200) : undefined });
+        continue;
+      }
+      const points = adsbLolTracePoints(await response.json());
+      sources.push({ url, status: response.status, points: points.length });
+      all.push(...points);
+    } catch (error) {
+      sources.push({ url, error: errorMessage(error) });
+    }
+  }
+  const byTime = new Map();
+  for (const p of all) {
+    const prev = byTime.get(p.t);
+    byTime.set(p.t, prev ? { ...p, callsign: p.callsign || prev.callsign } : p);
+  }
+  const sorted = [...byTime.values()].sort((a, b) => a.t - b.t);
+  const leg = adsbLolCurrentLeg(sorted);
+  const callsign = [...leg].reverse().find((p) => p.callsign)?.callsign || null;
+  return {
+    found: leg.length > 1,
+    hex,
+    callsign,
+    source: "adsb.lol",
+    startTime: leg[0]?.t ?? null,
+    endTime: leg[leg.length - 1]?.t ?? null,
+    path: leg.map(({ t, lat, lon, altM, onGround }) => ({ t, lat, lon, altM, onGround })),
+    sources,
+  };
+}
+
+async function fetchOpenSkyTrack(env, hex) {
+  const token = await getOpenSkyToken(env);
+  const response = await fetch(`${OPENSKY_API}/tracks/all?icao24=${hex}&time=0`, {
+    headers: {
+      Authorization: `Bearer ${token}`,
+      Accept: "application/json",
+      "User-Agent": "RUDI-Weatherstation/1.0 (+https://hmmrmnn.github.io/r.u.d.i./)",
+    },
+    signal: AbortSignal.timeout(9000),
+  });
+  if (response.status === 404) return { found: false, hex, source: "opensky" };
+  if (!response.ok) throw new Error(`OpenSky HTTP ${response.status}`);
+  const data = await response.json();
+  const path = (Array.isArray(data.path) ? data.path : [])
+    .filter((p) => Array.isArray(p) && Number.isFinite(p[1]) && Number.isFinite(p[2]))
+    .map((p) => ({ t: p[0], lat: p[1], lon: p[2], altM: Number.isFinite(p[3]) ? Math.round(p[3]) : null, onGround: Boolean(p[5]) }));
+  return { found: path.length > 1, hex, callsign: (data.callsign || "").trim() || null, source: "opensky", startTime: data.startTime ?? null, endTime: data.endTime ?? null, path };
+}
+
 async function handleFlightTrack(request, env, ctx) {
   const url = new URL(request.url);
   const hex = (url.searchParams.get("hex") || "").trim().toLowerCase();
+  const debug = url.searchParams.get("debug") === "1";
   if (!/^[0-9a-f]{6}$/.test(hex)) return jsonResponse({ found: false, error: "hex fehlt oder ungültig" }, 400, request);
 
-  const cacheKey = new Request(`https://rudi-cache.internal/flights/track/${hex}`);
-  const cached = await caches.default.match(cacheKey);
-  if (cached) {
-    const body = await cached.json();
-    return jsonResponse(body, 200, request);
+  const cacheKey = new Request(`https://rudi-cache.internal/flights/track/v2/${hex}`);
+  if (!debug) {
+    const cached = await caches.default.match(cacheKey);
+    if (cached) return jsonResponse(await cached.json(), 200, request);
   }
 
-  let body;
-  try {
-    const token = await getOpenSkyToken(env);
-    const response = await fetch(`${OPENSKY_API}/tracks/all?icao24=${hex}&time=0`, {
-      headers: {
-        Authorization: `Bearer ${token}`,
-        Accept: "application/json",
-        "User-Agent": "RUDI-Weatherstation/1.0 (+https://hmmrmnn.github.io/r.u.d.i./)",
-      },
-      signal: AbortSignal.timeout(9000),
-    });
-    if (response.status === 404) {
-      body = { found: false, hex };
-    } else if (!response.ok) {
-      return jsonResponse({ found: false, hex, error: `OpenSky HTTP ${response.status}` }, 502, request);
-    } else {
-      const data = await response.json();
-      const path = (Array.isArray(data.path) ? data.path : [])
-        .filter((p) => Array.isArray(p) && Number.isFinite(p[1]) && Number.isFinite(p[2]))
-        .map((p) => ({ t: p[0], lat: p[1], lon: p[2], altM: Number.isFinite(p[3]) ? Math.round(p[3]) : null, onGround: Boolean(p[5]) }));
-      body = { found: path.length > 1, hex, callsign: (data.callsign || "").trim() || null, startTime: data.startTime ?? null, endTime: data.endTime ?? null, path };
+  const diagnostics = { adsbLolKey: Boolean(env.ADSB_LOL_KEY) };
+  let body = null;
+
+  if (env.ADSB_LOL_KEY && !(await adsbLolBackoffActive())) {
+    if (debug) {
+      // Schlüsseltest gegen den dokumentierten Endpunkt
+      try {
+        const keyCheck = await adsbLolFetch(env, `${ADSB_LOL_API}/hex/${hex}`);
+        if (keyCheck.status === 429) await adsbLolStartBackoff(keyCheck);
+        diagnostics.keyCheck = { url: `${ADSB_LOL_API}/hex/${hex}`, status: keyCheck.status };
+      } catch (error) {
+        diagnostics.keyCheck = { error: errorMessage(error) };
+      }
     }
-  } catch (error) {
-    return jsonResponse({ found: false, hex, error: errorMessage(error) }, 502, request);
+    const adsb = await fetchAdsbLolTrack(env, hex, debug);
+    diagnostics.adsbLol = adsb.sources;
+    delete adsb.sources;
+    if (adsb.found) body = adsb;
+  } else if (env.ADSB_LOL_KEY) {
+    diagnostics.adsbLol = "Pause nach 429 (Retry-After)";
+  }
+
+  if (!body) {
+    try {
+      body = await fetchOpenSkyTrack(env, hex);
+    } catch (error) {
+      diagnostics.openSky = errorMessage(error);
+      body = { found: false, hex };
+    }
   }
 
   ctx.waitUntil(caches.default.put(cacheKey, new Response(JSON.stringify(body), {
     headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=60" },
   })));
-  return jsonResponse(body, 200, request);
+  return jsonResponse(debug ? { ...body, diagnostics } : body, 200, request);
 }
 
 /**
