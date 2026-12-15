@@ -806,7 +806,7 @@ function htmlToText(html) {
  */
 async function handleDhvNordalpen(request, env) {
   const cache = caches.default;
-  const cacheKey = new Request(`${new URL(request.url).origin}/__rudi_cache/dhv-nordalpen`, { method: "GET" });
+  const cacheKey = new Request(`${new URL(request.url).origin}/__rudi_cache/dhv-nordalpen-v2`, { method: "GET" });
   const cached = await cache.match(cacheKey);
   if (cached) {
     const headers = new Headers(cached.headers);
@@ -832,25 +832,27 @@ async function handleDhvNordalpen(request, env) {
     const standMatch = text.match(/Stand:\s*([^\n]+)/);
     const nextMatch = text.match(/Nächste Aktualisierung:\s*([^\n]+)/);
 
-    // WICHTIG (auf Nutzerwunsch): strukturierte Tag-für-Tag-Auswertung
-    // statt nur rohen Text -- jeder Tagesblock folgt bei DHV einem
-    // festen Muster (Wochentag. Datum: Kurztitel, dann Beschreibung,
-    // dann "Thermik:"-Zeile, dann "Wind:"-Zeile). Nicht jeder Tag
-    // folgt dem Muster exakt (z.B. bei Sonderlagen ohne Thermik-Zeile)
-    // -- dann fehlt der Tag einfach in "days", der Rohtext bleibt aber
-    // immer als Fallback erhalten.
-    const dayPattern = /(Mo|Di|Mi|Do|Fr|Sa|So)\.\s+(\d{2}\.\d{2}\.\d{4}):\s*([^\n]+)\n\n([\s\S]*?)(?:Thermik:\s*([^\n]+)\n)?Wind:\s*([^\n]+)/g;
-    const days = [];
-    let dayMatch;
-    while ((dayMatch = dayPattern.exec(nordalpenText)) !== null) {
-      const [, weekday, date, headline, descriptionRaw, thermik, wind] = dayMatch;
-      days.push({
-        weekday, date, headline: headline.trim(),
-        description: descriptionRaw.trim().split("\n")[0].trim(),
-        thermik: thermik ? thermik.trim() : null,
-        wind: wind.trim(),
-      });
-    }
+    // Tag-für-Tag-Auswertung (auf Nutzerwunsch: immer alle Tage komplett).
+    // Der Text wird an den Tagesüberschriften "Wochentag. Datum: Titel"
+    // zerlegt; "Thermik:"- und "Wind:"-Zeilen sind optional (DHV lässt
+    // sie bei späteren Tagen oft weg), alle übrigen Zeilen bilden die
+    // vollständige Beschreibung.
+    const headerPattern = /^(Mo|Di|Mi|Do|Fr|Sa|So)\.\s+(\d{2}\.\d{2}\.\d{4}):\s*(.+)$/gm;
+    const headers = [...nordalpenText.matchAll(headerPattern)];
+    const days = headers.map((m, i) => {
+      const body = nordalpenText.slice(m.index + m[0].length, i + 1 < headers.length ? headers[i + 1].index : nordalpenText.length);
+      const lines = body.split("\n").map((l) => l.trim()).filter(Boolean);
+      const pick = (label) => {
+        const line = lines.find((l) => l.startsWith(`${label}:`));
+        return line ? line.slice(label.length + 1).trim() : null;
+      };
+      return {
+        weekday: m[1], date: m[2], headline: m[3].trim(),
+        description: lines.filter((l) => !/^(Thermik|Wind):/.test(l)).join(" "),
+        thermik: pick("Thermik"),
+        wind: pick("Wind"),
+      };
+    });
 
     const payload = {
       region: "Nordalpen",
