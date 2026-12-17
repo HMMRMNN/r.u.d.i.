@@ -2300,6 +2300,48 @@ const FLYING_BULLS_REGISTRATIONS = new Set([
   "OE-XSY", "D-HSDM", "D-HTDM", "D-HUDM", "OE-XFB", "N69KL",
 ]);
 
+// Flugzeugnamen aus den Kommentaren von FLYING_BULLS_PHOTOS -- für die
+// Meldung, wenn die adsb.lol-Datenbank zur Maschine einen falschen Typ führt.
+const FLYING_BULLS_NAMES = {
+  "OE-CKW": "Aviat Husky",
+  "OE-ADM": "Beechcraft T-34A Mentor",
+  "OE-AMM": "Boeing-Stearman Model 75",
+  "F-AYSB": "Canadair Sabre Mk.6",
+  "N991DM": "Cessna 337D Super Skymaster",
+  "OE-EDM": "Cessna 208 Caravan I",
+  "OE-EAS": "Chance Vought F4U-4 Corsair",
+  "OE-LDM": "Douglas DC-6B",
+  "N996DM": "Douglas DC-6B",
+  "OE-ARN": "Extra EA-300LX",
+  "OE-ARO": "Extra EA-300LX",
+  "N50429": "Fairchild PT-19B/M-62A Cornell",
+  "N68RW": "Grumman F8F-2 Bearcat",
+  "N25Y": "Lockheed P-38L Lightning",
+  "N6123C": "North American B-25J Mitchell",
+  "OE-EFB": "P-51D Mustang \"Nooky Booky IV\"",
+  "F-AZSB": "P-51D Mustang \"Nooky Booky IV\"",
+  "OE-EMM": "North American T-28B Trojan",
+  "OE-ERB": "North American Harvard IIB",
+  "OE-FSE": "Partenavia/Vulcanair P.68TC Observer",
+  "OE-EMD": "Pilatus PC-6/B2-H4 Turbo Porter",
+  "OE-FAS": "Alpha Jet A",
+  "OE-FRB": "Alpha Jet A",
+  "OE-FDM": "Alpha Jet A",
+  "D-ICDM": "Alpha Jet A",
+  "OE-XTV": "Airbus Helicopters AS350 B3+ Écureuil",
+  "N11FX": "Bell 209/TAH-1F Cobra",
+  "OE-XDM": "Bell 47G-3B-1",
+  "OE-XSY": "Bristol 171 Sycamore Mk.52",
+  "D-HSDM": "MBB Bo 105 CB",
+  "D-HTDM": "MBB Bo 105 CBS-4",
+  "D-HUDM": "Bo 105S \"Media\"",
+  "OE-XFB": "Eurocopter EC135 T2",
+  "N69KL": "Sukhoi Su-29",
+};
+
+// Registrierung ohne Bindestrich -> Registrierung (Rufzeichen wie "OEEFB")
+const FLYING_BULLS_BY_COMPACT = new Map([...FLYING_BULLS_REGISTRATIONS].map((r) => [r.replace(/-/g, ""), r]));
+
 // Kuratierte Foto-Zuordnung (auf Nutzerwunsch: "da es sich um einen sehr
 // kleinen Kreis an Flugzeugen handelt, könntest du die Fotos jetzt schon
 // hinterlegen", später auf Wunsch von Wikimedia auf die offizielle
@@ -2433,10 +2475,21 @@ async function checkForFlyingBulls(env, aircraft) {
   requireKv(env);
 
   const now = Date.now();
+  // Zuordnung über die Registrierung ODER das Rufzeichen: gemessen am
+  // 17.12.2026 führt die adsb.lol-Datenbank den Hexcode 440d1e (P-51
+  // OE-EFB, Rufzeichen "OEEFB") fälschlich als "OE-IZB, A320" -- nur
+  // über die Registrierung wurde der Flug nie erkannt.
   const byReg = new Map();
+  const regDbMismatch = new Set();
   for (const ac of aircraft) {
-    const reg = String(ac.r || "").trim().toUpperCase();
-    if (reg && FLYING_BULLS_REGISTRATIONS.has(reg)) byReg.set(reg, ac);
+    const dbReg = String(ac.r || "").trim().toUpperCase();
+    const callsign = String(ac.flight || "").trim().toUpperCase();
+    let reg = FLYING_BULLS_REGISTRATIONS.has(dbReg) ? dbReg : null;
+    if (!reg && callsign) reg = FLYING_BULLS_BY_COMPACT.get(callsign) || null;
+    if (!reg) continue;
+    if (reg !== dbReg) regDbMismatch.add(reg);
+    // Eintrag mit Position bevorzugen, falls die Maschine doppelt auftaucht
+    if (!byReg.has(reg) || Number.isFinite(Number(ac.lat))) byReg.set(reg, ac);
   }
 
   const airborneRegs = new Set();
@@ -2457,10 +2510,11 @@ async function checkForFlyingBulls(env, aircraft) {
     const track = Number.isFinite(Number(ac.track)) ? Math.round(Number(ac.track)) : null;
     const lat = Number.isFinite(Number(ac.lat)) ? Number(ac.lat) : null;
     const lon = Number.isFinite(Number(ac.lon)) ? Number(ac.lon) : null;
-    const type = String(ac.t || "").trim() || "Flugzeug";
+    const existing = byRegStored.get(reg);
+    // Bei falscher Datenbank-Zuordnung ist auch der Typ von dort falsch
+    const type = (regDbMismatch.has(reg) ? FLYING_BULLS_NAMES[reg] || existing?.type : String(ac.t || "").trim()) || "Flugzeug";
     const callsign = String(ac.flight || "").trim() || reg;
 
-    const existing = byRegStored.get(reg);
     const isNewFlight = !existing || existing.airborne === false;
 
     if (isNewFlight) {
@@ -2589,6 +2643,39 @@ async function checkForFlyingBulls(env, aircraft) {
   }
 }
 
+// Region für Flying Bulls und Flugzeug-Alarm: 250 NM (463 km) um
+// Salzburg-Grassau, deckt mehr ab als die bisherige aviradar-Liste.
+const ADSB_LOL_REGION = { lat: 47.8, lon: 12.9, radiusNm: 250 };
+// Nur tagsüber (Berliner Zeit), nachts fliegen die Flying Bulls nicht --
+// spart Kontingent (etwa 450 statt 720 Abfragen am Tag).
+const ADSB_LOL_REGION_HOURS = [6, 21];
+
+async function fetchAdsbLolRegion(env) {
+  if (!env.ADSB_LOL_KEY) return null;
+  const hour = Number(new Date().toLocaleString("en-GB", { hour: "2-digit", hour12: false, timeZone: "Europe/Berlin" }));
+  if (hour < ADSB_LOL_REGION_HOURS[0] || hour >= ADSB_LOL_REGION_HOURS[1]) return null;
+  // 90 s Zwischenspeicher: Cron (alle 2 Min) und externer Auslöser
+  // /flightalert/check sollen nicht doppelt abfragen.
+  const cacheKey = new Request("https://rudi-cache.internal/adsblol/region");
+  try {
+    const hit = await caches.default.match(cacheKey);
+    if (hit) return await hit.json();
+  } catch {}
+  if (await adsbLolBackoffActive(env)) return null;
+  if ((await adsbLolCount()) >= ADSB_LOL_CRON_BUDGET) return null;
+  const { lat, lon, radiusNm } = ADSB_LOL_REGION;
+  const response = await adsbLolFetch(env, `${ADSB_LOL_API}/point/${lat}/${lon}/${radiusNm}`);
+  if (response.status === 429) { await adsbLolStartBackoff(env, response); return null; }
+  if (!response.ok) throw new Error(`adsb.lol HTTP ${response.status}`);
+  const data = await response.json();
+  const list = Array.isArray(data.ac) ? data.ac : Array.isArray(data.aircraft) ? data.aircraft : null;
+  if (!list) throw new Error("adsb.lol: unerwartetes Format");
+  try {
+    await caches.default.put(cacheKey, new Response(JSON.stringify(list), { headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=90" } }));
+  } catch {}
+  return list;
+}
+
 async function checkForInterestingFlight(env) {
   requireKv(env);
 
@@ -2597,16 +2684,25 @@ async function checkForInterestingFlight(env) {
     return;
   }
 
-  let aircraft;
-  try {
-    const response = await env.AVIRADAR_API_BINDING.fetch(
-      new Request(`${AVIRADAR_API}/aircraft`, { headers: { Accept: "application/json" } })
-    );
-    const data = await response.json();
-    aircraft = Array.isArray(data.ac) ? data.ac : [];
-  } catch (error) {
-    logEvent("flightalert_check_failed", { error: errorMessage(error) });
-    return;
+  // Erste Wahl: frische Positionen von adsb.lol (Schlüssel ADSB_LOL_KEY),
+  // tagsüber. Gemessen am 17.12.2026: die aviradar-Liste hing 15 Minuten
+  // fest, der B-25-Start wurde dadurch erst 34,6 Minuten später gemeldet.
+  // Rückfall: aviradar-Worker wie bisher.
+  let aircraft = await fetchAdsbLolRegion(env).catch((error) => {
+    logEvent("flightalert_adsblol_failed", { error: errorMessage(error) });
+    return null;
+  });
+  if (!aircraft) {
+    try {
+      const response = await env.AVIRADAR_API_BINDING.fetch(
+        new Request(`${AVIRADAR_API}/aircraft`, { headers: { Accept: "application/json" } })
+      );
+      const data = await response.json();
+      aircraft = Array.isArray(data.ac) ? data.ac : [];
+    } catch (error) {
+      logEvent("flightalert_check_failed", { error: errorMessage(error) });
+      return;
+    }
   }
 
   // Nutzt dieselben, schon abgerufenen Flugzeugdaten -- kein separater
@@ -3123,21 +3219,31 @@ const ADSB_LOL_BACKOFF_KEY = "https://rudi-cache.internal/adsblol/backoff";
 
 // Tageszähler der adsb.lol-Abfragen (Edge-Cache, je Rechenzentrum,
 // ungefähr): der Gratis-Schlüssel erlaubt 1000 Abfragen pro Tag (UTC).
-// Live-Positionen laufen bis ADSB_LOL_LIVE_BUDGET, danach kommen die
-// Positionen wieder vom aviradar-Worker; der Rest bleibt für Spuren.
-const ADSB_LOL_LIVE_BUDGET = 700;
-const ADSB_LOL_TRACK_BUDGET = 950;
+// Reihenfolge der Wichtigkeit: Flying-Bulls-/Flugzeug-Alarm (Cron, etwa
+// 450 am Tag) vor Spuren vor Live-Positionen im Flugradar. Jede Nutzung
+// hört bei ihrer Grenze auf und fällt auf den aviradar-Worker zurück.
+const ADSB_LOL_LIVE_BUDGET = 600;
+const ADSB_LOL_TRACK_BUDGET = 850;
+const ADSB_LOL_CRON_BUDGET = 980;
 function adsbLolCountKey() {
   return new Request(`https://rudi-cache.internal/adsblol/count/${new Date().toISOString().slice(0, 10)}`);
 }
 async function adsbLolCount() {
-  const hit = await caches.default.match(adsbLolCountKey());
-  return hit ? Number(await hit.text()) || 0 : 0;
+  try {
+    const hit = await caches.default.match(adsbLolCountKey());
+    return hit ? Number(await hit.text()) || 0 : 0;
+  } catch {
+    return 0;
+  }
 }
 async function adsbLolCountUp() {
-  const n = (await adsbLolCount()) + 1;
-  await caches.default.put(adsbLolCountKey(), new Response(String(n), { headers: { "Cache-Control": "public, max-age=90000" } }));
-  return n;
+  try {
+    const n = (await adsbLolCount()) + 1;
+    await caches.default.put(adsbLolCountKey(), new Response(String(n), { headers: { "Cache-Control": "public, max-age=90000" } }));
+    return n;
+  } catch {
+    return null;
+  }
 }
 
 async function adsbLolFetch(env, url) {
@@ -3152,16 +3258,31 @@ async function adsbLolFetch(env, url) {
   });
 }
 
-async function adsbLolBackoffActive() {
-  return Boolean(await caches.default.match(new Request(ADSB_LOL_BACKOFF_KEY)));
+// Pause nach einem 429 -- zusätzlich zum Edge-Cache auch in KV (selten
+// geschrieben, nur bei 429), damit sie auch im Cron-Lauf sicher greift:
+// wiederholte 429 können einen Gratis-Schlüssel sperren.
+async function adsbLolBackoffActive(env) {
+  try {
+    if (await caches.default.match(new Request(ADSB_LOL_BACKOFF_KEY))) return true;
+  } catch {}
+  if (env?.RUDI_KV) {
+    const until = Number(await env.RUDI_KV.get("adsblol:backoff-until"));
+    if (Number.isFinite(until) && until > Date.now()) return true;
+  }
+  return false;
 }
 
-async function adsbLolStartBackoff(response) {
+async function adsbLolStartBackoff(env, response) {
   const retryAfter = Number(response.headers.get("Retry-After"));
   const seconds = Number.isFinite(retryAfter) && retryAfter > 0 ? Math.min(Math.ceil(retryAfter), 3600) : 300;
-  await caches.default.put(new Request(ADSB_LOL_BACKOFF_KEY), new Response("1", {
-    headers: { "Cache-Control": `public, max-age=${seconds}` },
-  }));
+  try {
+    await caches.default.put(new Request(ADSB_LOL_BACKOFF_KEY), new Response("1", {
+      headers: { "Cache-Control": `public, max-age=${seconds}` },
+    }));
+  } catch {}
+  if (env?.RUDI_KV) {
+    await env.RUDI_KV.put("adsblol:backoff-until", String(Date.now() + seconds * 1000), { expirationTtl: Math.max(60, seconds) });
+  }
   logEvent("adsblol_rate_limited", { retryAfterSeconds: seconds });
 }
 
@@ -3225,7 +3346,7 @@ async function fetchAdsbLolTrack(env, hex, debug) {
     try {
       const response = await adsbLolFetch(env, url);
       if (response.status === 429) {
-        await adsbLolStartBackoff(response);
+        await adsbLolStartBackoff(env, response);
         sources.push({ url, status: 429 });
         break;
       }
@@ -3299,12 +3420,12 @@ async function handleFlightTrack(request, env, ctx) {
   diagnostics.usedToday = usedToday;
   if (env.ADSB_LOL_KEY && usedToday >= ADSB_LOL_TRACK_BUDGET) {
     diagnostics.adsbLol = `Tagesbudget erreicht (${usedToday}/${ADSB_LOL_TRACK_BUDGET})`;
-  } else if (env.ADSB_LOL_KEY && !(await adsbLolBackoffActive())) {
+  } else if (env.ADSB_LOL_KEY && !(await adsbLolBackoffActive(env))) {
     if (debug) {
       // Schlüsseltest gegen den dokumentierten Endpunkt
       try {
         const keyCheck = await adsbLolFetch(env, `${ADSB_LOL_API}/hex/${hex}`);
-        if (keyCheck.status === 429) await adsbLolStartBackoff(keyCheck);
+        if (keyCheck.status === 429) await adsbLolStartBackoff(env, keyCheck);
         diagnostics.keyCheck = { url: `${ADSB_LOL_API}/hex/${hex}`, status: keyCheck.status };
       } catch (error) {
         diagnostics.keyCheck = { error: errorMessage(error) };
@@ -3373,7 +3494,7 @@ async function handleFlightLive(request, env, ctx) {
   const used = await adsbLolCount();
   diagnostics.usedToday = used;
   if (used >= ADSB_LOL_LIVE_BUDGET) return fallback(`Tagesbudget erreicht (${used}/${ADSB_LOL_LIVE_BUDGET})`);
-  if (await adsbLolBackoffActive()) return fallback("Pause nach 429 (Retry-After)");
+  if (await adsbLolBackoffActive(env)) return fallback("Pause nach 429 (Retry-After)");
 
   const target = `${ADSB_LOL_API}/point/${center.lat}/${center.lon}/54`;
   let data;
@@ -3383,7 +3504,7 @@ async function handleFlightLive(request, env, ctx) {
     if (debug) {
       diagnostics.upstream.headers = Object.fromEntries([...response.headers].filter(([k]) => /rate|limit|retry|remaining/i.test(k)));
     }
-    if (response.status === 429) { await adsbLolStartBackoff(response); return fallback("429"); }
+    if (response.status === 429) { await adsbLolStartBackoff(env, response); return fallback("429"); }
     if (!response.ok) return fallback(`adsb.lol HTTP ${response.status}`);
     data = await response.json();
   } catch (error) {
