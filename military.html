@@ -91,7 +91,7 @@
   </style>
 </head>
 
-<body>
+<body data-loading="1">
   <main class="frame">
     <div class="canvas">
       <div class="masthead">
@@ -357,11 +357,14 @@
      * Kategorie (siehe estimateCategory) -- zeigt dann ein "≈"-Label,
      * damit klar bleibt, dass es eine Schätzung ist, kein bestätigter Typ.
      */
+    // Gibt ein Promise zurück, das erfüllt ist, sobald das Bild im Kasten steht
+    // (oder der Text-Rückfall) -- der E-Ink-Screenshot wartet darauf.
     function renderSilhouette(container, type, isEstimate = false, categoryLabel = null) {
       if (!type) {
         container.innerHTML = `<span class="photo-fallback">MILITARY<br>NO PHOTO</span>`;
-        return;
+        return Promise.resolve();
       }
+      return new Promise((resolve) => {
       const img = new Image();
       img.crossOrigin = "anonymous";
       img.onload = () => {
@@ -380,11 +383,14 @@
           console.warn("Silhouette-Rendering fehlgeschlagen", error);
           container.innerHTML = `<span class="photo-fallback">${escapeHtml(type)}<br>NO PHOTO</span>`;
         }
+        resolve();
       };
       img.onerror = () => {
         container.innerHTML = `<span class="photo-fallback">${escapeHtml(type)}<br>NO PHOTO</span>`;
+        resolve();
       };
       img.src = `${RUDI_WORKER}/flights/silhouette?type=${encodeURIComponent(type)}`;
+      });
     }
 
     /**
@@ -392,25 +398,28 @@
      * enrichIdentity). Bei Fehlschlag (Bild nicht ladbar o.ä.) Rückfall
      * auf die Typ-Silhouette statt direkt aufzugeben.
      */
-    async function renderPhotoFromUrl(container, url, type) {
-      const img = new Image();
-      img.crossOrigin = "anonymous";
-      img.onload = () => {
-        try {
-          const canvas = document.createElement("canvas");
-          ditherImageToCanvas(img, canvas);
-          container.innerHTML = "";
-          container.appendChild(canvas);
-        } catch (error) {
-          console.warn("Dithering (Planespotters) fehlgeschlagen, Rückfall auf Silhouette", error);
-          renderSilhouette(container, type);
-        }
-      };
-      img.onerror = () => {
-        console.warn("Planespotters-Foto nicht ladbar, Rückfall auf Silhouette");
-        renderSilhouette(container, type);
-      };
-      img.src = url;
+    function renderPhotoFromUrl(container, url, type) {
+      return new Promise((resolve) => {
+        const img = new Image();
+        img.crossOrigin = "anonymous";
+        img.onload = () => {
+          try {
+            const canvas = document.createElement("canvas");
+            ditherImageToCanvas(img, canvas);
+            container.innerHTML = "";
+            container.appendChild(canvas);
+            resolve();
+          } catch (error) {
+            console.warn("Dithering (Planespotters) fehlgeschlagen, Rückfall auf Silhouette", error);
+            renderSilhouette(container, type).then(resolve);
+          }
+        };
+        img.onerror = () => {
+          console.warn("Planespotters-Foto nicht ladbar, Rückfall auf Silhouette");
+          renderSilhouette(container, type).then(resolve);
+        };
+        img.src = url;
+      });
     }
 
     /* ========================================================= */
@@ -452,7 +461,10 @@
           .sort((a, b) => a.distanceKm - b.distanceKm)
           .slice(0, MAX_AIRCRAFT);
 
-        renderAircraft(aircraft);
+        // Fertig-Signal für den E-Ink-Screenshot (data-loading am body, siehe
+        // update-screenshot.yml): erst wenn Typ, Betreiber und Bild jedes
+        // Flugzeugs stehen, höchstens 20 s (der Workflow wartet bis 25 s).
+        await Promise.race([renderAircraft(aircraft), new Promise((r) => setTimeout(r, 20000))]);
 
         // WICHTIG (Fix 04.09.2026): zeigt jetzt, WANN die Daten
         // tatsächlich sind (aus X-MARVIN-Fetched-At), nicht mehr nur
@@ -470,6 +482,8 @@
         console.error(error);
         aircraftList.innerHTML = '<div class="empty mono">Aircraft data unavailable.</div>';
         updatedAt.textContent = "Update failed";
+      } finally {
+        delete document.body.dataset.loading;
       }
     }
 
@@ -534,7 +548,7 @@
 
       // Identifikation (inkl. Foto -- siehe enrichIdentity) asynchron
       // nachladen, blockiert das Rendering der übrigen Karte nicht.
-      aircraft.forEach((item, index) => enrichIdentity(item, index));
+      return Promise.allSettled(aircraft.map((item, index) => enrichIdentity(item, index)));
     }
 
     // Land-Codes -> Anzeigename (deckt die gängigsten NATO-/EU-Länder ab,
@@ -581,7 +595,7 @@
         if (item.altitude !== null) params.set("altitudeFt", String(item.altitude));
         if (item.verticalRate !== null) params.set("verticalRateFpm", String(item.verticalRate));
 
-        const response = await fetch(`${RUDI_WORKER}/flights/identify?${params}`, { cache: "no-store" });
+        const response = await fetch(`${RUDI_WORKER}/flights/identify?${params}`, { cache: "no-store", signal: AbortSignal.timeout(12000) });
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         const data = await response.json();
         const x = data?.assessment;
@@ -611,9 +625,9 @@
 
       if (photoContainer) {
         if (identifiedPhotoUrl) {
-          renderPhotoFromUrl(photoContainer, identifiedPhotoUrl, item.type);
+          await renderPhotoFromUrl(photoContainer, identifiedPhotoUrl, item.type);
         } else {
-          renderSilhouetteWithCategoryFallback(photoContainer, item, identifiedTypeCode);
+          await renderSilhouetteWithCategoryFallback(photoContainer, item, identifiedTypeCode);
         }
       }
     }
@@ -627,17 +641,14 @@
      */
     function renderSilhouetteWithCategoryFallback(container, item, identifiedTypeCode) {
       const typeForSilhouette = identifiedTypeCode || item.type;
-      if (typeForSilhouette) {
-        renderSilhouette(container, typeForSilhouette);
-        return;
-      }
+      if (typeForSilhouette) return renderSilhouette(container, typeForSilhouette);
       const speedKmh = item.speed !== null ? item.speed * 1.852 : null;
       const altitudeM = item.altitude !== null ? item.altitude * 0.3048 : null;
       const category = estimateCategory(speedKmh, altitudeM);
       if (category) {
-        renderSilhouette(container, CATEGORY_REPRESENTATIVE_TYPE[category], true, CATEGORY_LABEL[category]);
+        return renderSilhouette(container, CATEGORY_REPRESENTATIVE_TYPE[category], true, CATEGORY_LABEL[category]);
       } else {
-        renderSilhouette(container, null);
+        return renderSilhouette(container, null);
       }
     }
 
