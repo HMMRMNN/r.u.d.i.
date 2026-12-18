@@ -3222,8 +3222,12 @@ const ADSB_LOL_BACKOFF_KEY = "https://rudi-cache.internal/adsblol/backoff";
 // Reihenfolge der Wichtigkeit: Flying-Bulls-/Flugzeug-Alarm (Cron, etwa
 // 450 am Tag) vor Spuren vor Live-Positionen im Flugradar. Jede Nutzung
 // hört bei ihrer Grenze auf und fällt auf den aviradar-Worker zurück.
-const ADSB_LOL_LIVE_BUDGET = 600;
-const ADSB_LOL_TRACK_BUDGET = 850;
+// Gemessen nach dem Deploy am 17.12.2026: Der Zähler blieb trotz Cron-
+// Abfragen bei 0 -- der Cron-Lauf zählt vermutlich nicht mit (Edge-Cache
+// dort nicht verfügbar). Live und Spuren bleiben deshalb zusammen unter
+// 550, damit es mit den rund 450 Cron-Abfragen unter 1000 bleibt.
+const ADSB_LOL_LIVE_BUDGET = 450;
+const ADSB_LOL_TRACK_BUDGET = 520;
 const ADSB_LOL_CRON_BUDGET = 980;
 function adsbLolCountKey() {
   return new Request(`https://rudi-cache.internal/adsblol/count/${new Date().toISOString().slice(0, 10)}`);
