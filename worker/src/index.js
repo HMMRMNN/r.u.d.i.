@@ -4628,24 +4628,35 @@ async function handleHeizoel(request, env) {
     const cm = optNum(body.cm, 0, data.tank.cm + 2);
     const delivered = optNum(body.delivered, 0, 20000);
     const price = optNum(body.price, 10, 1000);
-    if (!isDate(body.date) || cm === null || Number.isNaN(cm) || Number.isNaN(delivered) || Number.isNaN(price)) {
+    if (!isDate(body.date) || cm === null || Number.isNaN(cm) || Number.isNaN(delivered) || Number.isNaN(price) || (body.replaceDate !== undefined && !isDate(body.replaceDate))) {
       return jsonResponse({ error: "Datum (JJJJ-MM-TT) und Füllhöhe in cm (0–110) nötig", beispiel: { action: "add", date: "2026-12-20", cm: 65.5 } }, 400, request);
     }
     const entry = { date: body.date, cm };
     if (delivered) entry.delivered = delivered;
     if (price) entry.price = price;
     if (typeof body.note === "string" && body.note.trim()) entry.note = body.note.trim().slice(0, 120);
-    data.measurements = data.measurements.filter((m) => m.date !== body.date).concat(entry).sort((a, b) => a.date.localeCompare(b.date)).slice(-1000);
+    // replaceDate: beim Bearbeiten einer Messung deren altes Datum (falls
+    // das Datum geändert wurde, verschwindet der alte Eintrag).
+    data.measurements = data.measurements.filter((m) => m.date !== body.date && m.date !== body.replaceDate).concat(entry).sort((a, b) => a.date.localeCompare(b.date)).slice(-1000);
   } else if (body.action === "remove") {
     if (!isDate(body.date)) return jsonResponse({ error: "Datum fehlt" }, 400, request);
     data.measurements = data.measurements.filter((m) => m.date !== body.date);
+  } else if (body.action === "undo") {
+    // Letzte Änderung rückgängig: gesicherten Stand zurückholen und den
+    // aktuellen als Sicherung behalten (ein zweites "undo" stellt ihn wieder her).
+    const prevRaw = await env.RUDI_KV.get(`${HEIZOEL_KEY}:prev`);
+    if (!prevRaw) return jsonResponse({ error: "Kein früherer Stand gespeichert" }, 400, request);
+    const currentRaw = await env.RUDI_KV.get(HEIZOEL_KEY);
+    await env.RUDI_KV.put(HEIZOEL_KEY, prevRaw);
+    if (currentRaw) await env.RUDI_KV.put(`${HEIZOEL_KEY}:prev`, currentRaw);
+    return jsonResponse(await loadHeizoel(env), 200, request);
   } else if (body.action === "settings") {
     const reorderCm = optNum(body.reorderCm, 0, 100);
     if (Number.isNaN(reorderCm) || (body.occupiedFrom && !isDate(body.occupiedFrom))) return jsonResponse({ error: "Ungültige Einstellung" }, 400, request);
     if (reorderCm !== null) data.reorderCm = reorderCm;
     if (body.occupiedFrom) data.occupiedFrom = body.occupiedFrom;
   } else {
-    return jsonResponse({ error: "action muss add, remove oder settings sein" }, 400, request);
+    return jsonResponse({ error: "action muss add, remove, undo oder settings sein" }, 400, request);
   }
 
   const previous = await env.RUDI_KV.get(HEIZOEL_KEY);

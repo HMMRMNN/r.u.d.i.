@@ -575,6 +575,8 @@
   .hz-form-row label { flex: 1 1 140px; }
   .hz-del { border: none; background: none; cursor: pointer; color: var(--ink-soft); font: 14px var(--mono); padding: 0 4px; }
   .hz-del:hover { color: var(--brick); }
+  .hz-del[data-edit]:hover { color: var(--ink); }
+  .hz-undo { border: none; background: none; padding: 0; cursor: pointer; font: inherit; color: var(--ink); text-decoration: underline; }
   .hz-warn { color: var(--brick); }
   .hz-verdict { display: inline-block; font-family: var(--mono); font-size: 10px; font-weight: 400; padding: 1px 8px; margin-left: 4px; border-radius: 999px; background: var(--panel); vertical-align: 1px; }
   .hz-chart-wrap { position: relative; }
@@ -1139,7 +1141,8 @@
                   <label>Bezahlt (€ je 100 L)<input type="number" name="price" step="0.01" min="0"></label>
                 </details>
                 <label>Notiz<input type="text" name="note" maxlength="120" placeholder="optional"></label>
-                <button type="submit" class="toggle-btn active">Messung speichern</button>
+                <button type="submit" class="toggle-btn active" id="hzSubmit">Messung speichern</button>
+                <button type="button" class="toggle-btn" id="hzEditCancel" hidden>Abbrechen</button>
                 <p class="pg-note" id="hzFormMsg"></p>
               </form>
             </div>
@@ -4491,7 +4494,7 @@
           <td class="num-cell">${i ? (r.used === null ? "?" : `${hzNum(r.used)} L`) : "–"}</td>
           <td class="num-cell">${r.perDay !== null && r.perDay !== undefined ? `${hzNum(r.perDay, 1)} L` : "–"}</td>
           <td><small>${r.delivered ? `<b>+${hzNum(r.delivered)} L getankt</b>${r.price ? ` à ${hzNum(r.price, 2)} €` : ""} · ` : ""}${r.unknown ? `<span class="hz-warn">Stand gestiegen – Liefermenge fehlt</span> · ` : ""}${escapeHtml(r.note || "")}</small></td>
-          <td><button class="hz-del" data-del="${r.date}" title="Messung löschen">×</button></td>
+          <td style="white-space:nowrap"><button class="hz-del" data-edit="${r.date}" title="Messung bearbeiten">✎</button><button class="hz-del" data-del="${r.date}" title="Messung löschen">×</button></td>
         </tr>`).join("");
       mp.innerHTML = `<p class="panel-label">Messungen &amp; Verbrauch</p>
         <table class="flight-table"><thead><tr><th>Datum</th><th style="text-align:right">cm</th><th style="text-align:right">Liter</th><th style="text-align:right">Tage</th><th style="text-align:right">Verbrauch</th><th style="text-align:right">pro Tag</th><th>Notiz</th><th></th></tr></thead>
@@ -4501,6 +4504,7 @@
       mp.querySelectorAll("[data-del]").forEach((b) => b.addEventListener("click", () => {
         if (confirm(`Messung vom ${hzDate(b.dataset.del)} löschen?`)) hzPost({ action: "remove", date: b.dataset.del });
       }));
+      mp.querySelectorAll("[data-edit]").forEach((b) => b.addEventListener("click", () => hzEditStart(b.dataset.edit)));
 
       const fp = document.getElementById("hzForecastPanel");
       if (!c.rate) { fp.innerHTML = `<p class="panel-label">Hochrechnung je Monatsende</p><div class="empty-note">Mindestens zwei Messungen nötig.</div>`; return; }
@@ -4748,6 +4752,37 @@
       });
     }
 
+    // Bearbeiten: Werte der Messung ins Formular, Speichern ersetzt sie
+    // (auch bei geändertem Datum, über replaceDate im Worker).
+    function hzEditStart(date) {
+      const m = (hzState.data?.measurements || []).find((x) => x.date === date);
+      if (!m) return;
+      const f = document.getElementById("hzForm");
+      f.dataset.editing = date;
+      f.date.value = m.date;
+      f.cm.value = String(m.cm);
+      f.delivered.value = m.delivered ?? "";
+      f.price.value = m.price ?? "";
+      f.note.value = m.note ?? "";
+      f.querySelector("details").open = Boolean(m.delivered || m.price);
+      f.cm.dispatchEvent(new Event("input"));
+      document.getElementById("hzSubmit").textContent = "Änderung speichern";
+      document.getElementById("hzEditCancel").hidden = false;
+      const label = f.closest(".hz-side").querySelector(".panel-label");
+      label.textContent = `Messung vom ${hzDate(date)} ändern`;
+      label.scrollIntoView({ behavior: "smooth", block: "center" });
+      f.cm.focus({ preventScroll: true });
+    }
+    function hzEditEnd() {
+      const f = document.getElementById("hzForm");
+      delete f.dataset.editing;
+      f.date.value = hzToday();
+      f.cm.value = ""; f.delivered.value = ""; f.price.value = ""; f.note.value = "";
+      document.getElementById("hzSubmit").textContent = "Messung speichern";
+      document.getElementById("hzEditCancel").hidden = true;
+      f.closest(".hz-side").querySelector(".panel-label").textContent = "Neue Messung";
+    }
+
     async function hzPost(body) {
       const msg = document.getElementById("hzFormMsg");
       try {
@@ -4755,8 +4790,15 @@
         const json = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(json.error || `HTTP ${res.status}`);
         hzState.data = json;
-        msg.textContent = body.action === "add" ? `Gespeichert: ${hzDate(body.date)}, ${hzNum(body.cm, 1)} cm.` : body.action === "remove" ? "Messung gelöscht." : "Einstellungen gespeichert.";
+        msg.textContent = body.action === "add" ? `${body.replaceDate ? "Geändert" : "Gespeichert"}: ${hzDate(body.date)}, ${hzNum(body.cm, 1)} cm.` : body.action === "remove" ? "Messung gelöscht." : body.action === "undo" ? "Letzte Änderung rückgängig gemacht." : "Einstellungen gespeichert.";
         msg.classList.remove("hz-warn");
+        // Rückgängig für die letzte Änderung (stellt den Stand davor wieder her)
+        if (body.action !== "undo") {
+          const undo = document.createElement("button");
+          undo.type = "button"; undo.className = "hz-undo"; undo.textContent = "Rückgängig";
+          undo.addEventListener("click", () => hzPost({ action: "undo" }));
+          msg.append(" ", undo);
+        }
         renderHeizoel();
         hzFillSettings();
         return true;
@@ -4793,8 +4835,13 @@
         if (f.delivered.value) body.delivered = Number(f.delivered.value);
         if (f.price.value) body.price = Number(f.price.value);
         if (f.note.value.trim()) body.note = f.note.value.trim();
-        if (await hzPost(body)) { f.cm.value = ""; f.delivered.value = ""; f.price.value = ""; f.note.value = ""; preview(); }
+        if (f.dataset.editing) body.replaceDate = f.dataset.editing;
+        // Gibt es am Datum schon eine andere Messung, wird sie ersetzt: vorher fragen
+        const clash = (hzState.data?.measurements || []).find((m) => m.date === body.date && m.date !== f.dataset.editing);
+        if (clash && !confirm(`Am ${hzDate(body.date)} gibt es schon eine Messung (${hzNum(clash.cm, 1)} cm). Ersetzen?`)) return;
+        if (await hzPost(body)) { hzEditEnd(); preview(); }
       });
+      document.getElementById("hzEditCancel").addEventListener("click", () => { hzEditEnd(); preview(); });
       document.getElementById("hzSettings").addEventListener("submit", (e) => {
         e.preventDefault();
         const s = e.target;
