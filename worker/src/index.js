@@ -259,6 +259,11 @@ export default {
         case "/heizoel/preise":
           return await handleHeizoelPrices(request, env);
 
+        // Gemessene Tagesmitteltemperaturen (DWD-Station über Bright Sky)
+        // für die Verbrauchsanalyse je Gradtag auf der Heizöl-Seite.
+        case "/heizoel/temperaturen":
+          return await handleHeizoelTemperatures(request, env);
+
         // Interessante-Flugzeuge-Alarm: /check von außen anstoßen
         // (z.B. alle 5 Min via cron-job.org), /flightalert liest nur
         // den zuletzt erkannten Zustand.
@@ -4845,6 +4850,74 @@ async function fetchHeizoelPrices({ debug = false } = {}) {
     out.candidates = cands.map((c) => ({ name: c.name, points: c.points.length, coverageDays: c.coverage, first: c.points[0][0], last: c.points[c.points.length - 1][0] }));
   }
   return out;
+}
+
+/**
+ * GET /heizoel/temperaturen?from=YYYY-MM-DD
+ * Tagesmitteltemperaturen für Grassau aus Stationsmessungen des DWD,
+ * abgefragt über Bright Sky (api.brightsky.dev, freie DWD-Daten).
+ * Nur Beobachtungen (historical/recent/current/synop), keine Vorhersage.
+ * Ein Tag zählt nur mit mindestens 18 Stundenwerten. 3 h Edge-Cache.
+ * Antwort: { days: [{ date, tmean, hours, stations }], stations: [...] }
+ */
+const HEIZOEL_TEMP_POINT = { lat: 47.7756, lon: 12.4552 };
+async function handleHeizoelTemperatures(request, env) {
+  const url = new URL(request.url);
+  const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Berlin" });
+  let from = url.searchParams.get("from") || "";
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(from)) from = new Date(Date.now() - 120 * 86400000).toISOString().slice(0, 10);
+  // höchstens 400 Tage zurück
+  const minFrom = new Date(Date.now() - 400 * 86400000).toISOString().slice(0, 10);
+  if (from < minFrom) from = minFrom;
+  if (from > today) from = today;
+
+  const cacheKey = new Request(`https://rudi-cache.internal/heizoel/temperaturen/${from}/${today}`);
+  const cached = await caches.default.match(cacheKey);
+  if (cached) return jsonResponse(await cached.json(), 200, request);
+
+  const lastDate = new Date(Date.parse(today) + 86400000).toISOString().slice(0, 10);
+  const target = `https://api.brightsky.dev/weather?lat=${HEIZOEL_TEMP_POINT.lat}&lon=${HEIZOEL_TEMP_POINT.lon}&date=${from}&last_date=${lastDate}&tz=Europe/Berlin`;
+  let data;
+  try {
+    const response = await fetch(target, {
+      headers: { Accept: "application/json", "User-Agent": "RUDI-Weatherstation/1.0 (+https://hmmrmnn.github.io/r.u.d.i./)" },
+      signal: AbortSignal.timeout(15000),
+    });
+    if (!response.ok) throw new Error(`Bright Sky HTTP ${response.status}`);
+    data = await response.json();
+  } catch (error) {
+    return jsonResponse({ error: "Temperaturen gerade nicht verfügbar", detail: errorMessage(error) }, 502, request);
+  }
+
+  const OBS = new Set(["historical", "recent", "current", "synop"]);
+  const sources = new Map((data.sources || []).filter((src) => OBS.has(src.observation_type)).map((src) => [src.id, src]));
+  const byDay = new Map();
+  for (const w of data.weather || []) {
+    if (!sources.has(w.source_id) || !Number.isFinite(w.temperature)) continue;
+    const day = String(w.timestamp).slice(0, 10);
+    if (day > today) continue;
+    if (!byDay.has(day)) byDay.set(day, { sum: 0, n: 0, src: new Set() });
+    const d = byDay.get(day);
+    d.sum += w.temperature;
+    d.n += 1;
+    d.src.add(w.source_id);
+  }
+  const days = [...byDay.entries()].sort(([a], [b]) => a.localeCompare(b))
+    .filter(([, d]) => d.n >= 18)
+    .map(([date, d]) => ({ date, tmean: Math.round((d.sum / d.n) * 10) / 10, hours: d.n, stations: [...d.src] }));
+  const usedIds = new Set(days.flatMap((d) => d.stations));
+  const body = {
+    days,
+    stations: [...sources.values()].filter((src) => usedIds.has(src.id)).map((src) => ({
+      id: src.id, dwdId: src.dwd_station_id, name: src.station_name, type: src.observation_type,
+      distanceKm: Number.isFinite(src.distance) ? Math.round(src.distance / 100) / 10 : null, heightM: src.height ?? null,
+    })),
+    from, to: today,
+    source: "Deutscher Wetterdienst (Stationsmessungen), abgefragt über Bright Sky",
+    sourceUrl: "https://brightsky.dev",
+  };
+  await caches.default.put(cacheKey, new Response(JSON.stringify(body), { headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=10800" } }));
+  return jsonResponse(body, 200, request);
 }
 
 async function handleHeizoelPrices(request, env) {

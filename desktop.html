@@ -578,6 +578,10 @@
   .hz-warn { color: var(--brick); }
   .hz-verdict { display: inline-block; font-family: var(--mono); font-size: 10px; font-weight: 400; padding: 1px 8px; margin-left: 4px; border-radius: 999px; background: var(--panel); vertical-align: 1px; }
   .hz-chart-wrap { position: relative; }
+  .hz-k { display: flex; gap: 18px; flex-wrap: wrap; align-items: baseline; margin: 2px 0 10px; }
+  .hz-k b { font-size: 28px; font-weight: 600; letter-spacing: -.01em; }
+  .hz-k span { font-family: var(--mono); font-size: 11px; color: var(--ink-soft); }
+  .hz-temp-grid details summary { font-family: var(--mono); font-size: 11px; color: var(--ink-soft); cursor: pointer; margin-top: 8px; }
   .hz-tip { position: absolute; top: 6px; left: 0; display: none; pointer-events: none; z-index: 5; background: var(--bg); border: 1px solid var(--line-soft); border-radius: .5rem; padding: 6px 10px; font-family: var(--mono); font-size: 11px; line-height: 1.5; white-space: nowrap; box-shadow: 0 2px 10px rgba(0,0,0,.08); }
   .hz-tip b { font-size: 13px; font-weight: 600; }
   .hz-tip span { color: var(--ink-soft); }
@@ -1150,6 +1154,11 @@
           </div>
         </div>
 
+        <div class="grid hz-temp-grid" style="grid-template-columns: 2fr 3fr; margin-top:18px; align-items:start;">
+          <div class="panel" id="hzTempPanel"><p class="panel-label">Verbrauch &amp; Außentemperatur</p><div class="empty-note">Lädt…</div></div>
+          <div class="panel" id="hzTempForecastPanel"><p class="panel-label">Prognose nach Wetter · 16 Tage</p><div class="empty-note">Lädt…</div></div>
+        </div>
+
         <div class="grid" style="grid-template-columns: 1fr 1fr; margin-top:18px; align-items:start;">
           <div class="panel" id="hzMeasurePanel"><p class="panel-label">Messungen &amp; Verbrauch</p><div class="empty-note">Lädt…</div></div>
           <div class="panel" id="hzForecastPanel"><p class="panel-label">Hochrechnung je Monatsende</p><div class="empty-note">Lädt…</div></div>
@@ -1162,7 +1171,7 @@
         <div class="grid" style="grid-template-columns: 1fr; margin-top:18px;">
           <div class="panel" id="hzPriceMonthsPanel"><p class="panel-label">Monatsdurchschnitt · letzte 12 Monate</p><div class="empty-note">Lädt…</div></div>
         </div>
-        <p class="footer-note">Tank: rund, aufrecht, 3000 L = 108 cm (27,78 L je cm). Messwerte werden im R.U.D.I.-Worker gespeichert. Preise: HeizOel24 und esyoil, Tagespreise inkl. MwSt. für eine Abladestelle, ohne Gewähr.</p>
+        <p class="footer-note">Außentemperatur: gemessene Tagesmittel der nächsten DWD-Station (über Bright Sky); Vorhersage: Open-Meteo. Tank: rund, aufrecht, 3000 L = 108 cm (27,78 L je cm). Messwerte werden im R.U.D.I.-Worker gespeichert. Preise: HeizOel24 und esyoil, Tagespreise inkl. MwSt. für eine Abladestelle, ohne Gewähr.</p>
       </section>
 
     </main>
@@ -4202,8 +4211,200 @@
 
       renderHzTank(data, c);
       renderHzChart(data, c);
+      renderHzTemp(data, c);
       renderHzTables(data, c);
       renderHzPrices(data, c);
+    }
+
+    // ---- Verbrauch je Gradtag (auf Nutzerwunsch) ----
+    // Gradtag: für jeden Tag mit Tagesmittel unter 15 °C (Heizgrenze) zählt
+    // 20 °C minus Tagesmittel. Liter je Gradtag = gemessener Verbrauch seit
+    // "bewohnt seit" geteilt durch die Gradtage desselben Zeitraums.
+    const HZ_ROOM = 20, HZ_LIMIT = 15;
+    const hzHdd = (t) => (t < HZ_LIMIT ? HZ_ROOM - t : 0);
+    function hzTempAnalysis(data, c, temps) {
+      const T = temps.byDate;
+      const intervals = [];
+      c.rows.forEach((r, i) => {
+        if (!i || r.used === null || r.used === undefined) return;
+        const p = c.rows[i - 1];
+        let hdd = 0, sum = 0, n = 0, model = 0, missing = 0;
+        for (let ms = hzMs(p.date); ms < hzMs(r.date); ms += HZ_DAY) {
+          const t = T[hzIso(ms)];
+          if (!t) { missing++; continue; }
+          hdd += hzHdd(t.v); sum += t.v; n++; if (t.model) model++;
+        }
+        intervals.push({ from: p.date, to: r.date, days: r.days, used: r.used, perDay: r.perDay, tmean: n ? sum / n : null, hdd, model, missing,
+          occupied: !data.occupiedFrom || p.date >= data.occupiedFrom });
+      });
+      const occ = intervals.filter((x) => x.occupied && !x.missing && x.hdd > 0);
+      const occUsed = occ.reduce((s2, x) => s2 + x.used, 0), occHdd = occ.reduce((s2, x) => s2 + x.hdd, 0);
+      const occDays = occ.reduce((s2, x) => s2 + x.days, 0);
+      const k = occHdd > 0 && occUsed > 0 ? occUsed / occHdd : null;
+      const res = { intervals, k, occUsed, occHdd, occDays, forecast: [] };
+      if (!k || !c.last) return res;
+      // Ab der letzten Messung Tag für Tag: vergangene Tage mit gemessener,
+      // kommende mit vorhergesagter Temperatur. Nur so weit Temperaturen da sind.
+      let liter = c.last.liter;
+      const today = hzToday();
+      for (let ms = hzMs(c.last.date); ; ms += HZ_DAY) {
+        const iso = hzIso(ms);
+        const t = T[iso];
+        if (!t) { if (iso < today) { res.gap = iso; } break; }
+        const used = k * hzHdd(t.v);
+        liter -= used;
+        const row = { date: iso, t: t.v, model: t.model, fc: t.fc, used, liter: Math.max(0, liter) };
+        if (iso === today) res.todayAfter = row;
+        if (iso >= today) res.forecast.push(row);
+        if (!res.reorder && liter <= c.reorderL) res.reorder = iso;
+      }
+      return res;
+    }
+
+    // Kleiner Tooltip für Punkte und Balken: Elemente mit data-tip (Zeilen mit | getrennt)
+    function hzMarkTips(wrap) {
+      const svg = wrap.querySelector("svg"), tip = wrap.querySelector(".hz-tip");
+      const showTip = (ev) => {
+        const el = ev.target.closest("[data-tip]");
+        if (!el) { if (ev.pointerType === "mouse") tip.style.display = "none"; return; }
+        tip.replaceChildren();
+        el.dataset.tip.split("|").forEach((line, i) => {
+          const row = document.createElement(i ? "div" : "div");
+          if (!i) row.className = "hz-tip-date";
+          row.textContent = line;
+          tip.appendChild(row);
+        });
+        tip.style.display = "block";
+        const r = wrap.getBoundingClientRect(), b = el.getBoundingClientRect();
+        const cx = b.left + b.width / 2 - r.left, tw = tip.offsetWidth;
+        tip.style.left = `${cx + 12 + tw > r.width ? Math.max(0, cx - 12 - tw) : cx + 12}px`;
+      };
+      svg.addEventListener("pointermove", showTip);
+      svg.addEventListener("pointerdown", showTip);
+      svg.addEventListener("pointerleave", (ev) => { if (ev.pointerType === "mouse") tip.style.display = "none"; });
+    }
+
+    function renderHzTemp(data, c) {
+      const tp = document.getElementById("hzTempPanel"), fp = document.getElementById("hzTempForecastPanel");
+      const temps = hzState.temps;
+      if (!temps) {
+        const msg = temps === false ? "Temperaturen gerade nicht erreichbar." : "Lädt…";
+        tp.innerHTML = `<p class="panel-label">Verbrauch &amp; Außentemperatur</p><div class="empty-note">${msg}</div>`;
+        fp.innerHTML = `<p class="panel-label">Prognose nach Wetter · 16 Tage</p><div class="empty-note">${msg}</div>`;
+        return;
+      }
+      const a = hzTempAnalysis(data, c, temps);
+      const tSrc = temps.station ? `DWD-Station ${escapeHtml(temps.station.name)}${temps.station.distanceKm !== null ? ` (${hzNum(temps.station.distanceKm, 1)} km)` : ""}` : "Open-Meteo-Modell";
+      const modelNote = a.intervals.some((x) => x.model) ? " Tage ohne DWD-Messung sind mit Open-Meteo-Modellwerten ergänzt." : "";
+
+      // --- Streudiagramm: Liter pro Tag gegen Ø Außentemperatur je Messzeitraum ---
+      const pts = a.intervals.filter((x) => x.tmean !== null && x.perDay !== null);
+      if (!pts.length) {
+        tp.innerHTML = `<p class="panel-label">Verbrauch &amp; Außentemperatur</p><div class="empty-note">Für die Messzeiträume fehlen Temperaturen.</div>`;
+      } else {
+        const W = innerWidthOf(tp, 520), H = 280, pl = 40, pr = 14, pt = 14, pb = 34;
+        const tMin = Math.min(-10, Math.floor(Math.min(...pts.map((x) => x.tmean)) / 5) * 5);
+        const tMax = Math.max(15, Math.ceil(Math.max(...pts.map((x) => x.tmean)) / 5) * 5);
+        const yMax = Math.ceil(Math.max(10, Math.max(...pts.map((x) => x.perDay)) * 1.15, a.k ? a.k * (HZ_ROOM - tMin) : 0) / 5) * 5;
+        const X = (t) => pl + ((t - tMin) / (tMax - tMin)) * (W - pl - pr);
+        const Y = (v) => pt + (1 - v / yMax) * (H - pt - pb);
+        let grid = "";
+        for (let v = 0; v <= yMax; v += yMax > 30 ? 10 : 5) grid += `<line x1="${pl}" x2="${W - pr}" y1="${Y(v)}" y2="${Y(v)}" stroke="#ececec"/><text x="${pl - 6}" y="${Y(v) + 4}" text-anchor="end" font-size="10" fill="#8a8a8a" font-family="Geist Mono, monospace">${v}</text>`;
+        for (let t = tMin; t <= tMax; t += 5) grid += `<text x="${X(t)}" y="${H - pb + 14}" text-anchor="middle" font-size="10" fill="#8a8a8a" font-family="Geist Mono, monospace">${t}°</text>`;
+        const model = a.k ? `<path d="M${X(tMin)},${Y(a.k * hzHdd(tMin))} L${X(HZ_LIMIT)},${Y(a.k * hzHdd(HZ_LIMIT - 0.0001))} L${X(HZ_LIMIT)},${Y(0)} L${X(tMax)},${Y(0)}" fill="none" stroke="#000" stroke-width="1.5" stroke-dasharray="5 4"/>` : "";
+        const dots = pts.map((x) => {
+          const tip = `${hzDate(x.from, { day: "2-digit", month: "2-digit" })}–${hzDate(x.to, { day: "2-digit", month: "2-digit" })} (${x.days} Tage)|${hzNum(x.perDay, 1)} L/Tag · Ø ${hzNum(x.tmean, 1)} °C|${hzNum(x.used)} L · ${hzNum(x.hdd)} Gradtage · ${x.hdd ? hzNum(x.used / x.hdd, 2) : "–"} L/Gradtag${x.occupied ? "" : "|vor dem Einzug"}${x.missing ? `|${x.missing} Tage ohne Temperatur` : ""}`;
+          return `<g data-tip="${escapeHtml(tip)}" style="cursor:default"><circle cx="${X(x.tmean)}" cy="${Y(x.perDay)}" r="14" fill="transparent"/><circle cx="${X(x.tmean)}" cy="${Y(x.perDay)}" r="5.5" fill="${x.occupied ? "#3a78c2" : "#fff"}" stroke="${x.occupied ? "#fff" : "#8a8a8a"}" stroke-width="2"/></g>`;
+        }).join("");
+        tp.innerHTML = `<p class="panel-label">Verbrauch &amp; Außentemperatur</p>
+          <div class="hz-k">${a.k ? `<b>${hzNum(a.k, 2)}</b><span>Liter je Gradtag · aus ${hzNum(a.occDays)} Tagen bewohnt (${hzNum(a.occUsed)} L, ${hzNum(a.occHdd)} Gradtage)</span>` : `<span>Noch zu wenige Messungen seit dem Einzug.</span>`}</div>
+          <div class="hz-chart-wrap">
+          <svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" style="width:100%;height:auto;display:block;touch-action:none" xmlns="http://www.w3.org/2000/svg">
+            ${grid}
+            <text x="${pl - 6}" y="${pt - 4}" text-anchor="end" font-size="9" fill="#8a8a8a" font-family="Geist Mono, monospace">L/Tag</text>
+            <text x="${W - pr}" y="${H - 4}" text-anchor="end" font-size="9" fill="#8a8a8a" font-family="Geist Mono, monospace">Ø Außentemperatur</text>
+            ${model}${dots}
+          </svg>
+          <div class="hz-tip"></div>
+          </div>
+          <div class="live-map-legend" style="position:static;margin-top:8px;justify-content:flex-start;background:none;padding:0;">
+            <span><span class="legend-swatch" style="background:#3a78c2"></span>Messzeitraum bewohnt</span>
+            <span><span class="legend-swatch" style="background:#fff;border:2px solid #8a8a8a"></span>vor dem Einzug</span>
+            ${a.k ? `<span><i class="hz-key" style="border-top:1.5px dashed #000"></i>${hzNum(a.k, 2)} L je Gradtag</span>` : ""}
+          </div>
+          <details><summary>Tabelle</summary>
+            <table class="flight-table"><thead><tr><th>Zeitraum</th><th style="text-align:right">Tage</th><th style="text-align:right">L/Tag</th><th style="text-align:right">Ø °C</th><th style="text-align:right">Gradtage</th><th style="text-align:right">L/Gradtag</th></tr></thead>
+            <tbody>${a.intervals.map((x) => `<tr><td style="white-space:nowrap">${hzDate(x.from, { day: "2-digit", month: "2-digit" })}–${hzDate(x.to, { day: "2-digit", month: "2-digit" })}${x.occupied ? "" : " <small>(unbewohnt)</small>"}</td><td class="num-cell">${x.days}</td><td class="num-cell">${x.perDay !== null ? hzNum(x.perDay, 1) : "–"}</td><td class="num-cell">${x.tmean !== null ? hzNum(x.tmean, 1) : "–"}</td><td class="num-cell">${hzNum(x.hdd)}</td><td class="num-cell">${x.hdd ? hzNum(x.used / x.hdd, 2) : "–"}</td></tr>`).join("")}</tbody></table>
+          </details>
+          <p class="pg-note" style="margin-top:6px;">Gradtag: je Tag unter 15 °C Tagesmittel zählt 20 °C minus Tagesmittel. Je Punkt ein Zeitraum zwischen zwei Messungen. Außentemperatur: ${tSrc}.${modelNote} Kurze Zeiträume schwanken stärker (±0,5 cm ≈ ±14 L).</p>`;
+        hzMarkTips(tp.querySelector(".hz-chart-wrap"));
+      }
+
+      // --- Prognose: Verbrauch je Tag nach Wettervorhersage ---
+      if (!a.k || !a.forecast.length) {
+        fp.innerHTML = `<p class="panel-label">Prognose nach Wetter · 16 Tage</p><div class="empty-note">${a.k ? "Keine Vorhersage verfügbar." : "Mindestens zwei Messungen seit dem Einzug nötig."}</div>`;
+        return;
+      }
+      const F = a.forecast;
+      const total = F.reduce((s2, x) => s2 + x.used, 0);
+      const endRow = F[F.length - 1];
+      const W = innerWidthOf(fp, 760), H = 240, pl = 40, pr = 14, pt = 14, pb = 34;
+      const yMax = Math.max(10, Math.ceil(Math.max(...F.map((x) => x.used)) * 1.15 / 5) * 5);
+      const bw = (W - pl - pr) / F.length;
+      const Y = (v) => pt + (1 - v / yMax) * (H - pt - pb);
+      let grid = "";
+      for (let v = 0; v <= yMax; v += yMax > 30 ? 10 : 5) grid += `<line x1="${pl}" x2="${W - pr}" y1="${Y(v)}" y2="${Y(v)}" stroke="#ececec"/><text x="${pl - 6}" y="${Y(v) + 4}" text-anchor="end" font-size="10" fill="#8a8a8a" font-family="Geist Mono, monospace">${v}</text>`;
+      const bars = F.map((x, i) => {
+        const x0 = pl + i * bw + 1, w = Math.max(2, bw - 2), y0 = Y(x.used), h = Math.max(0, Y(0) - y0);
+        const r = Math.min(4, w / 2, h);
+        const d = h > 0 ? `M${x0},${Y(0)} L${x0},${y0 + r} Q${x0},${y0} ${x0 + r},${y0} L${x0 + w - r},${y0} Q${x0 + w},${y0} ${x0 + w},${y0 + r} L${x0 + w},${Y(0)} Z` : "";
+        const lbl = i % 2 === 0 ? `<text x="${x0 + w / 2}" y="${H - pb + 14}" text-anchor="middle" font-size="10" fill="#8a8a8a" font-family="Geist Mono, monospace">${hzDate(x.date, { day: "numeric" })}.</text>` : "";
+        const tip = `${hzDate(x.date, { weekday: "short", day: "2-digit", month: "2-digit" })}|${hzNum(x.used, 1)} L · Ø ${hzNum(x.t, 1)} °C${x.fc ? " (Vorhersage)" : " (gemessen)"}|Tank danach ca. ${hzNum(x.liter)} L · ${hzNum(x.liter / c.lpc, 1)} cm`;
+        return `<g data-tip="${escapeHtml(tip)}"><rect x="${pl + i * bw}" y="${pt}" width="${bw}" height="${H - pt - pb}" fill="transparent"/>${d ? `<path d="${d}" fill="#3a78c2"/>` : ""}</g>${lbl}`;
+      }).join("");
+      fp.innerHTML = `<p class="panel-label">Prognose nach Wetter · ${F.length} Tage</p>
+        <div class="hz-k"><b>${hzNum(total)} L</b><span>bis ${hzDate(endRow.date, { day: "2-digit", month: "2-digit" })} · ${hzNum(total / c.lpc, 1)} cm · Tank dann ca. ${hzNum(endRow.liter / c.lpc, 1)} cm (${hzNum(endRow.liter)} L)${a.reorder ? ` · <b style="font-size:inherit;color:#d6452f">Nachbestellen ab ${hzDate(a.reorder, { day: "2-digit", month: "2-digit" })}</b>` : ""}</span></div>
+        <div class="hz-chart-wrap">
+        <svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" style="width:100%;height:auto;display:block;touch-action:none" xmlns="http://www.w3.org/2000/svg">
+          ${grid}
+          <text x="${pl - 6}" y="${pt - 4}" text-anchor="end" font-size="9" fill="#8a8a8a" font-family="Geist Mono, monospace">L/Tag</text>
+          ${bars}
+        </svg>
+        <div class="hz-tip"></div>
+        </div>
+        <details><summary>Tabelle</summary>
+          <table class="flight-table"><thead><tr><th>Tag</th><th style="text-align:right">Ø °C</th><th style="text-align:right">Verbrauch</th><th style="text-align:right">Tank L</th><th style="text-align:right">cm</th></tr></thead>
+          <tbody>${F.map((x) => `<tr><td>${hzDate(x.date, { weekday: "short", day: "2-digit", month: "2-digit" })}</td><td class="num-cell">${hzNum(x.t, 1)}${x.fc ? "" : " <small>gem.</small>"}</td><td class="num-cell">${hzNum(x.used, 1)} L</td><td class="num-cell">${hzNum(x.liter)}</td><td class="num-cell">${hzNum(x.liter / c.lpc, 1)}</td></tr>`).join("")}</tbody></table>
+        </details>
+        <p class="pg-note" style="margin-top:6px;">Verbrauch je Tag = ${hzNum(a.k, 2)} L × Gradtage. Ausgang: Messung vom ${hzDate(c.last.date, { day: "2-digit", month: "2-digit" })}; Tage seither mit gemessener Temperatur, ab heute mit der Open-Meteo-Vorhersage. Weiter als die Vorhersage reicht die Prognose nicht, danach gilt die lineare Hochrechnung oben.</p>`;
+      hzMarkTips(fp.querySelector(".hz-chart-wrap"));
+    }
+
+    // Temperaturen: gemessene Tagesmittel (DWD über Worker), Lücken und die
+    // Zukunft aus Open-Meteo (Modell bzw. Vorhersage, so gekennzeichnet).
+    async function loadHzTemps(data) {
+      const first = [...data.measurements].map((m) => m.date).sort()[0];
+      if (!first) { hzState.temps = false; return; }
+      const today = hzToday();
+      const pastDays = Math.min(92, Math.max(1, hzDays(first, today) + 1));
+      const [dwd, om] = await Promise.allSettled([
+        fetchJson(`${RUDI_WORKER}/heizoel/temperaturen?from=${first}`, { headers: { Accept: "application/json" } }),
+        fetchJson(`${WEATHER_API}?latitude=47.7756&longitude=12.4552&daily=temperature_2m_mean&timezone=Europe/Berlin&past_days=${pastDays}&forecast_days=16`),
+      ]);
+      const byDate = {};
+      if (om.status === "fulfilled" && om.value.daily) {
+        om.value.daily.time.forEach((d, i) => {
+          const v = om.value.daily.temperature_2m_mean[i];
+          if (Number.isFinite(v)) byDate[d] = { v, model: d < today, fc: d >= today };
+        });
+      }
+      let station = null;
+      if (dwd.status === "fulfilled" && Array.isArray(dwd.value.days)) {
+        // Heute ist noch nicht vorbei: für heute die Vorhersage nehmen
+        dwd.value.days.filter((d) => d.date < today).forEach((d) => { byDate[d.date] = { v: d.tmean, model: false, fc: false }; });
+        station = (dwd.value.stations || []).slice().sort((x, y) => (x.distanceKm ?? 99) - (y.distanceKm ?? 99))[0] || null;
+      }
+      hzState.temps = Object.keys(byDate).length ? { byDate, station } : false;
     }
 
     function renderHzTank(data, c) {
@@ -4614,8 +4815,10 @@
       }
       hzState.data = data.value;
       hzState.prices = prices.status === "fulfilled" ? prices.value : false;
+      hzState.temps = null;
       hzFillSettings();
       renderHeizoel();
+      loadHzTemps(hzState.data).catch(() => { hzState.temps = false; }).then(renderHeizoel);
     }
 
     pageLoaders.flyingbulls = { loaded: false, fn: loadFlyingBulls };
