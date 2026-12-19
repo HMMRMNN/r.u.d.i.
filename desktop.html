@@ -647,6 +647,74 @@
     .dc-radar { width: 120px; height: 120px; }
   }
 
+  /* Menü-Knopf gibt es nur auf dem Telefon */
+  .menu-btn { display: none; }
+
+  /* Telefon hochkant (iPhone 16 Pro: 402 px). Kopf mit Menü-Knopf, alles einspaltig. */
+  @media (max-width: 600px) {
+    :root { --pad: 1rem; --gutter: .75rem; --radius: .9rem; }
+    .site-header { position: sticky; top: 0; z-index: 2000; background: var(--bg); padding: .65rem var(--pad); border-bottom: 1px solid var(--line); }
+    .site-header.menu-open { max-height: 100dvh; overflow-y: auto; }
+    .hs-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); row-gap: 1.1rem; column-gap: 1rem; }
+    .brand { grid-column: 1; grid-row: 1; gap: .25rem; }
+    .brand-row { gap: .5rem; }
+    .brand svg { width: 2.1rem; }
+    .brand-name { font-size: 1.15rem; }
+    .brand .caption { font-size: .6875rem; }
+    .menu-btn { display: inline-flex; grid-column: 2; grid-row: 1; justify-self: end; align-self: center; align-items: center; gap: .6rem; border: 1px solid var(--line); border-radius: 999px; background: var(--bg); color: var(--ink); padding: .55rem .9rem; font: 500 .8125rem/1 var(--mono); letter-spacing: .04em; text-transform: uppercase; cursor: pointer; max-width: 100%; }
+    .menu-btn span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .menu-icon { width: 14px; height: 10px; flex-shrink: 0; border-top: 2px solid currentColor; border-bottom: 2px solid currentColor; position: relative; }
+    .menu-icon::after { content: ""; position: absolute; left: 0; right: 0; top: 2px; border-top: 2px solid currentColor; }
+    .menu-open .menu-btn { background: var(--ink); color: var(--accent-ink); }
+    .menu-open .menu-icon { border: 0; height: 14px; }
+    .menu-open .menu-icon::before, .menu-open .menu-icon::after { content: ""; position: absolute; left: 0; right: 0; top: 6px; border-top: 2px solid currentColor; transform: rotate(45deg); }
+    .menu-open .menu-icon::after { transform: rotate(-45deg); }
+    .head-col, .head-col.right { display: none; }
+    .menu-open .head-col:not(.right) { display: flex; grid-column: span 1; grid-row: auto; }
+    .menu-open .head-col .tiny { font-size: .625rem; margin-bottom: .5em; }
+    .menu-open .nav-item { font-size: .9375rem; padding: .5rem 0; }
+
+    .main { padding-bottom: 2rem; }
+    .page-head { margin-bottom: 1.1rem; }
+    .entry-title { display: none; }
+    .page-head { border-top: 0; padding-top: 1rem; }
+    .t-head { font-size: 1.6rem; }
+    .intro .c5 { font-size: .6875rem; }
+
+    /* Startseite: eine Spalte */
+    .dc-grid { grid-template-columns: minmax(0, 1fr); }
+    .dc-grid > *, .dc-grid > .dc-cam, .dc-grid > .dc-wide { grid-column: 1 / -1 !important; }
+    .dc-tile { min-height: 0; padding: 16px 18px 16px; }
+    .dc-num { font-size: 3.6rem; }
+    .dc-num small { font-size: 1.15rem; }
+    .dc-head { flex-wrap: wrap; row-gap: 4px; }
+    .ov-st { white-space: normal; }
+
+    /* Kennzahlen zweispaltig, alles andere einspaltig */
+    .overview-grid, #snowStats { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: .6rem; }
+    .stat-card { padding: .8rem .9rem; }
+    .stat-value { font-size: 1.6rem; }
+    .pg-periodrow, .hz-side-grid, .lwd-grid { grid-template-columns: minmax(0, 1fr); }
+    .pg-facts[style*="repeat(3"] { grid-template-columns: minmax(0, 1fr) !important; }
+    /* Rasterzellen dürfen schmaler werden als ihr breitester Inhalt (Tabellen scrollen in sich) */
+    .page .grid > *, .lwd-region { min-width: 0; }
+    .hz-side-grid #hzTank { max-width: 110px; }
+
+    /* Breite Tabellen seitlich wischen statt die Seite zu sprengen */
+    .page table.flight-table { display: block; max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    .page table.flight-table th, .page table.flight-table td { white-space: nowrap; }
+    .page table.flight-table td small { white-space: normal; }
+
+    /* Karten etwas niedriger, Bilder ohne Mindestbreite */
+    .live-map-shell { height: 62vh; min-height: 320px; }
+    .flight-list-wrap { height: auto; max-height: 70vh; }
+    .mil-map-shell { height: 380px; }
+    .fb-map-shell { height: 340px; }
+    .pg-map-shell { height: 420px; }
+    .webcam-panel { min-width: 0; width: 100%; }
+    .footer-note { font-size: 10px; }
+  }
+
   /* Touch (iPad): größere Tippflächen */
   @media (pointer: coarse) {
     .nav-item { padding: 4px 0; }
@@ -674,6 +742,7 @@
         </div>
         <div class="caption"><span>Grassau</span> <span id="headClock">–</span></div>
       </div>
+      <button class="menu-btn" id="menuBtn" type="button" aria-expanded="false" aria-label="Menü öffnen"><span id="menuCurrent">Übersicht</span><span class="menu-icon" aria-hidden="true"></span></button>
       <nav class="head-col">
         <span class="tiny">Start · Luftfahrt</span>
         <button class="nav-item active" data-page="overview">Übersicht</button>
@@ -1208,6 +1277,11 @@
       const index = pageOrder.indexOf(pageId);
       if (index < 0) return;
       navButtons.forEach((b) => b.classList.toggle("active", b.dataset.page === pageId));
+      const activeNav = [...navButtons].find((b) => b.dataset.page === pageId);
+      const menuCurrent = document.getElementById("menuCurrent");
+      if (menuCurrent && activeNav) menuCurrent.textContent = activeNav.textContent;
+      // Telefon: neue Seite beginnt oben (auch nach Antippen einer Kachel)
+      if (window.matchMedia("(max-width: 600px)").matches && !document.getElementById(`page-${pageId}`).classList.contains("active")) window.scrollTo(0, 0);
       document.querySelectorAll(".page").forEach((p) => p.classList.remove("active"));
       document.getElementById(`page-${pageId}`).classList.add("active");
       // Adresse mitführen (desktop.html#heizoel), damit Links und Neuladen auf derselben Seite landen
@@ -1233,8 +1307,21 @@
       btn.addEventListener("click", () => {
         activatePage(btn.dataset.page);
         stopRotation();
+        setMenuOpen(false);
       });
     });
+
+    // Telefon: Menü-Knopf im Kopf klappt die Navigation auf und zu
+    const isPhone = () => window.matchMedia("(max-width: 600px)").matches;
+    const siteHeader = document.querySelector(".site-header");
+    const menuBtn = document.getElementById("menuBtn");
+    function setMenuOpen(open) {
+      siteHeader.classList.toggle("menu-open", open);
+      menuBtn.setAttribute("aria-expanded", String(open));
+      menuBtn.setAttribute("aria-label", open ? "Menü schließen" : "Menü öffnen");
+    }
+    menuBtn.addEventListener("click", () => setMenuOpen(!siteHeader.classList.contains("menu-open")));
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape") setMenuOpen(false); });
 
     // ---------------------------------------------------------------
     // Automatischer Seitenwechsel -- 2 Minuten
@@ -1464,7 +1551,8 @@
     function initLiveMap() {
       if (liveMap) return;
       if (typeof L === "undefined") throw new Error("Leaflet (vendor/leaflet/leaflet.js) ist nicht geladen.");
-      liveMap = L.map("liveMap", { attributionControl: true, zoomControl: false }).setView([47.7756, 12.4552], 10);
+      // Telefon: weiter heraus, damit der 100-km-Umkreis auf die schmale Karte passt
+      liveMap = L.map("liveMap", { attributionControl: true, zoomControl: false }).setView([47.7756, 12.4552], window.matchMedia("(max-width: 600px)").matches ? 8 : 10);
       L.control.zoom({ position: "topright" }).addTo(liveMap);
       // CARTOs anonyme Kachel-Endpunkte (basemaps.cartocdn.com) verlangen
       // mittlerweile einen API-Key -- Esris "World Dark Gray"-Canvas ist
@@ -4901,7 +4989,8 @@
       stopRotation();
       return true;
     }
-    if (!openFromHash()) setRotationPlaying(true);
+    // Auf dem Telefon kein automatischer Seitenwechsel: man bedient die Seite dort selbst
+    if (!openFromHash() && !isPhone()) setRotationPlaying(true);
     window.addEventListener("hashchange", openFromHash);
   </script>
 </body>

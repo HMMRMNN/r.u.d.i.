@@ -50,7 +50,8 @@
     .log div { border-bottom: 1px solid var(--line-soft); padding: 2px 0; }
     .log .ready { font-weight: 600; }
     @media (max-width: 1000px) {
-      .now, .manage { grid-template-columns: 1fr; }
+      .now, .manage { grid-template-columns: minmax(0, 1fr); }
+      .manage td.mono { overflow-wrap: anywhere; }
       .settings { grid-template-columns: 1fr; }
       .now-label { font-size: 2.4rem; }
     }
