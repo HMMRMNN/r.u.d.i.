@@ -1,4 +1,5 @@
 import { AIRFIELDS } from "./airfields.js";
+import { CLASSIC_TYPES, CLASSIC_WATCH } from "./classics.js";
 /**
  * R.U.D.I. Worker Platform
  *
@@ -153,6 +154,10 @@ export default {
         // solange der Flugradar im Desktop offen ist. Rückfall: /aircraft.
         case "/flights/live":
           return await handleFlightLive(request, env, ctx);
+
+        // Klassiker-Radar: entdeckte und beobachtete alte Flugzeuge
+        case "/classics":
+          return await handleClassics(request, env);
 
         // Tatsächlich geflogene Spur des laufenden Flugs (OpenSky
         // /tracks/all), nur für das im Desktop angeklickte Flugzeug.
@@ -2741,6 +2746,136 @@ async function fetchAdsbLolRegion(env) {
   return list;
 }
 
+// ---- Klassiker-Radar ------------------------------------------------------
+// Siehe classics.js. Zustand in KV "classics:state" ({ Kennung: Eintrag }),
+// geschrieben nur bei Ereignissen (neu entdeckt, Start, Landung) und während
+// eines Flugs höchstens alle 10 Minuten -- schont das KV-Schreibkontingent.
+const CLASSIC_RADIUS_KM = 150;
+const CLASSIC_SAVE_EVERY_MS = 10 * 60 * 1000;
+const CLASSIC_WATCH_BY_REG = new Map(CLASSIC_WATCH.map((w) => [w.reg, w]));
+const CLASSIC_WATCH_BY_HEX = new Map(CLASSIC_WATCH.filter((w) => w.hex).map((w) => [w.hex, w]));
+const CLASSIC_WATCH_BY_COMPACT = new Map(CLASSIC_WATCH.map((w) => [w.reg.replace(/-/g, ""), w]));
+
+function classicMatch(ac) {
+  const reg = String(ac.r || "").trim().toUpperCase();
+  const hex = String(ac.hex || "").trim().toLowerCase().replace(/^~/, "");
+  const callsign = String(ac.flight || "").trim().toUpperCase();
+  // Flying Bulls laufen über die eigene Erkennung, nicht doppelt melden
+  if (FLYING_BULLS_REGISTRATIONS.has(reg) || FLYING_BULLS_BY_COMPACT.has(callsign)) return null;
+  const watch = CLASSIC_WATCH_BY_HEX.get(hex) || CLASSIC_WATCH_BY_REG.get(reg) || CLASSIC_WATCH_BY_COMPACT.get(callsign) || null;
+  const type = String(ac.t || "").trim().toUpperCase();
+  const classic = CLASSIC_TYPES[type] || null;
+  if (!watch && !classic) return null;
+  const key = watch ? watch.reg : reg || hex;
+  if (!key) return null;
+  return {
+    key, reg: watch ? watch.reg : reg || null, hex: hex || null, type, callsign: callsign || null,
+    name: watch ? watch.name : classic[0], cat: watch ? "watch" : classic[1], note: watch ? watch.note : null,
+  };
+}
+
+async function checkForClassics(env, aircraft) {
+  const now = Date.now();
+  const state = (await env.RUDI_KV.get("classics:state", "json")) || {};
+  let changed = false;
+  const seenKeys = new Set();
+  const notifications = [];
+
+  for (const ac of aircraft) {
+    const m = classicMatch(ac);
+    if (!m) continue;
+    const lat = Number(ac.lat), lon = Number(ac.lon);
+    if (!Number.isFinite(lat) || !Number.isFinite(lon)) continue;
+    const distKm = haversineKm(GRASSAU_CENTER.lat, GRASSAU_CENTER.lon, lat, lon);
+    // Beobachtungsliste: ganze Region; Typ-Treffer: nur im Umkreis
+    if (m.cat !== "watch" && distKm > CLASSIC_RADIUS_KM) continue;
+    const altFt = ac.alt_baro === "ground" ? 0 : Number(ac.alt_baro ?? ac.alt_geom);
+    const airborne = Number.isFinite(altFt) && altFt > 0;
+    if (!airborne) continue;
+    seenKeys.add(m.key);
+    const altM = Math.round(altFt * 0.3048);
+    const pos = { lat, lon, altM, distKm: Math.round(distKm), t: now };
+    const entry = state[m.key];
+
+    if (!entry || !entry.airborne) {
+      // Start (bzw. erstes Entdecken): Ort aus der Spur, wenn das Kontingent
+      // es erlaubt und eine Meldung ansteht, sonst aus der aktuellen Position.
+      const isNew = !entry;
+      const notify = isNew || m.cat !== "oldtimer";
+      let first = { lat, lon, altM, onGround: false };
+      if (notify && m.cat !== "oldtimer" && env.ADSB_LOL_KEY && m.hex && /^[0-9a-f]{6}$/.test(m.hex) &&
+          !(await adsbLolBackoffActive(env)) && (await adsbLolCount()) < ADSB_LOL_CRON_BUDGET) {
+        try {
+          const track = await fetchAdsbLolTrack(env, m.hex, false);
+          const p0 = track.found ? track.path[0] : null;
+          if (p0) first = { lat: p0.lat, lon: p0.lon, altM: p0.altM, onGround: p0.onGround };
+        } catch (error) {
+          logEvent("classics_track_failed", { key: m.key, error: errorMessage(error) });
+        }
+      }
+      const originInfo = describeFlightPoint(first.lat, first.lon, first.altM, first.onGround);
+      const origin = originInfo ? (originInfo.at ? originInfo.text : `erstmals erfasst ${originInfo.text}`) : null;
+      state[m.key] = {
+        ...(entry || { firstSeen: now, sightings: 0 }),
+        key: m.key, reg: m.reg, hex: m.hex, type: m.type, callsign: m.callsign, name: m.name, cat: m.cat, note: m.note,
+        airborne: true, takeoffAt: now, lastSeen: now, savedAt: now, missingSinceMs: null,
+        sightings: (entry?.sightings || 0) + 1, origin, destination: null, pos,
+      };
+      changed = true;
+      if (notify) notifications.push({ m, isNew, origin, distKm: pos.distKm });
+    } else {
+      state[m.key] = { ...entry, lastSeen: now, missingSinceMs: null, pos, callsign: m.callsign || entry.callsign, name: m.name, cat: m.cat, note: m.note };
+      if (now - (entry.savedAt || 0) >= CLASSIC_SAVE_EVERY_MS) { state[m.key].savedAt = now; changed = true; }
+    }
+  }
+
+  // Landung: wie bei den Flying Bulls erst nach 15 Minuten ohne Signal
+  for (const [key, entry] of Object.entries(state)) {
+    if (!entry.airborne || seenKeys.has(key)) continue;
+    if (!entry.missingSinceMs) { state[key] = { ...entry, missingSinceMs: now }; changed = true; continue; }
+    if (now - entry.missingSinceMs >= FLYING_BULLS_LANDED_GRACE_MS) {
+      const p = entry.pos || {};
+      const landingInfo = describeFlightPoint(p.lat, p.lon, p.altM, false, 6);
+      state[key] = { ...entry, airborne: false, landedAt: entry.lastSeen, missingSinceMs: null,
+        destination: landingInfo ? (landingInfo.at ? landingInfo.text : `zuletzt ${landingInfo.text}`) : null };
+      changed = true;
+    }
+  }
+
+  if (changed) await env.RUDI_KV.put("classics:state", JSON.stringify(state));
+
+  for (const { m, isNew, origin, distKm } of notifications) {
+    const id = [m.reg, m.callsign && m.callsign !== (m.reg || "").replace(/-/g, "") ? m.callsign : null].filter(Boolean).join(", ") || m.hex;
+    const title = m.cat === "watch" ? "Beobachtete Maschine in der Luft ✈️"
+      : m.cat === "warbird" ? "Warbird in der Luft ✈️" : "Oldtimer entdeckt 🔎";
+    const lead = m.cat === "oldtimer"
+      ? `${m.name} (${id}) zum ersten Mal erfasst, ${distKm} km von Grassau.`
+      : `${m.name} (${id}) ist in der Luft, ${distKm} km von Grassau.${isNew ? " Zum ersten Mal erfasst." : ""}`;
+    try {
+      await sendTelegram(env, {
+        title,
+        body: [lead, origin ? `${origin.charAt(0).toUpperCase()}${origin.slice(1)}.` : null,
+          "Liste: https://hmmrmnn.github.io/r.u.d.i./desktop.html#flyingbulls", "(Daten: adsb.lol, ODbL)"].filter(Boolean).join(" "),
+      });
+      logEvent("classics_notified", { key: m.key, cat: m.cat, isNew });
+    } catch (error) {
+      logEvent("classics_notify_failed", { key: m.key, error: errorMessage(error) });
+    }
+  }
+}
+
+async function handleClassics(request, env) {
+  requireKv(env);
+  const state = (await env.RUDI_KV.get("classics:state", "json")) || {};
+  const entries = Object.values(state).sort((a, b) => (b.lastSeen || 0) - (a.lastSeen || 0));
+  return jsonResponse({
+    radiusKm: CLASSIC_RADIUS_KM,
+    watch: CLASSIC_WATCH.map(({ reg, name, note, source }) => ({ reg, name, note, source, seen: Boolean(state[reg]) })),
+    entries,
+    ...ADSB_LOL_ATTRIBUTION,
+  }, 200, request);
+}
+
 async function checkForInterestingFlight(env) {
   requireKv(env);
 
@@ -2773,6 +2908,14 @@ async function checkForInterestingFlight(env) {
   // Nutzt dieselben, schon abgerufenen Flugzeugdaten -- kein separater
   // Abruf/keine zusätzliche Last nötig.
   await checkForFlyingBulls(env, aircraft);
+
+  // Klassiker-Radar (alte Flugzeuge rund um Grassau), eigener try/catch:
+  // ein Fehler hier darf den Flugzeug-Alarm nicht verhindern.
+  try {
+    await checkForClassics(env, aircraft);
+  } catch (error) {
+    logEvent("classics_check_failed", { error: errorMessage(error) });
+  }
 
   let closestMatch = null;
 
