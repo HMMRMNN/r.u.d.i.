@@ -2763,8 +2763,9 @@ const CLASSIC_ZONE_KM = 100;
 // Verlassen erst jenseits von 110 km: wer am Rand entlangfliegt, löst nicht
 // bei jedem Pendeln über die 100-km-Linie eine neue Meldung aus.
 const CLASSIC_ZONE_EXIT_KM = 110;
-// Derselbe Flug (gleiche Etappe laut adsb.lol-Spur) frühestens nach 60
-// Minuten erneut melden, z. B. nach einer Empfangslücke im Tal.
+// Derselbe Flug (gleiche Etappe laut adsb.lol-Spur): nach einem Abstecher
+// über die 110-km-Linie frühestens nach 60 Minuten erneut melden, nach einer
+// Empfangslücke im Tal gar nicht.
 const CLASSIC_RENOTIFY_MS = 60 * 60 * 1000;
 const CLASSIC_SAVE_EVERY_MS = 10 * 60 * 1000;
 const CLASSIC_LOOKAHEAD_MIN = 60;
