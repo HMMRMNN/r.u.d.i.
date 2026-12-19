@@ -2304,6 +2304,9 @@ const FLYING_BULLS_REGISTRATIONS = new Set([
   "N6123C", "OE-EFB", "F-AZSB", "OE-EMM", "OE-ERB", "OE-FSE", "OE-EMD",
   "OE-FAS", "OE-FRB", "OE-FDM", "D-ICDM", "OE-XTV", "N11FX", "OE-XDM",
   "OE-XSY", "D-HSDM", "D-HTDM", "D-HUDM", "OE-XFB", "N69KL",
+  // Neu (Flotten-Seite flyingbulls.at, Stand 19.12.2026): Aérospatiale
+  // SA.316B Alouette III, Baujahr 1966, ex Bundesheer
+  "OE-XKF",
 ]);
 
 // Flugzeugnamen aus den Kommentaren von FLYING_BULLS_PHOTOS -- für die
@@ -2335,6 +2338,7 @@ const FLYING_BULLS_NAMES = {
   "OE-FDM": "Alpha Jet A",
   "D-ICDM": "Alpha Jet A",
   "OE-XTV": "Airbus Helicopters AS350 B3+ Écureuil",
+  "OE-XKF": "Aérospatiale SA.316B Alouette III",
   "N11FX": "Bell 209/TAH-1F Cobra",
   "OE-XDM": "Bell 47G-3B-1",
   "OE-XSY": "Bristol 171 Sycamore Mk.52",
@@ -2346,7 +2350,12 @@ const FLYING_BULLS_NAMES = {
 };
 
 // Registrierung ohne Bindestrich -> Registrierung (Rufzeichen wie "OEEFB")
-const FLYING_BULLS_BY_COMPACT = new Map([...FLYING_BULLS_REGISTRATIONS].map((r) => [r.replace(/-/g, ""), r]));
+const FLYING_BULLS_BY_COMPACT = new Map([
+  ...[...FLYING_BULLS_REGISTRATIONS].map((r) => [r.replace(/-/g, ""), r]),
+  // Weitere Rufzeichen: Die Alouette III trägt am Rumpf noch die Bundesheer-
+  // Kennung 3E-KC (Foto auf flyingbulls.at) und funkt womöglich damit.
+  ["3EKC", "OE-XKF"],
+]);
 
 // Kuratierte Foto-Zuordnung (auf Nutzerwunsch: "da es sich um einen sehr
 // kleinen Kreis an Flugzeugen handelt, könntest du die Fotos jetzt schon
@@ -2400,6 +2409,7 @@ const FLYING_BULLS_PHOTOS = {
   "OE-FDM": "https://upload.wikimedia.org/wikipedia/commons/8/80/Dornier_Alpha_Jet_%28cn_90%2C_OE-FAS%29_2018-07-08_Andre_Gerwing_Collection_ID_006895.jpg", // Alpha Jet A -- keine Seite auf flyingbulls.at, Wikimedia-Fallback (Foto des Flottenkollegen OE-FAS)
   "D-ICDM": "https://upload.wikimedia.org/wikipedia/commons/0/08/Dornier_Alpha_Jet_%28cn_130%2C_OE-FRB%29_2018-04-28_Andre_Gerwing_Collection_ID_006906.jpg", // Alpha Jet A -- keine Seite auf flyingbulls.at, Wikimedia-Fallback (Foto des Flottenkollegen OE-FRB)
   "OE-XTV": "https://www.flyingbulls.at/static_processed/0156353bacce31891ca4ce0c3b61a430/00_header_as_350_b3_ecureuil_the_flying_bulls.jpg", // Airbus Helicopters AS350 B3+ Écureuil
+  "OE-XKF": "https://www.flyingbulls.at/static_processed/0320eb57282ae4d0f8bddc3f98ef63f9/zm_tfb_alhouette_iii_091226-2.jpg", // Aérospatiale SA.316B Alouette III (Foto © Zajcmaster, flyingbulls.at)
   "N11FX": "https://www.flyingbulls.at/static_processed/149804d1542893c8dc07a34ff9a417a8/00_header_bell_cobra_209ah-1f_the_flying_bulls.jpg", // Bell 209/TAH-1F Cobra
   "OE-XDM": "https://www.flyingbulls.at/static_processed/bce2ef010783ed915acbb098bb209898/00_header_bell_47_g-3b-1_soloy_the_flying_bulls.jpg", // Bell 47G-3B-1
   "OE-XSY": "https://www.flyingbulls.at/static_processed/b4001ddcb9685a9b6d7c5f6d3243b223/00_header_bristol_171_sycamore_the_flying_bulls.jpg", // Bristol 171 Sycamore Mk.52
