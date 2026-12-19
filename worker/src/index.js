@@ -1,5 +1,6 @@
 import { AIRFIELDS } from "./airfields.js";
 import { CLASSIC_TYPES, CLASSIC_WATCH } from "./classics.js";
+import { CLASSIC_KNOWN } from "./classics-known.js";
 /**
  * R.U.D.I. Worker Platform
  *
@@ -2713,8 +2714,9 @@ async function checkForFlyingBulls(env, aircraft) {
   }
 }
 
-// Region für Flying Bulls und Flugzeug-Alarm: 250 NM (463 km) um
-// Salzburg-Grassau, deckt mehr ab als die bisherige aviradar-Liste.
+// Region für Flying Bulls, Flugzeug-Alarm und Klassiker-Radar: 250 NM
+// (463 km) um Salzburg-Grassau, deckt mehr ab als die bisherige
+// aviradar-Liste. Der Klassiker-Radar braucht davon nur 110 km um Grassau.
 const ADSB_LOL_REGION = { lat: 47.8, lon: 12.9, radiusNm: 250 };
 // Nur tagsüber (Berliner Zeit), nachts fliegen die Flying Bulls nicht --
 // spart Kontingent (etwa 450 statt 720 Abfragen am Tag).
@@ -2747,24 +2749,44 @@ async function fetchAdsbLolRegion(env) {
 }
 
 // ---- Klassiker-Radar ------------------------------------------------------
-// Siehe classics.js. Zustand in KV "classics:state" ({ Kennung: Eintrag }),
-// geschrieben nur bei Ereignissen (neu entdeckt, Start, Landung) und während
-// eines Flugs höchstens alle 10 Minuten -- schont das KV-Schreibkontingent.
-const CLASSIC_RADIUS_KM = 150;
+// Siehe classics.js. Auf Nutzerwunsch (19.12.2026) zählt nur der Umkreis von
+// 100 km um Grassau -- egal, ob man gerade zu Hause, in den Bergen oder in
+// München ist. Gemeldet wird
+//  - jeder Start im Umkreis, egal wohin, und
+//  - jeder Einflug in den Umkreis, mit Kurs und nächster Annäherung an
+//    Grassau als Vorlauf.
+// Starts und Flüge weiter weg bleiben still. Zustand in KV "classics:state"
+// ({ Kennung: Eintrag }), geschrieben bei Ereignissen (Start/Einflug,
+// Landung, Umkreis verlassen) und während eines Flugs im Umkreis höchstens
+// alle 10 Minuten -- schont das KV-Schreibkontingent.
+const CLASSIC_ZONE_KM = 100;
+// Verlassen erst jenseits von 110 km: wer am Rand entlangfliegt, löst nicht
+// bei jedem Pendeln über die 100-km-Linie eine neue Meldung aus.
+const CLASSIC_ZONE_EXIT_KM = 110;
+// Derselbe Flug (gleiche Etappe laut adsb.lol-Spur): nach einem Abstecher
+// über die 110-km-Linie frühestens nach 60 Minuten erneut melden, nach einer
+// Empfangslücke im Tal gar nicht.
+const CLASSIC_RENOTIFY_MS = 60 * 60 * 1000;
 const CLASSIC_SAVE_EVERY_MS = 10 * 60 * 1000;
+const CLASSIC_LOOKAHEAD_MIN = 60;
 const CLASSIC_WATCH_BY_REG = new Map(CLASSIC_WATCH.map((w) => [w.reg, w]));
 const CLASSIC_WATCH_BY_HEX = new Map(CLASSIC_WATCH.filter((w) => w.hex).map((w) => [w.hex, w]));
 const CLASSIC_WATCH_BY_COMPACT = new Map(CLASSIC_WATCH.map((w) => [w.reg.replace(/-/g, ""), w]));
 
+// Bekannte Klassiker aus der Datenbank (classics-known.js), per Hexcode
+const CLASSIC_KNOWN_BY_HEX = new Map(CLASSIC_KNOWN.map(([reg, hex, type]) => [hex, { reg, type }]));
+
 function classicMatch(ac) {
-  const reg = String(ac.r || "").trim().toUpperCase();
   const hex = String(ac.hex || "").trim().toLowerCase().replace(/^~/, "");
+  const known = CLASSIC_KNOWN_BY_HEX.get(hex) || null;
+  const reg = String(ac.r || "").trim().toUpperCase() || known?.reg || "";
   const callsign = String(ac.flight || "").trim().toUpperCase();
   // Flying Bulls laufen über die eigene Erkennung, nicht doppelt melden
   if (FLYING_BULLS_REGISTRATIONS.has(reg) || FLYING_BULLS_BY_COMPACT.has(callsign)) return null;
   const watch = CLASSIC_WATCH_BY_HEX.get(hex) || CLASSIC_WATCH_BY_REG.get(reg) || CLASSIC_WATCH_BY_COMPACT.get(callsign) || null;
-  const type = String(ac.t || "").trim().toUpperCase();
-  const classic = CLASSIC_TYPES[type] || null;
+  // Typ aus den Live-Daten, sonst aus der Datenbank (falls "t" fehlt)
+  const type = (String(ac.t || "").trim().toUpperCase() || known?.type || "");
+  const classic = CLASSIC_TYPES[type] || (known ? CLASSIC_TYPES[known.type] : null) || null;
   if (!watch && !classic) return null;
   const key = watch ? watch.reg : reg || hex;
   if (!key) return null;
@@ -2774,10 +2796,63 @@ function classicMatch(ac) {
   };
 }
 
-async function checkForClassics(env, aircraft) {
+const berlinHM = (ms) => new Date(ms).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" });
+
+// Nächste Annäherung an Grassau, wenn die Maschine Kurs und Tempo hält:
+// gemessene Spur (track) und Geschwindigkeit über Grund, 60 Minuten
+// vorausgerechnet.
+function classicApproach(lat, lon, trackDeg, gsKt) {
+  if (!Number.isFinite(trackDeg) || !Number.isFinite(gsKt) || gsKt < 20) return null;
+  const nowKm = haversineKm(GRASSAU_CENTER.lat, GRASSAU_CENTER.lon, lat, lon);
+  let best = { km: nowKm, min: 0, lat, lon };
+  for (let min = 1; min <= CLASSIC_LOOKAHEAD_MIN; min++) {
+    const p = projectPosition(lat, lon, trackDeg, gsKt, min);
+    const km = haversineKm(GRASSAU_CENTER.lat, GRASSAU_CENTER.lon, p.lat, p.lon);
+    if (km < best.km) best = { km, min, lat: p.lat, lon: p.lon };
+  }
+  return {
+    receding: best.min === 0,
+    approaching: best.min > 0 && best.km < nowKm - 3,
+    cpaKm: Math.round(best.km),
+    cpaMin: best.min,
+    cpaDir: airfieldCompass(GRASSAU_CENTER.lat, GRASSAU_CENTER.lon, best.lat, best.lon),
+    course: COMPASS_DE[Math.round((((trackDeg % 360) + 360) % 360) / 45) % 8],
+  };
+}
+
+function classicApproachText(a) {
+  if (!a) return null;
+  if (a.receding) return `Kurs ${a.course}, entfernt sich von Grassau`;
+  if (!a.approaching) return `Kurs ${a.course}, bleibt etwa ${a.cpaKm} km von Grassau entfernt`;
+  if (a.cpaKm <= 5) return `Kurs ${a.course} direkt auf Grassau zu, in ca. ${a.cpaMin} min über Grassau`;
+  return `Kurs ${a.course} Richtung Grassau: am nächsten in ca. ${a.cpaMin} min, ${a.cpaKm} km ${a.cpaDir} von Grassau`;
+}
+
+// Woher kommt die Maschine? kind: "start" (Start im Umkreis), "entry"
+// (von außen eingeflogen) oder "seen" (im Umkreis aufgetaucht, Start
+// unbekannt). info: erster Punkt der Spur bzw. Startplatz, sonst null.
+function classicOriginText(kind, info, timeMs, dir) {
+  const time = berlinHM(timeMs);
+  if (kind === "start") return info?.at ? `Start ${time} in ${info.text}` : `Start ${time}${info ? `, ${info.text}` : ""}`;
+  const where = info ? (info.at ? `gestartet ${time} in ${info.text}` : `erstmals erfasst ${time} ${info.text}`) : null;
+  if (kind === "entry") return `von ${dir} eingeflogen${where ? `, ${where}` : ""}`;
+  return `im Umkreis aufgetaucht${info ? ` ${time}, ${info.text}` : ""}`;
+}
+
+async function checkForClassics(env, aircraft, source = null) {
   const now = Date.now();
+  // Diagnose (gemessen statt vermutet): welche Quelle der Hintergrundlauf
+  // nutzt und wie viele Flugzeuge sie liefert -- höchstens alle 30 Minuten
+  // oder bei Quellenwechsel geschrieben.
+  if (source) {
+    const meta = await env.RUDI_KV.get("classics:meta", "json");
+    if (!meta || meta.source !== source || now - (meta.at || 0) >= 30 * 60 * 1000) {
+      await env.RUDI_KV.put("classics:meta", JSON.stringify({ source, aircraft: aircraft.length, at: now }));
+    }
+  }
   const state = (await env.RUDI_KV.get("classics:state", "json")) || {};
-  let changed = false;
+  let mustSave = false; // Ereignis: sofort schreiben
+  let dirty = false; // nur neue Positionen: höchstens alle 10 Minuten
   const seenKeys = new Set();
   const notifications = [];
 
@@ -2787,79 +2862,131 @@ async function checkForClassics(env, aircraft) {
     const lat = Number(ac.lat), lon = Number(ac.lon);
     if (!Number.isFinite(lat) || !Number.isFinite(lon)) continue;
     const distKm = haversineKm(GRASSAU_CENTER.lat, GRASSAU_CENTER.lon, lat, lon);
-    // Beobachtungsliste: ganze Region; Typ-Treffer: nur im Umkreis
-    if (m.cat !== "watch" && distKm > CLASSIC_RADIUS_KM) continue;
+    const dir = airfieldCompass(GRASSAU_CENTER.lat, GRASSAU_CENTER.lon, lat, lon);
+    const entry = state[m.key];
+    if (distKm > CLASSIC_ZONE_EXIT_KM) {
+      // Umkreis verlassen: laufenden Besuch beenden, sonst nichts merken
+      if (entry?.active) {
+        state[m.key] = { ...entry, active: false, missingSinceMs: null, end: { at: now, reason: "left", text: `Umkreis Richtung ${dir} verlassen` } };
+        mustSave = true;
+      }
+      continue;
+    }
     const altFt = ac.alt_baro === "ground" ? 0 : Number(ac.alt_baro ?? ac.alt_geom);
-    const airborne = Number.isFinite(altFt) && altFt > 0;
-    if (!airborne) continue;
+    if (!(Number.isFinite(altFt) && altFt > 0)) continue; // am Boden: Landung über die Fehlzeit unten
+    // Zwischen 100 und 110 km nur weiterverfolgen, nicht neu aufnehmen
+    if (!entry?.active && distKm > CLASSIC_ZONE_KM) continue;
     seenKeys.add(m.key);
     const altM = Math.round(altFt * 0.3048);
-    const pos = { lat, lon, altM, distKm: Math.round(distKm), t: now };
-    const entry = state[m.key];
+    const gsKt = Number(ac.gs), trackDeg = Number(ac.track);
+    const pos = {
+      lat, lon, altM, distKm: Math.round(distKm), dir,
+      gsKmh: Number.isFinite(gsKt) ? Math.round(gsKt * 1.852) : null,
+      track: Number.isFinite(trackDeg) ? Math.round(trackDeg) : null, t: now,
+    };
+    const closest = entry?.closestKm == null || pos.distKm < entry.closestKm ? { closestKm: pos.distKm, closestAt: now } : {};
+    const base = { key: m.key, reg: m.reg, hex: m.hex, type: m.type, callsign: m.callsign || entry?.callsign || null, name: m.name, cat: m.cat, note: m.note };
 
-    if (!entry || !entry.airborne) {
-      // Start (bzw. erstes Entdecken): Ort aus der Spur, wenn das Kontingent
-      // es erlaubt und eine Meldung ansteht, sonst aus der aktuellen Position.
-      const isNew = !entry;
-      const notify = isNew || m.cat !== "oldtimer";
-      let first = { lat, lon, altM, onGround: false };
-      if (notify && m.cat !== "oldtimer" && env.ADSB_LOL_KEY && m.hex && /^[0-9a-f]{6}$/.test(m.hex) &&
-          !(await adsbLolBackoffActive(env)) && (await adsbLolCount()) < ADSB_LOL_CRON_BUDGET) {
-        try {
-          const track = await fetchAdsbLolTrack(env, m.hex, false);
-          const p0 = track.found ? track.path[0] : null;
-          if (p0) first = { lat: p0.lat, lon: p0.lon, altM: p0.altM, onGround: p0.onGround };
-        } catch (error) {
-          logEvent("classics_track_failed", { key: m.key, error: errorMessage(error) });
-        }
-      }
-      const originInfo = describeFlightPoint(first.lat, first.lon, first.altM, first.onGround);
-      const origin = originInfo ? (originInfo.at ? originInfo.text : `erstmals erfasst ${originInfo.text}`) : null;
-      state[m.key] = {
-        ...(entry || { firstSeen: now, sightings: 0 }),
-        key: m.key, reg: m.reg, hex: m.hex, type: m.type, callsign: m.callsign, name: m.name, cat: m.cat, note: m.note,
-        airborne: true, takeoffAt: now, lastSeen: now, savedAt: now, missingSinceMs: null,
-        sightings: (entry?.sightings || 0) + 1, origin, destination: null, pos,
-      };
-      changed = true;
-      if (notify) notifications.push({ m, isNew, origin, distKm: pos.distKm });
-    } else {
-      state[m.key] = { ...entry, lastSeen: now, missingSinceMs: null, pos, callsign: m.callsign || entry.callsign, name: m.name, cat: m.cat, note: m.note };
-      if (now - (entry.savedAt || 0) >= CLASSIC_SAVE_EVERY_MS) { state[m.key].savedAt = now; changed = true; }
+    if (entry?.active) {
+      state[m.key] = { ...entry, ...base, ...closest, lastSeen: now, missingSinceMs: null, pos, minKm: Math.min(entry.minKm ?? pos.distKm, pos.distKm) };
+      dirty = true;
+      continue;
     }
+
+    // Neu im Umkreis: Start oder Einflug? Die adsb.lol-Spur des laufenden
+    // Flugs zeigt, wo er begann (gemessen) -- wenn das Kontingent reicht.
+    let p0 = null;
+    if (env.ADSB_LOL_KEY && m.hex && /^[0-9a-f]{6}$/.test(m.hex) &&
+        !(await adsbLolBackoffActive(env)) && (await adsbLolCount()) < ADSB_LOL_CRON_BUDGET) {
+      try {
+        const track = await fetchAdsbLolTrack(env, m.hex, false);
+        if (track.found) p0 = track.path[0];
+      } catch (error) {
+        logEvent("classics_track_failed", { key: m.key, error: errorMessage(error) });
+      }
+    }
+    let kind, info, startedAt, legStart = null;
+    if (p0) {
+      // Spur: begann sie außerhalb, ist er eingeflogen; innen am Boden
+      // oder tief am Platz ist es ein Start, sonst "aufgetaucht"
+      legStart = p0.t;
+      startedAt = p0.t * 1000;
+      info = describeFlightPoint(p0.lat, p0.lon, p0.altM, p0.onGround);
+      const inside = haversineKm(GRASSAU_CENTER.lat, GRASSAU_CENTER.lon, p0.lat, p0.lon) <= CLASSIC_ZONE_KM;
+      kind = !inside ? "entry" : p0.onGround || info?.at ? "start" : "seen";
+    } else {
+      // Ohne Spur: tief am Flugplatz = Start, am Rand = Einflug
+      startedAt = now;
+      const here = describeFlightPoint(lat, lon, altM, false);
+      kind = here?.at ? "start" : distKm >= CLASSIC_ZONE_KM - 15 ? "entry" : "seen";
+      info = kind === "start" ? here : null;
+    }
+    // Nicht doppelt melden: dieselbe Etappe nach einer Empfangslücke nie,
+    // nach einem Abstecher über die 110-km-Linie erst nach 60 Minuten;
+    // ohne Spur (Kontingent) gilt nur die 60-Minuten-Sperre.
+    const recent = entry?.notifiedAt && now - entry.notifiedAt < CLASSIC_RENOTIFY_MS;
+    const sameLeg = Boolean(legStart && entry?.notifiedLeg === legStart);
+    const notify = sameLeg ? entry?.end?.reason === "left" && !recent : !(recent && !legStart);
+    const origin = classicOriginText(kind, info, startedAt, dir);
+    state[m.key] = {
+      ...(entry || { firstSeen: now }),
+      ...base, ...closest,
+      active: true, lastSeen: now, missingSinceMs: null, pos, end: null,
+      ...(notify
+        ? { visits: (entry?.visits || 0) + 1, kind, origin, startedAt, legStart, since: now, minKm: pos.distKm, notifiedAt: now, notifiedLeg: legStart }
+        : { minKm: Math.min(entry?.minKm ?? pos.distKm, pos.distKm) }),
+    };
+    mustSave = true;
+    if (notify) notifications.push({ m, kind, origin, pos, approach: classicApproach(lat, lon, trackDeg, gsKt) });
   }
 
   // Landung: wie bei den Flying Bulls erst nach 15 Minuten ohne Signal
   for (const [key, entry] of Object.entries(state)) {
-    if (!entry.airborne || seenKeys.has(key)) continue;
-    if (!entry.missingSinceMs) { state[key] = { ...entry, missingSinceMs: now }; changed = true; continue; }
+    if (!entry.active || seenKeys.has(key)) continue;
+    if (!entry.missingSinceMs) { state[key] = { ...entry, missingSinceMs: now }; mustSave = true; continue; }
     if (now - entry.missingSinceMs >= FLYING_BULLS_LANDED_GRACE_MS) {
       const p = entry.pos || {};
-      const landingInfo = describeFlightPoint(p.lat, p.lon, p.altM, false, 6);
-      state[key] = { ...entry, airborne: false, landedAt: entry.lastSeen, missingSinceMs: null,
-        destination: landingInfo ? (landingInfo.at ? landingInfo.text : `zuletzt ${landingInfo.text}`) : null };
-      changed = true;
+      const info = describeFlightPoint(p.lat, p.lon, p.altM, false, 6);
+      state[key] = {
+        ...entry, active: false, missingSinceMs: null,
+        end: { at: entry.lastSeen, reason: "lost", text: info ? (info.at ? `gelandet in ${info.text}` : `zuletzt ${info.text}`) : "Signal verloren" },
+      };
+      mustSave = true;
     }
   }
 
-  if (changed) await env.RUDI_KV.put("classics:state", JSON.stringify(state));
+  const lastSave = Math.max(0, ...Object.values(state).map((e) => e.savedAt || 0));
+  if (mustSave || (dirty && now - lastSave >= CLASSIC_SAVE_EVERY_MS)) {
+    for (const e of Object.values(state)) e.savedAt = now;
+    await env.RUDI_KV.put("classics:state", JSON.stringify(state));
+  }
 
-  for (const { m, isNew, origin, distKm } of notifications) {
+  // Meldungen: einzeln, ab zwei im selben Lauf als eine Sammelmeldung
+  const md = (text) => String(text).replace(/([_*`[])/g, "\\$1");
+  const LINK = "Live: https://hmmrmnn.github.io/r.u.d.i./desktop.html#flightradar";
+  const ATTR = "(Daten: adsb.lol, ODbL)";
+  const describe = ({ m, origin, pos, approach }) => {
     const id = [m.reg, m.callsign && m.callsign !== (m.reg || "").replace(/-/g, "") ? m.callsign : null].filter(Boolean).join(", ") || m.hex;
-    const title = m.cat === "watch" ? "Beobachtete Maschine in der Luft ✈️"
-      : m.cat === "warbird" ? "Warbird in der Luft ✈️" : "Oldtimer entdeckt 🔎";
-    const lead = m.cat === "oldtimer"
-      ? `${m.name} (${id}) zum ersten Mal erfasst, ${distKm} km von Grassau.`
-      : `${m.name} (${id}) ist in der Luft, ${distKm} km von Grassau.${isNew ? " Zum ersten Mal erfasst." : ""}`;
+    const nowText = `Jetzt ${pos.distKm} km ${pos.dir} von Grassau, ${pos.altM.toLocaleString("de-DE")} m${pos.gsKmh ? `, ${pos.gsKmh} km/h` : ""}`;
+    return md(`${m.name} (${id}): ${origin}. ${nowText}.${approach ? ` ${classicApproachText(approach)}.` : ""}`);
+  };
+  const catTitle = { watch: "Beobachtete Maschine", warbird: "Warbird", oldtimer: "Oldtimer" };
+  const titleFor = ({ m, kind, approach }) => {
+    const who = catTitle[m.cat] || "Klassiker";
+    const toward = approach?.approaching && approach.cpaKm <= 15 ? ", Kurs auf Grassau" : "";
+    if (kind === "start") return `${who} gestartet${toward} ✈️`;
+    if (kind === "entry") return `${who} fliegt in den 100-km-Umkreis ein${toward} ✈️`;
+    return `${who} im 100-km-Umkreis${toward} ✈️`;
+  };
+  const messages = notifications.length >= 2
+    ? [{ title: `${notifications.length} Klassiker im 100-km-Umkreis ✈️`, body: [...notifications.map((n) => `• ${describe(n)}`), `${LINK} ${ATTR}`].join("\n") }]
+    : notifications.map((n) => ({ title: titleFor(n), body: `${describe(n)}\n${LINK} ${ATTR}` }));
+  for (const msg of messages) {
     try {
-      await sendTelegram(env, {
-        title,
-        body: [lead, origin ? `${origin.charAt(0).toUpperCase()}${origin.slice(1)}.` : null,
-          "Liste: https://hmmrmnn.github.io/r.u.d.i./desktop.html#flyingbulls", "(Daten: adsb.lol, ODbL)"].filter(Boolean).join(" "),
-      });
-      logEvent("classics_notified", { key: m.key, cat: m.cat, isNew });
+      await sendTelegram(env, msg);
+      logEvent("classics_notified", { count: notifications.length });
     } catch (error) {
-      logEvent("classics_notify_failed", { key: m.key, error: errorMessage(error) });
+      logEvent("classics_notify_failed", { error: errorMessage(error) });
     }
   }
 }
@@ -2867,10 +2994,20 @@ async function checkForClassics(env, aircraft) {
 async function handleClassics(request, env) {
   requireKv(env);
   const state = (await env.RUDI_KV.get("classics:state", "json")) || {};
-  const entries = Object.values(state).sort((a, b) => (b.lastSeen || 0) - (a.lastSeen || 0));
+  const meta = await env.RUDI_KV.get("classics:meta", "json");
+  // Nur Maschinen, die im 100-km-Umkreis waren (Einträge aus dem früheren
+  // 150-km-Radar weiter draußen fallen weg)
+  const entries = Object.values(state)
+    .filter((e) => e.visits || e.active || (e.pos?.distKm ?? Infinity) <= CLASSIC_ZONE_KM)
+    .sort((a, b) => (b.lastSeen || 0) - (a.lastSeen || 0));
+  const seen = new Set(entries.flatMap((e) => [e.reg, e.key].filter(Boolean)));
   return jsonResponse({
-    radiusKm: CLASSIC_RADIUS_KM,
-    watch: CLASSIC_WATCH.map(({ reg, name, note, source }) => ({ reg, name, note, source, seen: Boolean(state[reg]) })),
+    zoneKm: CLASSIC_ZONE_KM,
+    lastRun: meta,
+    watch: CLASSIC_WATCH.map(({ reg, name, note, source }) => ({ reg, name, note, source, seen: seen.has(reg) })),
+    // Bekannte Klassiker aus der Datenbank, die noch nicht im Umkreis waren
+    known: CLASSIC_KNOWN.filter(([reg]) => !seen.has(reg)).map(([reg, hex, type]) => ({ reg, hex, type, name: CLASSIC_TYPES[type]?.[0] || type, cat: CLASSIC_TYPES[type]?.[1] || "oldtimer" })),
+    knownTotal: CLASSIC_KNOWN.length,
     entries,
     ...ADSB_LOL_ATTRIBUTION,
   }, 200, request);
@@ -2892,6 +3029,7 @@ async function checkForInterestingFlight(env) {
     logEvent("flightalert_adsblol_failed", { error: errorMessage(error) });
     return null;
   });
+  const source = aircraft ? "adsb.lol" : "aviradar";
   if (!aircraft) {
     try {
       const response = await env.AVIRADAR_API_BINDING.fetch(
@@ -2912,7 +3050,7 @@ async function checkForInterestingFlight(env) {
   // Klassiker-Radar (alte Flugzeuge rund um Grassau), eigener try/catch:
   // ein Fehler hier darf den Flugzeug-Alarm nicht verhindern.
   try {
-    await checkForClassics(env, aircraft);
+    await checkForClassics(env, aircraft, source);
   } catch (error) {
     logEvent("classics_check_failed", { error: errorMessage(error) });
   }

@@ -432,6 +432,10 @@
   .tour-tag { display: inline-block; font-family: var(--mono); font-size: 11px; padding: 1px 8px; border-radius: 999px; background: var(--panel); margin: 2px 4px 2px 0; white-space: nowrap; }
   .tour-tag.warn { background: var(--brick-soft); color: var(--brick); }
   .tour-tag.good { background: var(--forest-soft); color: var(--forest); }
+  .classics-known { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px 24px; margin-top: 10px; }
+  .classics-known div { font-size: 13px; }
+  .classics-known small { font-family: var(--mono); color: var(--ink-soft); }
+  .classics-known p { margin: 2px 0 0; font-family: var(--mono); font-size: 11px; color: var(--ink-soft); line-height: 1.5; }
   .avalanche-badge { display: inline-flex; align-items: center; gap: 10px; padding: 10px 16px; border-radius: .75rem; font-weight: 600; font-size: 22px; }
   .avalanche-badge .lvl-desc { font-size: 13px; font-weight: 500; font-family: "Geist", sans-serif; opacity: 0.85; }
   .avalanche-1 { background: var(--forest-soft); color: var(--forest); }
@@ -704,6 +708,14 @@
     .page table.flight-table { display: block; max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
     .page table.flight-table th, .page table.flight-table td { white-space: nowrap; }
     .page table.flight-table td small { white-space: normal; }
+    /* Klassiker-Liste als Karten statt Tabelle */
+    .page table.flight-table.classics-table { display: block; overflow: visible; }
+    .classics-table thead { display: none; }
+    .classics-table tbody, .classics-table tr { display: block; }
+    .classics-table tr { padding: 10px 0; border-bottom: 1px solid var(--line-soft); }
+    .page table.flight-table.classics-table td { display: inline; border: 0; padding: 0 8px 0 0; white-space: normal; }
+    .page table.flight-table.classics-table td:last-child { display: block; margin-top: 4px; }
+    .classics-table td[data-label]::before { content: attr(data-label) " "; font-family: var(--mono); font-size: 11px; color: var(--ink-soft); }
 
     /* Karten etwas niedriger, Bilder ohne Mindestbreite */
     .live-map-shell { height: 62vh; min-height: 320px; }
@@ -897,7 +909,7 @@
           <div id="fbArchive"><div class="empty-note">Lädt…</div></div>
         </div>
         <div class="panel" style="margin-top:18px;" id="classicsPanel">
-          <p class="panel-label">Klassiker rund um Grassau</p>
+          <p class="panel-label">Klassiker im 100-km-Umkreis</p>
           <div class="empty-note">Lädt…</div>
         </div>
         <p class="footer-note">Flugdaten: <a href="https://adsb.lol" target="_blank" rel="noopener">adsb.lol</a>, bereitgestellt unter der <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">Open Database License (ODbL) 1.0</a>. Das daraus erstellte Flug-Archiv steht ebenfalls unter der ODbL; ältere Flüge zum Teil aus dem OpenSky Network.</p>
@@ -4045,33 +4057,47 @@
       loadClassics();
     }
 
-    // Klassiker-Radar: alte Flugzeuge, die der Worker im Umkreis erfasst hat,
-    // dazu die Beobachtungsliste. Daten: /classics (adsb.lol, ODbL).
+    // Klassiker-Radar: alte Flugzeuge, die im 100-km-Umkreis um Grassau
+    // gestartet oder eingeflogen sind, dazu die Beobachtungsliste und die
+    // bekannten Maschinen aus der Datenbank. Daten: /classics (adsb.lol, ODbL).
     async function loadClassics() {
       const el = document.getElementById("classicsPanel");
       let data;
       try {
         data = await fetchJson(`${RUDI_WORKER}/classics`);
       } catch (e) {
-        el.innerHTML = `<p class="panel-label">Klassiker rund um Grassau</p><div class="empty-note">Gerade nicht verfügbar.</div>`;
+        el.innerHTML = `<p class="panel-label">Klassiker im 100-km-Umkreis</p><div class="empty-note">Gerade nicht verfügbar.</div>`;
         return;
       }
+      const zoneKm = data.zoneKm || 100;
       const catLabel = { watch: "Beobachtet", warbird: "Warbird", oldtimer: "Oldtimer" };
       const when = (ms) => (ms ? new Date(ms).toLocaleString("de-DE", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" }) : "–");
-      const rows = (data.entries || []).map((e) => `<tr>
-          <td><b>${escapeHtml(e.reg || e.hex || "?")}</b>${e.airborne ? ' <span class="tour-tag good">in der Luft</span>' : ""}</td>
+      const rows = (data.entries || []).map((e) => {
+        const live = e.active && e.pos ? ` <span class="tour-tag good">in der Luft · ${e.pos.distKm} km ${escapeHtml(e.pos.dir || "")}</span>` : "";
+        const story = [e.origin, e.end?.text || e.destination].filter(Boolean).join(" → ");
+        return `<tr>
+          <td><b>${escapeHtml(e.reg || e.hex || "?")}</b>${live}</td>
           <td>${escapeHtml(e.name || e.type || "")}</td>
           <td><span class="tour-tag">${catLabel[e.cat] || ""}</span></td>
           <td style="white-space:nowrap">${when(e.lastSeen)}</td>
-          <td class="num-cell">${e.sightings || 1}</td>
-          <td><small>${escapeHtml([e.origin, e.destination].filter(Boolean).join(" → ") || (e.pos ? `${e.pos.distKm} km von Grassau` : ""))}</small></td>
-        </tr>`).join("");
+          <td class="num-cell" data-label="Flüge">${e.visits ?? e.sightings ?? 1}</td>
+          <td class="num-cell" data-label="am nächsten" style="white-space:nowrap">${Number.isFinite(e.closestKm ?? e.pos?.distKm) ? `${e.closestKm ?? e.pos.distKm} km` : "–"}</td>
+          <td><small>${escapeHtml(story)}</small></td>
+        </tr>`;
+      }).join("");
       const unseen = (data.watch || []).filter((w) => !w.seen);
-      el.innerHTML = `<p class="panel-label">Klassiker rund um Grassau · ${(data.entries || []).length} erfasst</p>
-        ${rows ? `<table class="flight-table"><thead><tr><th>Kennung</th><th>Typ</th><th>Art</th><th>zuletzt</th><th style="text-align:right">Flüge</th><th>Start → Landung</th></tr></thead><tbody>${rows}</tbody></table>`
-          : `<div class="empty-note">Noch keine alte Maschine erfasst. Der Worker sucht tagsüber alle 2 Minuten.</div>`}
-        ${unseen.length ? `<p class="pg-note" style="margin-top:10px;">Beobachtet, aber noch nicht gesehen: ${unseen.map((w) => `<span title="${escapeHtml(w.note || "")}">${escapeHtml(w.reg)} (${escapeHtml(w.name)})</span>`).join(" · ")}</p>` : ""}
-        <p class="pg-note" style="margin-top:6px;">Erkennung über den Flugzeugtyp im Umkreis von ${data.radiusKm || 150} km um Grassau. Warbirds und beobachtete Maschinen melden sich bei jedem Start per Telegram, andere Oldtimer nur beim ersten Entdecken. Typen und Kennungen: Flugzeugdatenbank von adsb.lol/tar1090 (Mictronics).</p>`;
+      // Bekannte, noch nicht gesehene Klassiker aus der Datenbank, nach Typ gruppiert
+      const byType = new Map();
+      (data.known || []).forEach((k) => { if (!byType.has(k.name)) byType.set(k.name, { cat: k.cat, regs: [] }); byType.get(k.name).regs.push(k.reg); });
+      const groups = [...byType.entries()].sort((a, b) => (a[1].cat === b[1].cat ? b[1].regs.length - a[1].regs.length : a[1].cat === "warbird" ? -1 : 1));
+      const knownHtml = groups.length ? `<details style="margin-top:10px;"><summary class="pg-note" style="cursor:pointer">Bekannt, noch nicht im Umkreis gesehen: ${(data.known || []).length} von ${data.knownTotal || 0} Maschinen aus der Datenbank (${groups.length} Typen)</summary>
+          <div class="classics-known">${groups.map(([name, g]) => `<div><b>${escapeHtml(name)}</b> <span class="tour-tag">${catLabel[g.cat] || ""}</span> <small>${g.regs.length}</small><p>${g.regs.map(escapeHtml).join(" · ")}</p></div>`).join("")}</div></details>` : "";
+      el.innerHTML = `<p class="panel-label">Klassiker im ${zoneKm}-km-Umkreis · ${(data.entries || []).length} erfasst</p>
+        ${rows ? `<table class="flight-table classics-table"><thead><tr><th>Kennung</th><th>Typ</th><th>Art</th><th>zuletzt</th><th style="text-align:right">Flüge</th><th style="text-align:right;white-space:nowrap">am nächsten</th><th>Verlauf</th></tr></thead><tbody>${rows}</tbody></table>`
+          : `<div class="empty-note">Noch keine alte Maschine im Umkreis erfasst. Der Worker sucht tagsüber alle 2 Minuten.</div>`}
+        ${unseen.length ? `<p class="pg-note" style="margin-top:10px;">Beobachtet, aber noch nicht im Umkreis gesehen: ${unseen.map((w) => `<span title="${escapeHtml(w.note || "")}">${escapeHtml(w.reg)} (${escapeHtml(w.name)})</span>`).join(" · ")}</p>` : ""}
+        ${knownHtml}
+        <p class="pg-note" style="margin-top:6px;">Telegram-Meldung, wenn ein Warbird, eine An-2 oder ein anderer Oldtimer im Umkreis von ${zoneKm} km um Grassau startet (egal wohin) oder von außen in den Umkreis einfliegt, jeweils mit Kurs und wann er Grassau am nächsten kommt. Starts und Flüge weiter weg bleiben still. „am nächsten“: kleinster gemessener Abstand zu Grassau. Abfrage tagsüber alle 2 Minuten; Typen und Kennungen aus der Flugzeugdatenbank von adsb.lol/tar1090 (Mictronics).</p>`;
     }
 
     // ---------------------------------------------------------------

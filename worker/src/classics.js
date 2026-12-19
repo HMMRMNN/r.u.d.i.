@@ -5,11 +5,11 @@
 // datenbank hinter den adsb.lol-/tar1090-Karten (github.com/wiedehopf/
 // tar1090-db, Datenbank von Mictronics), Stand 19.12.2026.
 //
-// Kategorien:
+// Kategorien (nur für die Anzeige, gemeldet wird bei allen gleich: Start im
+// 100-km-Umkreis um Grassau oder Einflug in diesen Umkreis, siehe index.js):
 //  "warbird"  – Jagd-, Kampf- und Militärschulflugzeuge, historische Jets,
-//               Verkehrsflugzeug-Oldtimer: Meldung bei JEDEM Start im Umkreis.
-//  "oldtimer" – historische Sport- und Reiseflugzeuge, alte Hubschrauber:
-//               Meldung nur beim ERSTEN Entdecken, danach nur in der Liste.
+//               Verkehrsflugzeug-Oldtimer.
+//  "oldtimer" – historische Sport- und Reiseflugzeuge, alte Hubschrauber.
 export const CLASSIC_TYPES = {
   // Militärtrainer und Jagdflugzeuge
   T6: ["North American T-6 Texan / Harvard", "warbird"],
@@ -110,10 +110,9 @@ export const CLASSIC_TYPES = {
   SYCA: ["Bristol Sycamore", "oldtimer"],
 };
 
-// Beobachtungsliste: einzelne Maschinen mit Quelle. Meldung bei jedem Start
-// in der ganzen Region (250 NM), unabhängig von der Kategorie. Zuordnung über
-// Registrierung, Hexcode oder Rufzeichen (die Datenbank ist nicht immer
-// aktuell, siehe P-51 OE-EFB).
+// Beobachtungsliste: einzelne Maschinen mit Quelle, gemeldet nach derselben
+// 100-km-Regel. Zuordnung über Registrierung, Hexcode oder Rufzeichen (die
+// Datenbank ist nicht immer aktuell, siehe P-51 OE-EFB).
 export const CLASSIC_WATCH = [
   {
     reg: "N306WW", hex: "a337a5", name: "North American T-28B Trojan „Yellow Peril“ (PA-410)",
