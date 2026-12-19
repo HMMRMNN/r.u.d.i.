@@ -2500,14 +2500,18 @@ function nearestAirfield(lat, lon, kinds) {
   return best;
 }
 // "Am Platz" nur, wenn nah UND tief (am Boden oder knapp über Platzhöhe):
-// Flughafen/Flugplatz bis 3 km und 300 m, Hubschrauber-Landeplatz bis 0,5 km
-// und 150 m. Sonst die gemessene Lage relativ zum nächsten Flugplatz.
-function describeFlightPoint(lat, lon, altM, onGround) {
+// Flughafen/Flugplatz bis maxKm (Start 3 km, Landung 6 km) und 300 m,
+// Hubschrauber-Landeplatz bis 0,5 km und 150 m. Sonst die gemessene Lage
+// relativ zum nächsten Flugplatz.
+// Landung 6 km (auf Nutzerwunsch, nach Messung 19.12.2026): Anflüge auf
+// Linz verschwanden 2,7-4,0 km vor dem Platz 30-220 m über Platzhöhe unter
+// der Empfangsgrenze -- so tief und nah ist das ein Endanflug.
+function describeFlightPoint(lat, lon, altM, onGround, maxKm = 3) {
   if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
   const af = nearestAirfield(lat, lon, "AF");
   const hp = nearestAirfield(lat, lon, "H");
   const low = (place, maxAgl) => onGround || (Number.isFinite(altM) && altM - (place.elev ?? 0) <= maxAgl);
-  const at = af && af.distKm <= 3 && low(af, 300) ? af : hp && hp.distKm <= 0.5 && low(hp, 150) ? hp : null;
+  const at = af && af.distKm <= maxKm && low(af, 300) ? af : hp && hp.distKm <= 0.5 && low(hp, 150) ? hp : null;
   const ref = at || af;
   if (!ref) return null;
   const info = {
@@ -2673,7 +2677,7 @@ async function checkForFlyingBulls(env, aircraft) {
     if (now - entry.missingSinceMs >= FLYING_BULLS_LANDED_GRACE_MS) {
       // Landeort aus der letzten erfassten Position (siehe describeFlightPoint):
       // "am Platz" nur nah und tief, sonst wo das Signal zuletzt war.
-      const landingInfo = describeFlightPoint(entry.lat, entry.lon, entry.altitudeM, false);
+      const landingInfo = describeFlightPoint(entry.lat, entry.lon, entry.altitudeM, false, 6);
       if (landingInfo) landingInfo.t = entry.lastSeenAt;
       const destination = landingInfo ? (landingInfo.at ? landingInfo.text : `zuletzt ${landingInfo.text}`) : entry.destination || null;
       const landed = { ...entry, airborne: false, landedAt: entry.lastSeenAt, missingSinceMs: null, destination, landingInfo };
