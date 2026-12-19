@@ -1,3 +1,4 @@
+import { AIRFIELDS } from "./airfields.js";
 /**
  * R.U.D.I. Worker Platform
  *
@@ -2476,6 +2477,51 @@ async function sendTelegram(env, { title, body }) {
  * "nicht in der Luft" -> "in der Luft"), ohne separate Cooldown-Sperre --
  * der Zustand selbst verhindert Mehrfachmeldungen während desselben Flugs.
  */
+// ---- Start- und Landeort aus gemessenen Positionen ----------------------
+// Flying Bulls fliegen fast nie mit Flugplan, die Routen-Datenbank kennt
+// ihre Flüge nicht (gemessen 19.12.2026: 0 von 16 Archivflügen mit Start
+// oder Ziel). Stattdessen: erste bzw. letzte erfasste Position und der
+// nächste Flugplatz aus AIRFIELDS (OurAirports).
+const COMPASS_DE = ["N", "NO", "O", "SO", "S", "SW", "W", "NW"];
+function airfieldCompass(fromLat, fromLon, toLat, toLon) {
+  const y = Math.sin(((toLon - fromLon) * Math.PI) / 180) * Math.cos((toLat * Math.PI) / 180);
+  const x = Math.cos((fromLat * Math.PI) / 180) * Math.sin((toLat * Math.PI) / 180) -
+    Math.sin((fromLat * Math.PI) / 180) * Math.cos((toLat * Math.PI) / 180) * Math.cos(((toLon - fromLon) * Math.PI) / 180);
+  const deg = ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360;
+  return COMPASS_DE[Math.round(deg / 45) % 8];
+}
+function nearestAirfield(lat, lon, kinds) {
+  let best = null;
+  for (const [ident, name, aLat, aLon, elev, kind] of AIRFIELDS) {
+    if (!kinds.includes(kind)) continue;
+    const distKm = haversineKm(lat, lon, aLat, aLon);
+    if (!best || distKm < best.distKm) best = { ident, name, lat: aLat, lon: aLon, elev, kind, distKm };
+  }
+  return best;
+}
+// "Am Platz" nur, wenn nah UND tief (am Boden oder knapp über Platzhöhe):
+// Flughafen/Flugplatz bis 3 km und 300 m, Hubschrauber-Landeplatz bis 0,5 km
+// und 150 m. Sonst die gemessene Lage relativ zum nächsten Flugplatz.
+function describeFlightPoint(lat, lon, altM, onGround) {
+  if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
+  const af = nearestAirfield(lat, lon, "AF");
+  const hp = nearestAirfield(lat, lon, "H");
+  const low = (place, maxAgl) => onGround || (Number.isFinite(altM) && altM - (place.elev ?? 0) <= maxAgl);
+  const at = af && af.distKm <= 3 && low(af, 300) ? af : hp && hp.distKm <= 0.5 && low(hp, 150) ? hp : null;
+  const ref = at || af;
+  if (!ref) return null;
+  const info = {
+    at: Boolean(at), ident: ref.ident, name: ref.name, kind: ref.kind,
+    distKm: Math.round(ref.distKm * 10) / 10, dir: airfieldCompass(ref.lat, ref.lon, lat, lon),
+    altM: Number.isFinite(altM) ? Math.round(altM) : null, onGround: Boolean(onGround), lat, lon,
+  };
+  const place = `${ref.name} (${ref.ident})`;
+  const km = info.distKm.toLocaleString("de-DE", { maximumFractionDigits: 1 });
+  const alt = info.onGround ? "am Boden" : info.altM !== null ? `${info.altM.toLocaleString("de-DE")} m` : null;
+  info.text = info.at ? place : `${km} km ${info.dir} von ${place}${alt ? `, ${alt}` : ""}`;
+  return info;
+}
+
 async function checkForFlyingBulls(env, aircraft) {
   requireKv(env);
 
@@ -2523,29 +2569,25 @@ async function checkForFlyingBulls(env, aircraft) {
     const isNewFlight = !existing || existing.airborne === false;
 
     if (isNewFlight) {
-      // WICHTIG (auf Nutzerwunsch): Start- UND Zielort mit in die
-      // Benachrichtigung aufnehmen -- nutzt dieselbe Routen-Quelle
-      // (adsbdb, über aviradar-api gecacht) wie schon A.L.V.I.N./
-      // iphone-screens.js für den Zielort. Bei Fehlschlag (kein
-      // Rufzeichen bekannt, keine Route gefunden o.ä.) bleiben die
-      // Felder einfach leer -- kein harter Fehler.
-      let origin = null;
-      let destination = null;
-      if (env.AVIRADAR_API_BINDING && callsign) {
+      // Startort aus gemessenen Positionen (siehe describeFlightPoint): erster
+      // Punkt des laufenden Flugabschnitts aus der adsb.lol-Spur, sonst die
+      // aktuelle Position. Gemessen: zwischen Start und erster Erkennung
+      // liegen oft 20 km und mehr -- die Spur reicht weiter zurück.
+      let firstPoint = { lat, lon, altM: altitudeM, onGround: false, t: now };
+      const hex = String(ac.hex || "").trim().toLowerCase();
+      if (env.ADSB_LOL_KEY && /^[0-9a-f]{6}$/.test(hex) && !(await adsbLolBackoffActive(env)) && (await adsbLolCount()) < ADSB_LOL_CRON_BUDGET) {
         try {
-          const routeResponse = await env.AVIRADAR_API_BINDING.fetch(
-            `${AVIRADAR_API}/route?callsign=${encodeURIComponent(callsign)}`
-          );
-          const routeData = await routeResponse.json();
-          const route = routeData?.route;
-          origin = route?.origin?.municipality || route?.origin?.name || null;
-          destination =
-            route?.destination?.municipality || route?.arrival?.municipality ||
-            route?.destination?.name || route?.arrival?.name || null;
+          const track = await fetchAdsbLolTrack(env, hex, false);
+          const p0 = track.found ? track.path[0] : null;
+          if (p0) firstPoint = { lat: p0.lat, lon: p0.lon, altM: p0.altM, onGround: p0.onGround, t: p0.t * 1000 };
         } catch (error) {
-          logEvent("flyingbulls_route_lookup_failed", { callsign, error: errorMessage(error) });
+          logEvent("flyingbulls_track_failed", { reg, error: errorMessage(error) });
         }
       }
+      const originInfo = describeFlightPoint(firstPoint.lat, firstPoint.lon, firstPoint.altM, firstPoint.onGround);
+      if (originInfo) originInfo.t = firstPoint.t;
+      const origin = originInfo ? (originInfo.at ? originInfo.text : `erstmals erfasst ${originInfo.text}`) : null;
+      const destination = null;
 
       // Additiv (auf Nutzerwunsch): Foto der Maschine über adsbdb,
       // siehe resolveAircraftPhoto(). Eigener try/catch, damit ein
@@ -2564,7 +2606,7 @@ async function checkForFlyingBulls(env, aircraft) {
       const path = lat !== null && lon !== null ? [{ lat, lon, t: now }] : [];
 
       byRegStored.set(reg, {
-        reg, type, callsign, origin, destination, photoUrl,
+        reg, type, callsign, origin, destination, originInfo, landingInfo: null, photoUrl,
         airborne: true, lat, lon, altitudeM, speedKmh, track, path,
         takeoffAt: now, lastSeenAt: now, landedAt: null, missingSinceMs: null,
       });
@@ -2575,8 +2617,7 @@ async function checkForFlyingBulls(env, aircraft) {
           title: "Flying Bulls in der Luft ✈️",
           body: [
             `${type} (${reg}, ${callsign}) ist gerade in der Luft.`,
-            origin ? `Gestartet in ${origin}.` : null,
-            destination ? `Ziel: ${destination}.` : null,
+            originInfo ? (originInfo.at ? `Gestartet in ${originInfo.text}.` : `Erstmals erfasst ${originInfo.text}.`) : null,
             "Live verfolgen: https://hmmrmnn.github.io/r.u.d.i./flyingbulls.html",
             "(Daten: adsb.lol, ODbL)",
           ].filter(Boolean).join(" "),
@@ -2630,7 +2671,12 @@ async function checkForFlyingBulls(env, aircraft) {
     }
 
     if (now - entry.missingSinceMs >= FLYING_BULLS_LANDED_GRACE_MS) {
-      const landed = { ...entry, airborne: false, landedAt: entry.lastSeenAt, missingSinceMs: null };
+      // Landeort aus der letzten erfassten Position (siehe describeFlightPoint):
+      // "am Platz" nur nah und tief, sonst wo das Signal zuletzt war.
+      const landingInfo = describeFlightPoint(entry.lat, entry.lon, entry.altitudeM, false);
+      if (landingInfo) landingInfo.t = entry.lastSeenAt;
+      const destination = landingInfo ? (landingInfo.at ? landingInfo.text : `zuletzt ${landingInfo.text}`) : entry.destination || null;
+      const landed = { ...entry, airborne: false, landedAt: entry.lastSeenAt, missingSinceMs: null, destination, landingInfo };
       byRegStored.set(reg, landed);
       landedFlights.push(landed);
       changed = true;
