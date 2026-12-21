@@ -1018,6 +1018,7 @@ const CHIEMSEE_GAUGE = {
   hhwM: 519.98,
   hhwDate: "03.06.2013",
   url: "https://www.gkd.bayern.de/de/seen/wasserstand/inn/stock-18400503/messwerte",
+  daysUrl: "https://www.gkd.bayern.de/de/seen/wasserstand/inn/stock-18400503/jahreswerte",
   statsUrl: "https://www.gkd.bayern.de/en/lakes/waterlevel/inn/stock-18400503/statistics",
 };
 
@@ -1044,6 +1045,34 @@ function parseChiemseeWaterLevel(html) {
   return readings.sort((a, b) => b.ts - a.ts);
 }
 
+// Tageswerte der letzten Tage (GKD-Seite "Jahreswerte", Aufbau wie bei der
+// Wassertemperatur: Datum, Mittel, Max, Min). Gemessen am 21.12.2026: die
+// Messwerte-Seite zeigt nur die letzten ~2 Stunden, die Jahreswerte-Seite
+// 7 Tage. Spaltenreihenfolge egal: kleinster Wert = Min, größter = Max.
+function parseChiemseeLevelDays(html) {
+  const pattern = /(\d{2}\.\d{2}\.\d{4})[\s\S]{1,100}?(\d{3},\d{1,3})[\s\S]{1,60}?(\d{3},\d{1,3})[\s\S]{1,60}?(\d{3},\d{1,3})/g;
+  const days = new Map();
+  for (const m of html.matchAll(pattern)) {
+    const vals = [m[2], m[3], m[4]].map((v) => Number(v.replace(",", "."))).sort((a, b) => a - b);
+    if (days.has(m[1]) || !vals.every((v) => v >= 515 && v <= 522)) continue;
+    const [dd, mo, yyyy] = m[1].split(".").map(Number);
+    days.set(m[1], { date: m[1], ts: Date.UTC(yyyy, mo - 1, dd), minM: vals[0], meanM: vals[1], maxM: vals[2] });
+  }
+  return [...days.values()].sort((a, b) => a.ts - b.ts);
+}
+
+async function fetchGkdHtml(url) {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 10000);
+  try {
+    const response = await fetch(url, { headers: { "User-Agent": "R.U.D.I.-Dashboard/1.0", Accept: "text/html" }, signal: controller.signal });
+    if (!response.ok) throw new Error(`GKD Bayern returned HTTP ${response.status}`);
+    return await response.text();
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
 async function handleChiemseeWaterLevel(request, env) {
   const debug = new URL(request.url).searchParams.get("debug") === "1";
   const cache = caches.default;
@@ -1058,23 +1087,26 @@ async function handleChiemseeWaterLevel(request, env) {
     }
   }
 
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 10000);
   let html = "";
   try {
-    const response = await fetch(CHIEMSEE_GAUGE.url, {
-      headers: { "User-Agent": "R.U.D.I.-Dashboard/1.0", Accept: "text/html" }, signal: controller.signal,
-    });
-    if (!response.ok) throw new Error(`GKD Bayern returned HTTP ${response.status}`);
-    html = await response.text();
+    const [main, daysPage] = await Promise.allSettled([fetchGkdHtml(CHIEMSEE_GAUGE.url), fetchGkdHtml(CHIEMSEE_GAUGE.daysUrl)]);
+    if (main.status === "rejected") throw main.reason;
+    html = main.value;
     const readings = parseChiemseeWaterLevel(html);
     if (!readings.length) throw new Error("Could not find water level values in page");
 
     const latest = readings[0];
-    // Änderung gegenüber der Messung vor gut 24 Stunden (gemessen, nicht
-    // geschätzt); liefert die Seite keinen so alten Wert, die älteste.
-    const ref = readings.find((r) => latest.ts - r.ts >= 23.5 * 3600e3) || readings[readings.length - 1];
+    // Tageswerte (7 Tage); ohne sie nur die kurze Reihe der Messwerte-Seite
+    const days = daysPage.status === "fulfilled" ? parseChiemseeLevelDays(daysPage.value) : [];
+    const today = latest.measuredAt.slice(0, 10);
+    const yesterday = [...days].reverse().find((d) => d.date !== today) || null;
+    // Änderung: gegenüber dem gestrigen Tagesmittel (gemessen); fehlt es,
+    // gegenüber der ältesten Messung der Messwerte-Seite.
+    const ref = readings[readings.length - 1];
     const refHours = Math.round((latest.ts - ref.ts) / 3600e3);
+    const change = yesterday
+      ? { cm: Math.round((latest.levelM - yesterday.meanM) * 100), label: "gegenüber gestern (Tagesmittel)", hours: null }
+      : refHours > 0 ? { cm: Math.round((latest.levelM - ref.levelM) * 100), label: `in ${refHours} h`, hours: refHours } : null;
     // Verlauf: volle Stunden, älteste zuerst, höchstens 7 Tage
     const history = readings
       .filter((r) => r.measuredAt.endsWith(":00") && latest.ts - r.ts <= 7 * 86400e3)
@@ -1086,8 +1118,9 @@ async function handleChiemseeWaterLevel(request, env) {
       levelM: latest.levelM,
       measuredAt: latest.measuredAt,
       cmAbovePnp: Math.round((latest.levelM - CHIEMSEE_GAUGE.pnpM) * 100),
-      changeCm: refHours > 0 ? Math.round((latest.levelM - ref.levelM) * 100) : null,
-      changeHours: refHours > 0 ? refHours : null,
+      changeCm: change ? change.cm : null,
+      changeLabel: change ? change.label : null,
+      changeHours: change ? change.hours : null,
       meanM: CHIEMSEE_GAUGE.mwM,
       meanPeriod: CHIEMSEE_GAUGE.mwPeriod,
       diffMeanCm: Math.round((latest.levelM - CHIEMSEE_GAUGE.mwM) * 100),
@@ -1095,12 +1128,13 @@ async function handleChiemseeWaterLevel(request, env) {
       highestM: CHIEMSEE_GAUGE.hhwM,
       highestDate: CHIEMSEE_GAUGE.hhwDate,
       history,
+      days: days.map(({ ts, ...d }) => d),
       pageUnit: latest.unit,
       source: "Gewässerkundlicher Dienst Bayern",
       sourceUrl: CHIEMSEE_GAUGE.url,
       statsUrl: CHIEMSEE_GAUGE.statsUrl,
     };
-    if (debug) payload.debug = { readings: readings.length, first: readings.slice(0, 3) };
+    if (debug) payload.debug = { readings: readings.length, first: readings.slice(0, 3), days: days.length, daysError: daysPage.status === "rejected" ? errorMessage(daysPage.reason) : null };
     const result = jsonResponse(payload, 200, request, { "Cache-Control": "public, max-age=1800" });
     if (!debug) await cache.put(cacheKey, result.clone());
     return result;
@@ -1114,8 +1148,6 @@ async function handleChiemseeWaterLevel(request, env) {
       body.snippet = htmlToText(html.slice(at, at + 6000)).replace(/\n{2,}/g, "\n").slice(0, 1500);
     }
     return jsonResponse(body, 502, request);
-  } finally {
-    clearTimeout(timeout);
   }
 }
 
