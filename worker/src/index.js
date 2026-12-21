@@ -3969,12 +3969,22 @@ const LIVE_CENTERS = {
   grassau: { lat: 47.7756, lon: 12.4552 },
   ismaning: { lat: 48.226, lon: 11.674 },
 };
+// scope=military (Militärseiten, 21.12.2026): gemessen fehlte dort ein
+// A400M (GAF133, 54+20), weil /flights/aircraft (aviradar) eine halbe
+// Stunde alt war, während der Flugradar ihn frisch von adsb.lol zeigte.
+// Für die Militärseiten deshalb ebenfalls adsb.lol, mit 140 NM (~260 km)
+// wie die bisherige aviradar-Abdeckung (gemessen bis 255 km), und nur
+// militärische Maschinen in der Antwort -- hält die Antwort klein.
+const LIVE_MILITARY_RADIUS_NM = 140;
+const isMilitaryAircraft = (ac) => (Number(ac.dbFlags) & 1) === 1 || /^Militär/.test(ac.specialReason || "");
+
 async function handleFlightLive(request, env, ctx) {
   const url = new URL(request.url);
   const centerId = LIVE_CENTERS[url.searchParams.get("center")] ? url.searchParams.get("center") : "grassau";
   const center = LIVE_CENTERS[centerId];
   const debug = url.searchParams.get("debug") === "1";
-  const diagnostics = { center: centerId, adsbLolKey: Boolean(env.ADSB_LOL_KEY) };
+  const military = url.searchParams.get("scope") === "military";
+  const diagnostics = { center: centerId, scope: military ? "military" : "all", adsbLolKey: Boolean(env.ADSB_LOL_KEY) };
   const fallback = async (reason) => {
     diagnostics.fallback = reason;
     const proxied = await handleFlightProxy(new Request(`${url.origin}/flights/aircraft`, { headers: request.headers }), env, "/aircraft");
@@ -3984,7 +3994,7 @@ async function handleFlightLive(request, env, ctx) {
   };
 
   if (!env.ADSB_LOL_KEY) return fallback("kein ADSB_LOL_KEY");
-  const cacheKey = new Request(`https://rudi-cache.internal/flights/live/${centerId}`);
+  const cacheKey = new Request(`https://rudi-cache.internal/flights/live/${centerId}${military ? "/military" : ""}`);
   if (!debug) {
     const cached = await caches.default.match(cacheKey);
     if (cached) {
@@ -3997,7 +4007,7 @@ async function handleFlightLive(request, env, ctx) {
   if (used >= ADSB_LOL_LIVE_BUDGET) return fallback(`Tagesbudget erreicht (${used}/${ADSB_LOL_LIVE_BUDGET})`);
   if (await adsbLolBackoffActive(env)) return fallback("Pause nach 429 (Retry-After)");
 
-  const target = `${ADSB_LOL_API}/point/${center.lat}/${center.lon}/54`;
+  const target = `${ADSB_LOL_API}/point/${center.lat}/${center.lon}/${military ? LIVE_MILITARY_RADIUS_NM : 54}`;
   let data;
   try {
     const response = await adsbLolFetch(env, target);
@@ -4014,14 +4024,16 @@ async function handleFlightLive(request, env, ctx) {
   const list = Array.isArray(data.ac) ? data.ac : Array.isArray(data.aircraft) ? data.aircraft : null;
   if (!list) return fallback("unerwartetes Format");
   const nowMs = Number(data.now) > 1e12 ? Number(data.now) : Number(data.now) > 0 ? Number(data.now) * 1000 : Date.now();
+  const enriched = list.map((ac) => {
+    const reason = classifyInterestingAircraft(ac);
+    return reason ? { ...ac, isSpecial: true, specialReason: reason } : ac;
+  });
+  const acOut = military ? enriched.filter(isMilitaryAircraft) : enriched;
   const body = {
-    ac: list.map((ac) => {
-      const reason = classifyInterestingAircraft(ac);
-      return reason ? { ...ac, isSpecial: true, specialReason: reason } : ac;
-    }),
+    ac: acOut,
     now: nowMs,
-    total: list.length,
-    msg: "adsb.lol live",
+    total: acOut.length,
+    msg: military ? `adsb.lol live, nur Militär (${LIVE_MILITARY_RADIUS_NM} NM)` : "adsb.lol live",
     ...ADSB_LOL_ATTRIBUTION,
   };
   ctx.waitUntil(caches.default.put(cacheKey, new Response(JSON.stringify(body), {

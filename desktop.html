@@ -1468,7 +1468,9 @@
         type: String(raw.t || "").trim() || null,
         altitude, speed: numericOrNull(raw.gs), track: numericOrNull(raw.track),
         verticalRate: numericOrNull(raw.baro_rate ?? raw.geom_rate),
-        isMilitary: Boolean(Number(raw.dbFlags) & 1),
+        // dbFlags Bit 0 = militärisch; specialReason deckt Militärtransporter ab,
+        // falls dbFlags in einem Datensatz fehlt (Worker: classifyInterestingAircraft)
+        isMilitary: Boolean(Number(raw.dbFlags) & 1) || /^Militär/.test(raw.specialReason || ""),
         isSpecial: Boolean(raw.isSpecial),
         squawk: raw.squawk !== undefined && raw.squawk !== null && String(raw.squawk).trim() !== "" ? String(raw.squawk).trim() : null,
       };
@@ -2010,7 +2012,8 @@
     async function loadMilitary() {
       const grid = document.getElementById("militaryGrid");
       try {
-        const response = await fetch(`${API_BASE}/aircraft`, { headers: { Accept: "application/json" }, cache: "no-store" });
+        // Frisch von adsb.lol, nur Militär (Rückfall im Worker: aviradar)
+        const response = await fetch(`${API_BASE}/live?center=grassau&scope=military`, { headers: { Accept: "application/json" }, cache: "no-store" });
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         const payload = await response.json();
         const center = CENTERS.grassau;
