@@ -221,7 +221,8 @@
           const lv = await levelRes.json();
           if (Number.isFinite(lv.levelM)) {
             const m2 = lv.levelM.toLocaleString("de-DE", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-            const change = Number.isFinite(lv.changeCm) ? ` &middot; ${lv.changeCm > 0 ? "+" : lv.changeCm < 0 ? "&minus;" : "&plusmn;"}${Math.abs(lv.changeCm)} cm in ${lv.changeHours} h` : "";
+            const ref = /gestern/.test(lv.changeLabel || "") ? "ggü. gestern" : lv.changeHours ? `in ${lv.changeHours} h` : "";
+            const change = Number.isFinite(lv.changeCm) && ref ? ` &middot; ${lv.changeCm > 0 ? "+" : lv.changeCm < 0 ? "&minus;" : "&plusmn;"}${Math.abs(lv.changeCm)} cm ${ref}` : "";
             const mean = lv.meanM.toLocaleString("de-DE", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
             levelNote = `Pegel ${m2} m &uuml;. NHN${change}<br>${Math.abs(lv.diffMeanCm)} cm ${lv.diffMeanCm >= 0 ? "&uuml;ber" : "unter"} Mittelwasser (${mean} m)`;
           }

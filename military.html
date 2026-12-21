@@ -446,7 +446,10 @@
 
     async function loadDisplay() {
       try {
-        const response = await fetch(`${API_BASE}/aircraft`, {
+        // Frisch von adsb.lol, nur Militär (gemessen 21.12.2026: /aircraft war
+        // eine halbe Stunde alt, ein A400M fehlte). Rückfall im Worker: aviradar.
+        const centerKey = /ismaning/i.test(LOCATION.label || "") ? "ismaning" : "grassau";
+        const response = await fetch(`${API_BASE}/live?center=${centerKey}&scope=military`, {
           headers: { Accept: "application/json" }, cache: "no-store",
         });
         if (!response.ok) throw new Error(`Aircraft request failed with HTTP ${response.status}`);
@@ -504,7 +507,9 @@
         speed: numericOrNull(raw.gs),
         verticalRate: numericOrNull(raw.baro_rate ?? raw.geom_rate),
         track: normalizeHeading(raw.track ?? raw.true_heading ?? raw.mag_heading),
-        isMilitary: Boolean(Number(raw.dbFlags) & 1),
+        // dbFlags Bit 0 = militärisch; specialReason deckt Militärtransporter ab,
+        // falls dbFlags in einem Datensatz fehlt (Worker: classifyInterestingAircraft)
+        isMilitary: Boolean(Number(raw.dbFlags) & 1) || /^Militär/.test(raw.specialReason || ""),
       };
     }
 

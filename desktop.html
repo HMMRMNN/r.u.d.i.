@@ -1468,7 +1468,9 @@
         type: String(raw.t || "").trim() || null,
         altitude, speed: numericOrNull(raw.gs), track: numericOrNull(raw.track),
         verticalRate: numericOrNull(raw.baro_rate ?? raw.geom_rate),
-        isMilitary: Boolean(Number(raw.dbFlags) & 1),
+        // dbFlags Bit 0 = militärisch; specialReason deckt Militärtransporter ab,
+        // falls dbFlags in einem Datensatz fehlt (Worker: classifyInterestingAircraft)
+        isMilitary: Boolean(Number(raw.dbFlags) & 1) || /^Militär/.test(raw.specialReason || ""),
         isSpecial: Boolean(raw.isSpecial),
         squawk: raw.squawk !== undefined && raw.squawk !== null && String(raw.squawk).trim() !== "" ? String(raw.squawk).trim() : null,
       };
@@ -2010,7 +2012,8 @@
     async function loadMilitary() {
       const grid = document.getElementById("militaryGrid");
       try {
-        const response = await fetch(`${API_BASE}/aircraft`, { headers: { Accept: "application/json" }, cache: "no-store" });
+        // Frisch von adsb.lol, nur Militär (Rückfall im Worker: aviradar)
+        const response = await fetch(`${API_BASE}/live?center=grassau&scope=military`, { headers: { Accept: "application/json" }, cache: "no-store" });
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         const payload = await response.json();
         const center = CENTERS.grassau;
@@ -2368,23 +2371,29 @@
         <text x="${xFor(history.length-1)}" y="${lastY-7}" font-size="11" font-weight="600" fill="#000000" font-family="Geist Mono, monospace" text-anchor="end">${last.meanC.toFixed(1)}°</text>
       </svg>`;
     }
-    // Pegel Stock: stündliche Messwerte der letzten Tage als Linie,
-    // Tagesmarken um Mitternacht, mindestens 6 cm Spanne (der See ändert
-    // sich nur um wenige Zentimeter am Tag -- sonst wirkt Rauschen groß).
-    function renderLevelChart(history) {
-      if (!history || history.length < 2) return `<div class="empty-note">Verlauf nicht verfügbar.</div>`;
-      const W = innerWidthOf(document.getElementById("chiemseeLevelPanel"), 340), H = 120, padX = 6, top = 18, bottom = 20;
-      const vals = history.map((h) => h.levelM), mid = (Math.min(...vals) + Math.max(...vals)) / 2;
-      const half = Math.max(0.03, (Math.max(...vals) - Math.min(...vals)) / 2), lo = mid - half, hi = mid + half;
-      const x = (i) => padX + (i / (history.length - 1)) * (W - 2 * padX), y = (v) => top + (1 - (v - lo) / (hi - lo)) * (H - top - bottom);
-      const marks = history.map((h, i) => (h.measuredAt.endsWith(" 00:00") && i > 0
-        ? `<line x1="${x(i).toFixed(1)}" y1="${top}" x2="${x(i).toFixed(1)}" y2="${H - bottom}" stroke="#d2d2d2" stroke-dasharray="2 3"/><text x="${(x(i) + 3).toFixed(1)}" y="${H - 4}" font-size="11" font-family="Geist Mono, monospace" fill="#8a8a8a">${h.measuredAt.slice(0, 6)}</text>` : "")).join("");
-      const last = history[history.length - 1], lx = x(history.length - 1), ly = y(last.levelM);
+    // Pegel Stock: Tagesmittel der letzten 7 Tage als Linie, Tagesspanne
+    // (Min-Max) als helles Band -- wie bei der Wassertemperatur. Mindestens
+    // 6 cm Spanne, der See ändert sich nur um wenige Zentimeter am Tag.
+    function renderLevelChart(d) {
+      const m2 = (v) => v.toLocaleString("de-DE", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      const pts = (d.days || []).length >= 2
+        ? d.days.map((x) => ({ label: x.date.slice(0, 6), mean: x.meanM, min: x.minM, max: x.maxM }))
+        : (d.history || []).map((x) => ({ label: x.measuredAt.slice(11, 16), mean: x.levelM, min: x.levelM, max: x.levelM }));
+      if (pts.length < 2) return `<div class="empty-note">Verlauf nicht verfügbar.</div>`;
+      const W = innerWidthOf(document.getElementById("chiemseeLevelPanel"), 340), H = 120, padX = 8, top = 18, bottom = 20;
+      const all = pts.flatMap((p) => [p.min, p.max]), mid = (Math.min(...all) + Math.max(...all)) / 2;
+      const half = Math.max(0.03, (Math.max(...all) - Math.min(...all)) / 2), lo = mid - half, hi = mid + half;
+      const x = (i) => padX + (i / (pts.length - 1)) * (W - 2 * padX), y = (v) => top + (1 - (v - lo) / (hi - lo)) * (H - top - bottom);
+      const band = `${pts.map((p, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(p.max).toFixed(1)}`).join(" ")} ${[...pts].reverse().map((p, k) => `L${x(pts.length - 1 - k).toFixed(1)},${y(p.min).toFixed(1)}`).join(" ")} Z`;
+      const step = Math.ceil(pts.length / Math.max(2, Math.floor(W / 56)));
+      const labels = pts.map((p, i) => (i % step === 0 || i === pts.length - 1 ? `<text x="${x(i).toFixed(1)}" y="${H - 4}" font-size="11" font-family="Geist Mono, monospace" fill="#8a8a8a" text-anchor="${i === 0 ? "start" : i === pts.length - 1 ? "end" : "middle"}">${p.label}</text>` : "")).join("");
+      const last = pts[pts.length - 1], lx = x(pts.length - 1), ly = y(last.mean);
       return `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Pegel der letzten Tage">
-        ${marks}
-        <path d="${history.map((h, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(h.levelM).toFixed(1)}`).join(" ")}" fill="none" stroke="#000" stroke-width="1.5" stroke-linejoin="round"/>
-        <circle cx="${lx}" cy="${ly}" r="2.5" fill="#000"/>
-        <text x="${lx}" y="${ly - 7}" font-size="11" font-weight="600" fill="#000" font-family="Geist Mono, monospace" text-anchor="end">${last.levelM.toLocaleString("de-DE", { minimumFractionDigits: 2 })} m</text>
+        <path d="${band}" fill="#000" opacity="0.1"/>
+        <path d="${pts.map((p, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(p.mean).toFixed(1)}`).join(" ")}" fill="none" stroke="#000" stroke-width="1.5" stroke-linejoin="round"/>
+        ${pts.map((p, i) => `<circle cx="${x(i).toFixed(1)}" cy="${y(p.mean).toFixed(1)}" r="2.5" fill="#000"><title>${p.label}: Mittel ${m2(p.mean)} m (${m2(p.min)}–${m2(p.max)} m)</title></circle>`).join("")}
+        <text x="${lx}" y="${ly - 8}" font-size="11" font-weight="600" fill="#000" font-family="Geist Mono, monospace" text-anchor="end">${m2(last.mean)} m</text>
+        ${labels}
       </svg>`;
     }
     async function loadChiemseeLevel() {
@@ -2392,14 +2401,15 @@
       try {
         const d = await fetchJson(`${RUDI_WORKER}/chiemsee/waterlevel`, { headers: { Accept: "application/json" } });
         const m2 = (v) => v.toLocaleString("de-DE", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-        const change = d.changeCm === null ? "" : `${d.changeCm > 0 ? "↑ +" : d.changeCm < 0 ? "↓ −" : "→ ±"}${Math.abs(d.changeCm)} cm in ${d.changeHours} h`;
+        const change = d.changeCm === null || d.changeCm === undefined ? "" : `${d.changeCm > 0 ? "↑ +" : d.changeCm < 0 ? "↓ −" : "→ ±"}${Math.abs(d.changeCm)} cm ${escapeHtml(d.changeLabel || (d.changeHours ? `in ${d.changeHours} h` : ""))}`;
         const mean = `${Math.abs(d.diffMeanCm)} cm ${d.diffMeanCm >= 0 ? "über" : "unter"} Mittelwasser (${m2(d.meanM)} m, ${escapeHtml(d.meanPeriod)})`;
         el.innerHTML = `
           <p class="panel-label">Pegelstand</p>
           <div class="stat-value" style="font-size:36px;">${m2(d.levelM)}<span class="stat-unit">m ü. NHN</span></div>
           <p class="stat-meta">Pegel ${escapeHtml(d.station)} · ${escapeHtml(d.measuredAt)} · ${d.cmAbovePnp} cm über Pegelnull</p>
           <p class="stat-meta">${[change, mean].filter(Boolean).join(" · ")}</p>
-          <div class="chart-wrap" style="margin-top:14px;">${renderLevelChart(d.history)}</div>
+          <div class="chart-wrap" style="margin-top:14px;">${renderLevelChart(d)}</div>
+          ${(d.days || []).length >= 2 ? `<p class="stat-meta">Tagesmittel mit Tagesspanne seit ${escapeHtml(d.days[0].date)}</p>` : ""}
         `;
       } catch (error) {
         el.innerHTML = `<p class="panel-label">Pegelstand</p><div class="empty-note">Gerade nicht verfügbar.</div>`;
