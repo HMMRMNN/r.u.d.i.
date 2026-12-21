@@ -466,8 +466,13 @@
   .fb-status-wrap { display: flex; flex-direction: column; }
   .fb-photo { width: 56px; height: 40px; object-fit: cover; border-radius: .4rem; background: var(--bg); flex-shrink: 0; }
   .fb-photo.small { width: 44px; height: 30px; }
-  .fb-chip { cursor: default; align-items: flex-start; }
+  .fb-chip { cursor: pointer; align-items: flex-start; }
   .fb-chip.airborne { box-shadow: 4px 0 0 var(--brick) inset; }
+  .fb-chip.selected { box-shadow: 0 0 0 1.5px var(--ink) inset; }
+  .fb-chip.airborne.selected { box-shadow: 4px 0 0 var(--brick) inset, 0 0 0 1.5px var(--ink) inset; }
+  .fb-chip:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+  .fb-map-reset { all: unset; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+  .fb-legend-txt { font-style: normal; }
   .fb-chip-route { font-size: 13px; color: var(--ink); margin-top: 4px; }
   .fb-pill { font-family: var(--mono); font-size: 9px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-soft); }
   .fb-pill.airborne { color: var(--brick); }
@@ -898,6 +903,7 @@
           </div>
           <div class="panel fb-status-wrap">
             <p class="panel-label">Flotte · aktuell &amp; zuletzt</p>
+            <p class="pg-note" style="margin:-6px 0 10px;">Maschine antippen: ihr letzter Flug auf der Karte.</p>
             <div class="flight-strip" id="fbStatusList"><div class="empty-note">Lädt…</div></div>
           </div>
         </div>
@@ -1044,7 +1050,7 @@
           <div class="entry-title"><span class="spaced">Chiemsee</span><span class="caption">07</span></div>
           <div class="intro">
             <div class="c4"><h1 class="t-head">Chiemsee</h1><p class="t-sub">GKD Bayern · Open-Meteo</p></div>
-            <div class="c5 caption"><p>Wassertemperatur, Bade-Bedingungen und der Wind auf dem See.</p></div>
+            <div class="c5 caption"><p>Wassertemperatur, Pegelstand, Bade-Bedingungen und der Wind auf dem See.</p></div>
             <div class="push caption"></div>
           </div>
         </div>
@@ -1052,7 +1058,8 @@
           <div class="panel" id="chiemseeWaterPanel"><p class="panel-label">Wassertemperatur</p><div class="empty-note">Lädt…</div></div>
           <div class="panel" id="chiemseeBathingPanel"><p class="panel-label">Bade-Bedingungen</p><div class="empty-note">Lädt…</div></div>
         </div>
-        <div class="grid" style="grid-template-columns: 1fr; margin-top:18px;">
+        <div class="grid" style="grid-template-columns: 1fr 1fr; margin-top:18px;">
+          <div class="panel" id="chiemseeLevelPanel"><p class="panel-label">Pegelstand</p><div class="empty-note">Lädt…</div></div>
           <div class="panel" id="chiemseeWindPanel"><p class="panel-label">Wind</p><div class="empty-note">Lädt…</div></div>
         </div>
       </section>
@@ -2361,6 +2368,43 @@
         <text x="${xFor(history.length-1)}" y="${lastY-7}" font-size="11" font-weight="600" fill="#000000" font-family="Geist Mono, monospace" text-anchor="end">${last.meanC.toFixed(1)}°</text>
       </svg>`;
     }
+    // Pegel Stock: stündliche Messwerte der letzten Tage als Linie,
+    // Tagesmarken um Mitternacht, mindestens 6 cm Spanne (der See ändert
+    // sich nur um wenige Zentimeter am Tag -- sonst wirkt Rauschen groß).
+    function renderLevelChart(history) {
+      if (!history || history.length < 2) return `<div class="empty-note">Verlauf nicht verfügbar.</div>`;
+      const W = innerWidthOf(document.getElementById("chiemseeLevelPanel"), 340), H = 120, padX = 6, top = 18, bottom = 20;
+      const vals = history.map((h) => h.levelM), mid = (Math.min(...vals) + Math.max(...vals)) / 2;
+      const half = Math.max(0.03, (Math.max(...vals) - Math.min(...vals)) / 2), lo = mid - half, hi = mid + half;
+      const x = (i) => padX + (i / (history.length - 1)) * (W - 2 * padX), y = (v) => top + (1 - (v - lo) / (hi - lo)) * (H - top - bottom);
+      const marks = history.map((h, i) => (h.measuredAt.endsWith(" 00:00") && i > 0
+        ? `<line x1="${x(i).toFixed(1)}" y1="${top}" x2="${x(i).toFixed(1)}" y2="${H - bottom}" stroke="#d2d2d2" stroke-dasharray="2 3"/><text x="${(x(i) + 3).toFixed(1)}" y="${H - 4}" font-size="11" font-family="Geist Mono, monospace" fill="#8a8a8a">${h.measuredAt.slice(0, 6)}</text>` : "")).join("");
+      const last = history[history.length - 1], lx = x(history.length - 1), ly = y(last.levelM);
+      return `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Pegel der letzten Tage">
+        ${marks}
+        <path d="${history.map((h, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(h.levelM).toFixed(1)}`).join(" ")}" fill="none" stroke="#000" stroke-width="1.5" stroke-linejoin="round"/>
+        <circle cx="${lx}" cy="${ly}" r="2.5" fill="#000"/>
+        <text x="${lx}" y="${ly - 7}" font-size="11" font-weight="600" fill="#000" font-family="Geist Mono, monospace" text-anchor="end">${last.levelM.toLocaleString("de-DE", { minimumFractionDigits: 2 })} m</text>
+      </svg>`;
+    }
+    async function loadChiemseeLevel() {
+      const el = document.getElementById("chiemseeLevelPanel");
+      try {
+        const d = await fetchJson(`${RUDI_WORKER}/chiemsee/waterlevel`, { headers: { Accept: "application/json" } });
+        const m2 = (v) => v.toLocaleString("de-DE", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        const change = d.changeCm === null ? "" : `${d.changeCm > 0 ? "↑ +" : d.changeCm < 0 ? "↓ −" : "→ ±"}${Math.abs(d.changeCm)} cm in ${d.changeHours} h`;
+        const mean = `${Math.abs(d.diffMeanCm)} cm ${d.diffMeanCm >= 0 ? "über" : "unter"} Mittelwasser (${m2(d.meanM)} m, ${escapeHtml(d.meanPeriod)})`;
+        el.innerHTML = `
+          <p class="panel-label">Pegelstand</p>
+          <div class="stat-value" style="font-size:36px;">${m2(d.levelM)}<span class="stat-unit">m ü. NHN</span></div>
+          <p class="stat-meta">Pegel ${escapeHtml(d.station)} · ${escapeHtml(d.measuredAt)} · ${d.cmAbovePnp} cm über Pegelnull</p>
+          <p class="stat-meta">${[change, mean].filter(Boolean).join(" · ")}</p>
+          <div class="chart-wrap" style="margin-top:14px;">${renderLevelChart(d.history)}</div>
+        `;
+      } catch (error) {
+        el.innerHTML = `<p class="panel-label">Pegelstand</p><div class="empty-note">Gerade nicht verfügbar.</div>`;
+      }
+    }
     function swimRating(waterC, airC, windKmh, precipMm) {
       if (waterC >= 20 && airC >= 22 && windKmh < 20 && precipMm < 1) return { cls: "", label: "Gut zum Baden" };
       if (waterC >= 17 && airC >= 17 && windKmh < 28) return { cls: "medium", label: "Bedingt geeignet" };
@@ -2368,6 +2412,7 @@
     }
 
     async function loadChiemsee() {
+      loadChiemseeLevel();
       let waterC = null;
       try {
         const data = await fetchJson(`${RUDI_WORKER}/chiemsee/watertemp`, { headers: { Accept: "application/json" } });
@@ -3946,14 +3991,60 @@
       fbMapLayers = L.layerGroup().addTo(fbMap);
     }
 
+    // Auswahl in der Leiste (auf Nutzerwunsch, 21.12.2026): zeigt den
+    // letzten Flug -- bzw. die Live-Spur -- genau dieser Maschine, aus dem
+    // gespeicherten Status (eine Strecke je Maschine, auch ältere Flüge).
+    let fbSelected = null;
+    let fbData = { aircraft: [], flights: [] };
+    function fbSelect(reg) {
+      fbSelected = reg && reg !== fbSelected ? reg : null;
+      document.querySelectorAll("#fbStatusList .fb-chip").forEach((c) => {
+        const on = c.dataset.reg === fbSelected;
+        c.classList.toggle("selected", on);
+        c.setAttribute("aria-pressed", String(on));
+      });
+      renderFbMap(fbData.aircraft, fbData.flights[0]);
+      // Telefon/iPad hochkant: Liste liegt unter der Karte -- hinscrollen
+      if (fbSelected && window.matchMedia("(max-width: 1100px)").matches) {
+        document.getElementById("fbMap").scrollIntoView({ behavior: "smooth", block: "center" });
+      }
+    }
+
     function renderFbMap(aircraft, lastFlight) {
       initFbMap();
       fbMapLayers.clearLayers();
       const legend = document.getElementById("fbMapLegend");
       const airborne = aircraft.filter((a) => a.airborne && Number.isFinite(a.lat) && Number.isFinite(a.lon));
       const bounds = [];
+      const sel = fbSelected ? aircraft.find((a) => a.reg === fbSelected) : null;
+      const reset = ` <button type="button" class="fb-map-reset" data-fb-reset>alle zeigen</button>`;
 
-      if (airborne.length) {
+      if (sel) {
+        const pts = (sel.path || []).filter((p) => Number.isFinite(p.lat) && Number.isFinite(p.lon)).map((p) => [p.lat, p.lon]);
+        const name = `<b style="color:var(--ink)">${escapeHtml(`${sel.type} ${sel.reg}`)}</b>`;
+        // andere Maschinen in der Luft bleiben als Punkt sichtbar
+        airborne.filter((a) => a.reg !== sel.reg).forEach((a) => {
+          L.marker([a.lat, a.lon], { icon: planeDivIcon(a, "#d6452f", false, true) })
+            .bindTooltip(`${a.type} · ${a.reg}`, { direction: "top", offset: [0, -12] }).addTo(fbMapLayers);
+        });
+        if (sel.airborne && Number.isFinite(sel.lat) && Number.isFinite(sel.lon)) {
+          if (pts.length > 1) L.polyline(pts, { color: "#d6452f", weight: 2.5, opacity: 0.7 }).addTo(fbMapLayers);
+          L.marker([sel.lat, sel.lon], { icon: planeDivIcon(sel, "#d6452f", false, true) })
+            .bindTooltip(`${sel.type} · ${sel.reg}`, { direction: "top", offset: [0, -12] }).addTo(fbMapLayers);
+          bounds.push(...pts, [sel.lat, sel.lon]);
+          legend.innerHTML = `<span><span class="legend-swatch" style="background:var(--brick)"></span><i class="fb-legend-txt">Live: ${name}, gestartet ${fbTime(sel.takeoffAt)}</i>${reset}</span>`;
+        } else if (pts.length > 1) {
+          L.polyline(pts, { color: "#000000", weight: 2.5, opacity: 0.8 }).addTo(fbMapLayers);
+          L.circleMarker(pts[0], { radius: 5, color: "#2f8a55", fillColor: "#2f8a55", fillOpacity: 1 }).bindTooltip(`Start${sel.origin ? `: ${escapeHtml(sel.origin)}` : ""}`).addTo(fbMapLayers);
+          L.circleMarker(pts[pts.length - 1], { radius: 5, color: "#d6452f", fillColor: "#d6452f", fillOpacity: 1 }).bindTooltip(`Landung${sel.destination ? `: ${escapeHtml(sel.destination)}` : ""}`).addTo(fbMapLayers);
+          bounds.push(...pts);
+          legend.innerHTML = `<span><i class="fb-legend-txt">Letzter Flug: ${name}, ${fbDate(sel.takeoffAt)} ${fbTime(sel.takeoffAt)}–${sel.landedAt ? fbTime(sel.landedAt) : "?"}</i>${reset}</span>`;
+        } else {
+          const last = pts[0] || (Number.isFinite(sel.lat) && Number.isFinite(sel.lon) ? [sel.lat, sel.lon] : null);
+          if (last) { L.circleMarker(last, { radius: 5, color: "#000", fillColor: "#000", fillOpacity: 1 }).bindTooltip("letzte Position").addTo(fbMapLayers); bounds.push(last); }
+          legend.innerHTML = `<span><i class="fb-legend-txt">Letzter Flug: ${name}, ${sel.takeoffAt ? `${fbDate(sel.takeoffAt)} ${fbTime(sel.takeoffAt)}` : "Zeit unbekannt"} · keine Strecke gespeichert</i>${reset}</span>`;
+        }
+      } else if (airborne.length) {
         airborne.forEach((a) => {
           if (Array.isArray(a.path) && a.path.length > 1) {
             const pts = a.path.map((p) => [p.lat, p.lon]);
@@ -3976,6 +4067,8 @@
         legend.textContent = "Keine Flying Bulls in der Luft";
       }
 
+      const resetBtn = legend.querySelector("[data-fb-reset]");
+      if (resetBtn) resetBtn.addEventListener("click", () => fbSelect(null));
       if (bounds.length > 1) fbMap.fitBounds(bounds, { padding: [40, 40], maxZoom: 11 });
       else if (bounds.length === 1) fbMap.setView(bounds[0], 10);
       else fbMap.setView([47.7933, 13.0043], 7);
@@ -3989,7 +4082,8 @@
         const when = a.airborne
           ? `Gestartet ${fbTime(a.takeoffAt)} · ${a.altitudeM != null ? `${a.altitudeM.toLocaleString("de-DE")} m` : ""}${a.speedKmh != null ? ` · ${a.speedKmh} km/h` : ""}`
           : `${fbDate(a.takeoffAt)} ${fbTime(a.takeoffAt)}–${a.landedAt ? fbTime(a.landedAt) : "?"} · ${fbRelative(a.landedAt || a.takeoffAt)}`;
-        return `<div class="flight-chip fb-chip ${a.airborne ? "airborne" : ""}">
+        const on = a.reg === fbSelected;
+        return `<div class="flight-chip fb-chip ${a.airborne ? "airborne" : ""}${on ? " selected" : ""}" role="button" tabindex="0" aria-pressed="${on}" data-reg="${escapeHtml(a.reg)}" title="Letzten Flug auf der Karte zeigen">
           ${fbPhoto(a.photoUrl, a.type)}
           <div class="flight-chip-body">
             <div class="flight-chip-id">${escapeHtml(a.type)} <span style="color:var(--ink-soft); font-weight:400;">${escapeHtml(a.reg)}</span></div>
@@ -3999,6 +4093,10 @@
           </div>
         </div>`;
       }).join("");
+      list.querySelectorAll(".fb-chip").forEach((chip) => {
+        chip.addEventListener("click", () => fbSelect(chip.dataset.reg));
+        chip.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); fbSelect(chip.dataset.reg); } });
+      });
     }
 
     function renderFbStats(stats) {
@@ -4045,6 +4143,8 @@
           if (a.airborne !== b.airborne) return a.airborne ? -1 : 1;
           return (b.landedAt ?? b.takeoffAt) - (a.landedAt ?? a.takeoffAt);
         });
+        fbData = { aircraft, flights };
+        if (fbSelected && !aircraft.some((a) => a.reg === fbSelected)) fbSelected = null;
         renderFbStatus(aircraft);
         renderFbMap(aircraft, flights[0]);
       } else {
