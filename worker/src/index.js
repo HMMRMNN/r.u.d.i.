@@ -3976,15 +3976,26 @@ const LIVE_CENTERS = {
 // wie die bisherige aviradar-Abdeckung (gemessen bis 255 km), und nur
 // militärische Maschinen in der Antwort -- hält die Antwort klein.
 const LIVE_MILITARY_RADIUS_NM = 140;
+// Erlaubte Umkreise: 54 NM = 100 km (Flugradar, A.L.V.I.N.), 81 NM = 150 km
+// (Luftraum-Kachel der Übersicht), 140 NM (Militär).
+const LIVE_RADII_NM = [54, 81, 140];
 const isMilitaryAircraft = (ac) => (Number(ac.dbFlags) & 1) === 1 || /^Militär/.test(ac.specialReason || "");
 
 async function handleFlightLive(request, env, ctx) {
   const url = new URL(request.url);
-  const centerId = LIVE_CENTERS[url.searchParams.get("center")] ? url.searchParams.get("center") : "grassau";
-  const center = LIVE_CENTERS[centerId];
   const debug = url.searchParams.get("debug") === "1";
   const military = url.searchParams.get("scope") === "military";
-  const diagnostics = { center: centerId, scope: military ? "military" : "all", adsbLolKey: Boolean(env.ADSB_LOL_KEY) };
+  // Mittelpunkt: festes Zentrum (center=grassau|ismaning) oder ein Punkt
+  // (lat/lon, z. B. der frei wählbare Standort von A.L.V.I.N.), auf 0,05°
+  // gerundet (~5 km) -- teilt den Cache und reicht bei 100 km Umkreis.
+  const latQ = Number(url.searchParams.get("lat")), lonQ = Number(url.searchParams.get("lon"));
+  const usePoint = url.searchParams.has("lat") && url.searchParams.has("lon") && Number.isFinite(latQ) && Number.isFinite(lonQ) && Math.abs(latQ) <= 85 && Math.abs(lonQ) <= 180;
+  const round5 = (v) => Math.round(v * 20) / 20;
+  const centerId = usePoint ? `pt${round5(latQ)},${round5(lonQ)}` : LIVE_CENTERS[url.searchParams.get("center")] ? url.searchParams.get("center") : "grassau";
+  const center = usePoint ? { lat: round5(latQ), lon: round5(lonQ) } : LIVE_CENTERS[centerId];
+  const radiusParam = Number(url.searchParams.get("radius"));
+  const radiusNm = LIVE_RADII_NM.includes(radiusParam) ? radiusParam : military ? LIVE_MILITARY_RADIUS_NM : 54;
+  const diagnostics = { center: centerId, radiusNm, scope: military ? "military" : "all", adsbLolKey: Boolean(env.ADSB_LOL_KEY) };
   const fallback = async (reason) => {
     diagnostics.fallback = reason;
     const proxied = await handleFlightProxy(new Request(`${url.origin}/flights/aircraft`, { headers: request.headers }), env, "/aircraft");
@@ -3994,7 +4005,7 @@ async function handleFlightLive(request, env, ctx) {
   };
 
   if (!env.ADSB_LOL_KEY) return fallback("kein ADSB_LOL_KEY");
-  const cacheKey = new Request(`https://rudi-cache.internal/flights/live/${centerId}${military ? "/military" : ""}`);
+  const cacheKey = new Request(`https://rudi-cache.internal/flights/live/${centerId}/${radiusNm}${military ? "/military" : ""}`);
   if (!debug) {
     const cached = await caches.default.match(cacheKey);
     if (cached) {
@@ -4007,7 +4018,7 @@ async function handleFlightLive(request, env, ctx) {
   if (used >= ADSB_LOL_LIVE_BUDGET) return fallback(`Tagesbudget erreicht (${used}/${ADSB_LOL_LIVE_BUDGET})`);
   if (await adsbLolBackoffActive(env)) return fallback("Pause nach 429 (Retry-After)");
 
-  const target = `${ADSB_LOL_API}/point/${center.lat}/${center.lon}/${military ? LIVE_MILITARY_RADIUS_NM : 54}`;
+  const target = `${ADSB_LOL_API}/point/${center.lat}/${center.lon}/${radiusNm}`;
   let data;
   try {
     const response = await adsbLolFetch(env, target);
@@ -4033,7 +4044,7 @@ async function handleFlightLive(request, env, ctx) {
     ac: acOut,
     now: nowMs,
     total: acOut.length,
-    msg: military ? `adsb.lol live, nur Militär (${LIVE_MILITARY_RADIUS_NM} NM)` : "adsb.lol live",
+    msg: military ? `adsb.lol live, nur Militär (${radiusNm} NM)` : `adsb.lol live (${radiusNm} NM)`,
     ...ADSB_LOL_ATTRIBUTION,
   };
   ctx.waitUntil(caches.default.put(cacheKey, new Response(JSON.stringify(body), {
