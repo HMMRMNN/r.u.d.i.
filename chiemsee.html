@@ -54,6 +54,7 @@
     .metric-hero-arrow { font-size: 30px; padding-bottom: 8px; opacity: 0.85; }
     .metric-note { margin-top: 6px; font-size: 11px; opacity: 0.6; }
     .metric-note + .metric-note { margin-top: 3px; opacity: 0.5; }
+    .metric-note.level-note { opacity: 0.85; }
 
     .chart-wrap { flex: 1; margin-top: 14px; min-height: 0; }
     .chart-wrap svg { width: 100%; height: 100%; display: block; }
@@ -196,9 +197,11 @@
 
     async function loadWaterTemp() {
       try {
-        const [currentRes, historyRes] = await Promise.all([
+        const [currentRes, historyRes, levelRes] = await Promise.all([
           fetch(`${RUDI_WORKER}/chiemsee/watertemp`, { headers: { Accept: "application/json" }, cache: "no-store" }),
           fetch(`${RUDI_WORKER}/chiemsee/watertemp/history`, { headers: { Accept: "application/json" }, cache: "no-store" }),
+          // Pegel (GKD, gleiche Station) -- optional, fehlt er, bleibt die Zeile weg
+          fetch(`${RUDI_WORKER}/chiemsee/waterlevel`, { headers: { Accept: "application/json" }, cache: "no-store" }).catch(() => null),
         ]);
         if (!currentRes.ok) throw new Error(`HTTP ${currentRes.status}`);
         const data = await currentRes.json();
@@ -213,6 +216,17 @@
 
         const rangeNote = history && history.length > 1 ? `Verlauf seit ${escapeHtml(history[0].date)}` : "";
 
+        let levelNote = "";
+        if (levelRes && levelRes.ok) {
+          const lv = await levelRes.json();
+          if (Number.isFinite(lv.levelM)) {
+            const m2 = lv.levelM.toLocaleString("de-DE", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            const change = Number.isFinite(lv.changeCm) ? ` &middot; ${lv.changeCm > 0 ? "+" : lv.changeCm < 0 ? "&minus;" : "&plusmn;"}${Math.abs(lv.changeCm)} cm in ${lv.changeHours} h` : "";
+            const mean = lv.meanM.toLocaleString("de-DE", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            levelNote = `Pegel ${m2} m &uuml;. NHN${change}<br>${Math.abs(lv.diffMeanCm)} cm ${lv.diffMeanCm >= 0 ? "&uuml;ber" : "unter"} Mittelwasser (${mean} m)`;
+          }
+        }
+
         waterCol.innerHTML = `
           <p class="col-label">Wassertemperatur</p>
           <div class="metric-hero">
@@ -220,6 +234,7 @@
             <span class="metric-hero-unit">&deg;C</span>
           </div>
           <p class="metric-note mono">Station ${escapeHtml(data.station)} &middot; ${escapeHtml(data.measuredAt)}</p>
+          ${levelNote ? `<p class="metric-note mono level-note">${levelNote}</p>` : ""}
           <div class="chart-wrap">${history ? renderTempChart(history) : '<div class="empty mono">Verlauf gerade nicht verfügbar.</div>'}</div>
           ${rangeNote ? `<p class="metric-note mono">${rangeNote}</p>` : ""}
         `;

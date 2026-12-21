@@ -116,6 +116,11 @@ export default {
         case "/chiemsee/watertemp/history":
           return await handleChiemseeWaterTempHistory(request, env);
 
+        // Additiv (auf Nutzerwunsch, 21.12.2026): Pegelstand des Chiemsees,
+        // gleiche GKD-Messstation "Stock" wie die Wassertemperatur.
+        case "/chiemsee/waterlevel":
+          return await handleChiemseeWaterLevel(request, env);
+
         // Additiv (auf Nutzerwunsch): DWD-Unwetterwarnungen für den
         // Landkreis Traunstein (Grassau liegt darin) -- über den
         // offiziellen ArcGIS-FeatureServer des DWD, gefiltert nach
@@ -995,6 +1000,120 @@ async function handleWeatherWarnings(request, env) {
   } catch (error) {
     logEvent("weather_warnings_failed", { error: errorMessage(error) });
     return jsonResponse({ error: "Weather warnings unavailable", detail: errorMessage(error) }, 502, request);
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+// Pegel Stock / Chiemsee (GKD Bayern, Messstelle 18400503). Kennwerte laut
+// GKD-Statistik 1907-2024 (gkd.bayern.de/en/lakes/waterlevel/inn/
+// stock-18400503/statistics): Pegelnullpunkt 517,34 m NHN (DHHN2016),
+// Mittelwasser 518,18 m (Winter 518,05 m, Sommer 518,30 m), höchster
+// Stand 519,98 m am 03.06.2013.
+const CHIEMSEE_GAUGE = {
+  station: "Stock / Chiemsee",
+  pnpM: 517.34,
+  mwM: 518.18,
+  mwPeriod: "1907–2024",
+  hhwM: 519.98,
+  hhwDate: "03.06.2013",
+  url: "https://www.gkd.bayern.de/de/seen/wasserstand/inn/stock-18400503/messwerte",
+  statsUrl: "https://www.gkd.bayern.de/en/lakes/waterlevel/inn/stock-18400503/statistics",
+};
+
+// Liest die Messwert-Tabelle der GKD-Seite: Datum + Uhrzeit, danach die
+// erste Zelle, die nur eine Zahl enthält. Seen führt der GKD in m NHN
+// (z. B. 517,89); falls die Seite stattdessen cm über Pegelnull zeigt,
+// wird umgerechnet. Werte außerhalb 515-522 m gelten als Lesefehler.
+function parseChiemseeWaterLevel(html) {
+  const pattern = /(\d{2})\.(\d{2})\.(\d{4})\s*(\d{2}):(\d{2})[^<]*<[\s\S]{0,200}?>\s*(\d{1,3}(?:,\d{1,3})?)[^<\d]{0,12}</g;
+  const seen = new Set();
+  const readings = [];
+  for (const m of html.matchAll(pattern)) {
+    const [, dd, mo, yyyy, hh, mi, value] = m;
+    const measuredAt = `${dd}.${mo}.${yyyy} ${hh}:${mi}`;
+    if (seen.has(measuredAt)) continue;
+    const raw = Number(value.replace(",", "."));
+    if (!Number.isFinite(raw)) continue;
+    const levelM = raw >= 400 ? raw : CHIEMSEE_GAUGE.pnpM + raw / 100;
+    if (levelM < 515 || levelM > 522) continue;
+    seen.add(measuredAt);
+    // Zeitstempel nur für Abstände zwischen Messungen (Ortszeit der Seite)
+    readings.push({ measuredAt, ts: Date.UTC(+yyyy, +mo - 1, +dd, +hh, +mi), levelM: Math.round(levelM * 100) / 100, unit: raw >= 400 ? "m NHN" : "cm" });
+  }
+  return readings.sort((a, b) => b.ts - a.ts);
+}
+
+async function handleChiemseeWaterLevel(request, env) {
+  const debug = new URL(request.url).searchParams.get("debug") === "1";
+  const cache = caches.default;
+  const cacheKey = new Request(`${new URL(request.url).origin}/__rudi_cache/chiemsee-waterlevel`, { method: "GET" });
+  if (!debug) {
+    const cached = await cache.match(cacheKey);
+    if (cached) {
+      const headers = new Headers(cached.headers);
+      Object.entries(corsHeaders(request)).forEach(([k, v]) => headers.set(k, v));
+      headers.set("X-RUDI-Cache", "HIT");
+      return new Response(cached.body, { status: 200, headers });
+    }
+  }
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 10000);
+  let html = "";
+  try {
+    const response = await fetch(CHIEMSEE_GAUGE.url, {
+      headers: { "User-Agent": "R.U.D.I.-Dashboard/1.0", Accept: "text/html" }, signal: controller.signal,
+    });
+    if (!response.ok) throw new Error(`GKD Bayern returned HTTP ${response.status}`);
+    html = await response.text();
+    const readings = parseChiemseeWaterLevel(html);
+    if (!readings.length) throw new Error("Could not find water level values in page");
+
+    const latest = readings[0];
+    // Änderung gegenüber der Messung vor gut 24 Stunden (gemessen, nicht
+    // geschätzt); liefert die Seite keinen so alten Wert, die älteste.
+    const ref = readings.find((r) => latest.ts - r.ts >= 23.5 * 3600e3) || readings[readings.length - 1];
+    const refHours = Math.round((latest.ts - ref.ts) / 3600e3);
+    // Verlauf: volle Stunden, älteste zuerst, höchstens 7 Tage
+    const history = readings
+      .filter((r) => r.measuredAt.endsWith(":00") && latest.ts - r.ts <= 7 * 86400e3)
+      .reverse()
+      .map(({ measuredAt, levelM }) => ({ measuredAt, levelM }));
+
+    const payload = {
+      station: CHIEMSEE_GAUGE.station,
+      levelM: latest.levelM,
+      measuredAt: latest.measuredAt,
+      cmAbovePnp: Math.round((latest.levelM - CHIEMSEE_GAUGE.pnpM) * 100),
+      changeCm: refHours > 0 ? Math.round((latest.levelM - ref.levelM) * 100) : null,
+      changeHours: refHours > 0 ? refHours : null,
+      meanM: CHIEMSEE_GAUGE.mwM,
+      meanPeriod: CHIEMSEE_GAUGE.mwPeriod,
+      diffMeanCm: Math.round((latest.levelM - CHIEMSEE_GAUGE.mwM) * 100),
+      pnpM: CHIEMSEE_GAUGE.pnpM,
+      highestM: CHIEMSEE_GAUGE.hhwM,
+      highestDate: CHIEMSEE_GAUGE.hhwDate,
+      history,
+      pageUnit: latest.unit,
+      source: "Gewässerkundlicher Dienst Bayern",
+      sourceUrl: CHIEMSEE_GAUGE.url,
+      statsUrl: CHIEMSEE_GAUGE.statsUrl,
+    };
+    if (debug) payload.debug = { readings: readings.length, first: readings.slice(0, 3) };
+    const result = jsonResponse(payload, 200, request, { "Cache-Control": "public, max-age=1800" });
+    if (!debug) await cache.put(cacheKey, result.clone());
+    return result;
+  } catch (error) {
+    logEvent("chiemsee_waterlevel_failed", { error: errorMessage(error) });
+    const body = { error: "Water level unavailable", detail: errorMessage(error) };
+    // Prüfansicht: Ausschnitt der (öffentlichen) GKD-Seite, um den Parser
+    // an eine geänderte Tabelle anzupassen
+    if (debug && html) {
+      const at = Math.max(0, html.search(/Wasserstand|Messwerte|<table/i));
+      body.snippet = htmlToText(html.slice(at, at + 6000)).replace(/\n{2,}/g, "\n").slice(0, 1500);
+    }
+    return jsonResponse(body, 502, request);
   } finally {
     clearTimeout(timeout);
   }
