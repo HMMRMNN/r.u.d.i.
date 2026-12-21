@@ -271,6 +271,10 @@ export default {
         case "/heizoel/preise":
           return await handleHeizoelPrices(request, env);
 
+        // Strom: Zählerstände (HT/NT getrennt) des Zweitarifzählers
+        case "/strom":
+          return await handleStrom(request, env);
+
         // Gemessene Tagesmitteltemperaturen (DWD-Station über Bright Sky)
         // für die Verbrauchsanalyse je Gradtag auf der Heizöl-Seite.
         case "/heizoel/temperaturen":
@@ -5178,6 +5182,87 @@ async function handleHeizoel(request, env) {
   if (previous) await env.RUDI_KV.put(`${HEIZOEL_KEY}:prev`, previous);
   data.updatedAt = new Date().toISOString();
   await env.RUDI_KV.put(HEIZOEL_KEY, JSON.stringify(data));
+  return jsonResponse(data, 200, request);
+}
+
+/* =========================================================
+   STROM FÜR R.U.D.I. -- DESKTOP-SEITE "STROM"
+
+   Additiv (auf Nutzerwunsch, 21.12.2026), gebaut wie beim Heizöl:
+   GET/POST /strom speichert nur die Zählerstände des Zweitarifzählers
+   (HT und NT getrennt, beide Pflicht); Verbrauch und Kosten rechnet die
+   Desktop-Seite. Beim ersten Aufruf gelten die fünf Ablesungen aus der
+   Übergabe. Vor jeder Änderung wird der alte Stand als strom:data:prev
+   gesichert.
+     POST {action:"add", date:"2026-12-21", ht:1923.1, nt:90605.6, note?, replaceDate?}
+     POST {action:"remove", date:"2026-12-21"}
+     POST {action:"undo"}
+     POST {action:"tariff", from:"2027-01-01", htCt:32.6, ntCt:32.6, baseEurMonth:18.9}
+   Tarif Vattenfall laut Nutzer: 32,60 ct/kWh (HT und NT gleich),
+   Grundpreis 18,90 €/Monat, tageweise (× 12 / 365).
+   ========================================================= */
+
+const STROM_KEY = "strom:data";
+const STROM_DEFAULT = {
+  provider: "Vattenfall",
+  tariffs: [{ from: "2000-01-01", htCt: 32.6, ntCt: 32.6, baseEurMonth: 18.9 }],
+  readings: [
+    { date: "2026-09-19", ht: 1426.6, nt: 90301.6 },
+    { date: "2026-11-08", ht: 1617.8, nt: 90424.1 },
+    { date: "2026-11-15", ht: 1649.5, nt: 90447.0 },
+    { date: "2026-12-05", ht: 1811.9, nt: 90523.2 },
+    { date: "2026-12-21", ht: 1923.1, nt: 90605.6 },
+  ],
+};
+
+async function loadStrom(env) {
+  const stored = await env.RUDI_KV.get(STROM_KEY, "json");
+  return stored && Array.isArray(stored.readings) ? stored : JSON.parse(JSON.stringify(STROM_DEFAULT));
+}
+
+async function handleStrom(request, env) {
+  requireKv(env);
+  const data = await loadStrom(env);
+  if (request.method !== "POST") return jsonResponse(data, 200, request);
+
+  const body = await request.json().catch(() => null);
+  if (!body || typeof body !== "object") return jsonResponse({ error: "Ungültiger JSON-Body" }, 400, request);
+  const isDate = (v) => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v));
+  const num = (v, min, max) => (v === undefined || v === null || v === "" ? null : Number.isFinite(Number(v)) && Number(v) >= min && Number(v) <= max ? Math.round(Number(v) * 100) / 100 : NaN);
+
+  if (body.action === "add") {
+    const ht = num(body.ht, 0, 9999999), nt = num(body.nt, 0, 9999999);
+    if (!isDate(body.date) || ht === null || nt === null || Number.isNaN(ht) || Number.isNaN(nt) || (body.replaceDate !== undefined && !isDate(body.replaceDate))) {
+      return jsonResponse({ error: "Datum (JJJJ-MM-TT) sowie HT und NT in kWh nötig", beispiel: { action: "add", date: "2026-12-21", ht: 1923.1, nt: 90605.6 } }, 400, request);
+    }
+    const entry = { date: body.date, ht, nt };
+    if (typeof body.note === "string" && body.note.trim()) entry.note = body.note.trim().slice(0, 120);
+    data.readings = data.readings.filter((r) => r.date !== body.date && r.date !== body.replaceDate).concat(entry).sort((a, b) => a.date.localeCompare(b.date)).slice(-2000);
+  } else if (body.action === "remove") {
+    if (!isDate(body.date)) return jsonResponse({ error: "Datum fehlt" }, 400, request);
+    data.readings = data.readings.filter((r) => r.date !== body.date);
+  } else if (body.action === "undo") {
+    const prevRaw = await env.RUDI_KV.get(`${STROM_KEY}:prev`);
+    if (!prevRaw) return jsonResponse({ error: "Kein früherer Stand gespeichert" }, 400, request);
+    const currentRaw = await env.RUDI_KV.get(STROM_KEY);
+    await env.RUDI_KV.put(STROM_KEY, prevRaw);
+    if (currentRaw) await env.RUDI_KV.put(`${STROM_KEY}:prev`, currentRaw);
+    return jsonResponse(await loadStrom(env), 200, request);
+  } else if (body.action === "tariff") {
+    const htCt = num(body.htCt, 1, 300), ntCt = num(body.ntCt, 1, 300), baseEurMonth = num(body.baseEurMonth, 0, 500);
+    if (!isDate(body.from) || [htCt, ntCt, baseEurMonth].some((v) => v === null || Number.isNaN(v))) {
+      return jsonResponse({ error: "Tarif: gültig ab (JJJJ-MM-TT), Arbeitspreis HT und NT in ct/kWh, Grundpreis in €/Monat" }, 400, request);
+    }
+    data.tariffs = data.tariffs.filter((t) => t.from !== body.from).concat({ from: body.from, htCt, ntCt, baseEurMonth }).sort((a, b) => a.from.localeCompare(b.from)).slice(-50);
+  } else {
+    return jsonResponse({ error: "action muss add, remove, undo oder tariff sein" }, 400, request);
+  }
+
+  // Sicherung für "Rückgängig" -- beim allerersten Speichern die Startwerte
+  const previous = await env.RUDI_KV.get(STROM_KEY);
+  await env.RUDI_KV.put(`${STROM_KEY}:prev`, previous || JSON.stringify(STROM_DEFAULT));
+  data.updatedAt = new Date().toISOString();
+  await env.RUDI_KV.put(STROM_KEY, JSON.stringify(data));
   return jsonResponse(data, 200, request);
 }
 

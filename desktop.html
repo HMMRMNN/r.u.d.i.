@@ -587,6 +587,9 @@
   .hz-del[data-edit]:hover { color: var(--ink); }
   .hz-undo { border: none; background: none; padding: 0; cursor: pointer; font: inherit; color: var(--ink); text-decoration: underline; }
   .hz-warn { color: var(--brick); }
+  /* Strom: HT und NT nebeneinander */
+  .st-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .st-total td { font-weight: 600; border-top: 1px solid var(--line); }
   .hz-verdict { display: inline-block; font-family: var(--mono); font-size: 10px; font-weight: 400; padding: 1px 8px; margin-left: 4px; border-radius: 999px; background: var(--panel); vertical-align: 1px; }
   .hz-chart-wrap { position: relative; }
   .hz-k { display: flex; gap: 18px; flex-wrap: wrap; align-items: baseline; margin: 2px 0 10px; }
@@ -794,6 +797,7 @@
         <button class="nav-item" data-page="training">Training</button>
         <span class="tiny" style="margin-top:.9em;">Haus</span>
         <button class="nav-item" data-page="heizoel">Heizöl</button>
+        <button class="nav-item" data-page="strom">Strom</button>
       </nav>
       <div class="head-col right caption">
         <span class="tiny">Automatik</span>
@@ -1273,6 +1277,65 @@
           <div class="panel" id="hzPriceMonthsPanel"><p class="panel-label">Monatsdurchschnitt · letzte 12 Monate</p><div class="empty-note">Lädt…</div></div>
         </div>
         <p class="footer-note">Außentemperatur: gemessene Tagesmittel der nächsten DWD-Station (über Bright Sky); Vorhersage: Open-Meteo. Tank: rund, aufrecht, 3000 L = 108 cm (27,78 L je cm). Messwerte werden im R.U.D.I.-Worker gespeichert. Preise: HeizOel24 und esyoil, Tagespreise inkl. MwSt. für eine Abladestelle, ohne Gewähr.</p>
+      </section>
+
+      <!-- ======================= STROM ======================= -->
+      <section class="page" id="page-strom">
+        <div class="page-head">
+          <div class="entry-title"><span class="spaced">Strom</span><span class="caption">17</span></div>
+          <div class="intro">
+            <div class="c4"><h1 class="t-head">Strom</h1><p class="t-sub">Zähler · Verbrauch · Kosten</p></div>
+            <div class="c5 caption"><p>Verbrauch und Kosten aus deinen Zählerständen (HT und NT getrennt), je Ablesezeitraum und je Monat, mit Hochrechnung für den laufenden Monat.</p></div>
+            <div class="push caption"><span id="stStamp">Stand: lädt…</span></div>
+          </div>
+        </div>
+
+        <div class="grid overview-grid" id="stStats">
+          <div class="panel stat-card"><p class="panel-label">Kosten pro Monat</p><div class="empty-note">Lädt…</div></div>
+          <div class="panel stat-card"><p class="panel-label">Verbrauch zuletzt</p><div class="empty-note">Lädt…</div></div>
+          <div class="panel stat-card"><p class="panel-label">Dieser Monat</p><div class="empty-note">Lädt…</div></div>
+          <div class="panel stat-card"><p class="panel-label">Seit Beginn</p><div class="empty-note">Lädt…</div></div>
+        </div>
+
+        <div class="grid hz-main" style="margin-top:18px;">
+          <div class="panel" id="stChartPanel"><p class="panel-label">Kosten je Monat</p><div class="empty-note">Lädt…</div></div>
+          <div class="panel hz-side st-side">
+            <p class="panel-label">Neuer Zählerstand</p>
+            <form id="stForm" class="hz-form" autocomplete="off">
+              <label>Datum<input type="date" name="date" required></label>
+              <div class="st-pair">
+                <label>HT · Hochtarif (kWh)<input type="number" name="ht" step="0.1" min="0" inputmode="decimal" required></label>
+                <label>NT · Niedertarif (kWh)<input type="number" name="nt" step="0.1" min="0" inputmode="decimal" required></label>
+              </div>
+              <p class="pg-note" id="stLast">&nbsp;</p>
+              <p class="pg-note" id="stPreview">&nbsp;</p>
+              <label>Notiz<input type="text" name="note" maxlength="120" placeholder="optional"></label>
+              <button type="submit" class="toggle-btn active" id="stSubmit">Zählerstand speichern</button>
+              <button type="button" class="toggle-btn" id="stEditCancel" hidden>Abbrechen</button>
+              <p class="pg-note" id="stFormMsg"></p>
+            </form>
+            <details class="hz-settings">
+              <summary>Tarif</summary>
+              <p class="pg-note" id="stTariffList" style="margin:10px 0 0;"></p>
+              <form id="stTariff" class="hz-form hz-form-row">
+                <label>Gültig ab<input type="date" name="from" required></label>
+                <label>HT ct/kWh<input type="number" name="htCt" step="0.01" min="1" required></label>
+                <label>NT ct/kWh<input type="number" name="ntCt" step="0.01" min="1" required></label>
+                <label>Grundpreis €/Monat<input type="number" name="baseEurMonth" step="0.01" min="0" required></label>
+                <button type="submit" class="toggle-btn">Tarif speichern</button>
+              </form>
+            </details>
+          </div>
+        </div>
+
+        <div class="grid" style="grid-template-columns: 2fr 3fr; margin-top:18px; align-items:start;">
+          <div class="panel" id="stReadingsPanel"><p class="panel-label">Zählerstände</p><div class="empty-note">Lädt…</div></div>
+          <div class="panel" id="stIntervalsPanel"><p class="panel-label">Verbrauch je Ablesezeitraum</p><div class="empty-note">Lädt…</div></div>
+        </div>
+        <div class="grid" style="grid-template-columns: 1fr; margin-top:18px;">
+          <div class="panel" id="stMonthsPanel"><p class="panel-label">Kosten je Monat</p><div class="empty-note">Lädt…</div></div>
+        </div>
+        <p class="footer-note" id="stFooter">Tarif Vattenfall. Grundpreis tageweise (Monatspreis × 12 / 365 je Tag). Monatswerte: Verbrauch zwischen zwei Ablesungen gleichmäßig auf die Tage verteilt. Hochrechnung aus dem letzten Ablesezeitraum. Zählerstände werden im R.U.D.I.-Worker gespeichert.</p>
       </section>
 
     </main>
@@ -5168,6 +5231,262 @@
       loadHzTemps(hzState.data).catch(() => { hzState.temps = false; }).then(renderHeizoel);
     }
 
+    // ---------------------------------------------------------------
+    // Strom (auf Nutzerwunsch, 21.12.2026): Zweitarifzähler, HT und NT
+    // getrennt eingegeben. Verbrauch zwischen zwei Ablesungen gleichmäßig
+    // auf die Tage verteilt (Tag der neuen Ablesung zählt zum nächsten
+    // Zeitraum), Preise je Tag nach dem dann gültigen Tarif, Grundpreis
+    // tageweise (Monatspreis × 12 / 365) -- wie in der Übergabe gerechnet.
+    // ---------------------------------------------------------------
+    const stState = { data: null };
+    const stDayNo = (iso) => Math.round(Date.parse(`${iso}T00:00:00Z`) / 86400000);
+    const stIso = (n) => new Date(n * 86400000).toISOString().slice(0, 10);
+    const stNum = (v, d = 1) => Number(v).toLocaleString("de-DE", { minimumFractionDigits: d, maximumFractionDigits: d });
+    const stEur = (v) => `${Number(v).toLocaleString("de-DE", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
+    const stDate = (iso, opts = { day: "2-digit", month: "2-digit", year: "numeric" }) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("de-DE", { ...opts, timeZone: "UTC" });
+    const stShort = (iso) => stDate(iso, { day: "numeric", month: "numeric" });
+    // wie auf der Rechnung: Strom und Grundpreis je Position auf Cent gerundet
+    const stCent = (v) => Math.round(v * 100) / 100;
+    const stMonthName = (key, long = true) => new Date(`${key}-15T12:00:00Z`).toLocaleDateString("de-DE", { month: long ? "long" : "short", year: "numeric", timeZone: "UTC" });
+    const stToday = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Berlin" });
+    function stTariffAt(data, iso) {
+      const ts = [...(data.tariffs || [])].sort((a, b) => a.from.localeCompare(b.from));
+      let cur = ts[0];
+      for (const t of ts) if (t.from <= iso) cur = t;
+      return cur;
+    }
+    const stBasePerDay = (t) => (t.baseEurMonth * 12) / 365;
+
+    function stAnalyze(data) {
+      const rs = [...(data.readings || [])].sort((a, b) => a.date.localeCompare(b.date));
+      const intervals = [], perDay = new Map();
+      for (let i = 1; i < rs.length; i++) {
+        const a = rs[i - 1], b = rs[i], d0 = stDayNo(a.date), d1 = stDayNo(b.date), n = d1 - d0;
+        if (n <= 0) continue;
+        const ht = b.ht - a.ht, nt = b.nt - a.nt;
+        let energy = 0, base = 0;
+        for (let d = d0; d < d1; d++) {
+          const t = stTariffAt(data, stIso(d));
+          energy += (ht / n) * t.htCt / 100 + (nt / n) * t.ntCt / 100;
+          base += stBasePerDay(t);
+          perDay.set(d, { ht: ht / n, nt: nt / n });
+        }
+        energy = stCent(energy); base = stCent(base);
+        intervals.push({ from: a.date, to: b.date, days: n, ht, nt, kwh: ht + nt, perDay: (ht + nt) / n, htPerDay: ht / n, ntPerDay: nt / n, energy, base, total: stCent(energy + base), bad: ht < 0 || nt < 0 });
+      }
+      const months = new Map();
+      for (const [d, v] of perDay) {
+        const iso = stIso(d), key = iso.slice(0, 7), t = stTariffAt(data, iso);
+        const m = months.get(key) || { key, days: 0, ht: 0, nt: 0, energy: 0, base: 0, first: iso, last: iso };
+        m.days++; m.ht += v.ht; m.nt += v.nt; m.last = iso;
+        m.energy += v.ht * t.htCt / 100 + v.nt * t.ntCt / 100; m.base += stBasePerDay(t);
+        months.set(key, m);
+      }
+      const monthList = [...months.values()].sort((a, b) => a.key.localeCompare(b.key)).map((m) => {
+        const [y, mo] = m.key.split("-").map(Number);
+        const energy = stCent(m.energy), base = stCent(m.base);
+        return { ...m, energy, base, kwh: m.ht + m.nt, total: stCent(energy + base), monthDays: new Date(Date.UTC(y, mo, 0)).getUTCDate() };
+      });
+      const last = intervals[intervals.length - 1] || null;
+      // Hochrechnung (Prognose): letzter Ablesezeitraum je Tag, aktueller Tarif
+      const today = stToday(), tNow = stTariffAt(data, today);
+      const perMonth = last ? (last.htPerDay * tNow.htCt / 100 + last.ntPerDay * tNow.ntCt / 100) * 365 / 12 + tNow.baseEurMonth : null;
+      // Laufender Monat: erfasste Tage + Rest bis Monatsende hochgerechnet
+      const curKey = today.slice(0, 7);
+      const [cy, cm] = curKey.split("-").map(Number);
+      const curDays = new Date(Date.UTC(cy, cm, 0)).getUTCDate();
+      const cur = monthList.find((m) => m.key === curKey) || { key: curKey, days: 0, kwh: 0, ht: 0, nt: 0, energy: 0, base: 0, total: 0, monthDays: curDays };
+      let curForecast = null;
+      if (last) {
+        const lastCovered = Math.max(stDayNo(rs[rs.length - 1].date), stDayNo(`${curKey}-01`));
+        const monthEnd = stDayNo(`${curKey}-${String(curDays).padStart(2, "0")}`);
+        let fEnergy = 0, fBase = 0, fKwh = 0;
+        for (let d = lastCovered; d <= monthEnd; d++) {
+          const t = stTariffAt(data, stIso(d));
+          fEnergy += last.htPerDay * t.htCt / 100 + last.ntPerDay * t.ntCt / 100; fBase += stBasePerDay(t); fKwh += last.perDay;
+        }
+        curForecast = { total: cur.total + fEnergy + fBase, kwh: cur.kwh + fKwh, restDays: Math.max(0, monthEnd - lastCovered + 1) };
+      }
+      const sum = intervals.reduce((acc, x) => ({ days: acc.days + x.days, ht: acc.ht + x.ht, nt: acc.nt + x.nt, kwh: acc.kwh + x.kwh, energy: stCent(acc.energy + x.energy), base: stCent(acc.base + x.base), total: stCent(acc.total + x.total) }), { days: 0, ht: 0, nt: 0, kwh: 0, energy: 0, base: 0, total: 0 });
+      return { rs, intervals, months: monthList, last, perMonth, cur, curForecast, sum, tNow };
+    }
+
+    function stChart(A) {
+      if (!A.months.length) return `<div class="empty-note">Ab zwei Zählerständen erscheinen hier die Monatskosten.</div>`;
+      const W = innerWidthOf(document.getElementById("stChartPanel"), 640), H = 240, padL = 8, padR = 8, top = 26, base = H - 34;
+      const items = A.months.map((m) => ({ m, fc: m.key === A.cur.key && A.curForecast ? A.curForecast.total : null }));
+      const maxV = Math.max(10, ...items.map((x) => Math.max(x.m.total, x.fc || 0)));
+      const slot = (W - padL - padR) / items.length, bw = Math.min(24, slot * 0.5);
+      const y = (v) => base - (v / maxV) * (base - top);
+      const mono = 'font-family="Geist Mono, monospace" font-size="11" fill="#8a8a8a"';
+      const bars = items.map(({ m, fc }, i) => {
+        const cx = padL + slot * (i + 0.5), x = cx - bw / 2, partial = m.days < m.monthDays;
+        const solid = `<path d="M${x},${base} V${(y(m.total) + 4).toFixed(1)} Q${x},${y(m.total).toFixed(1)} ${x + 4},${y(m.total).toFixed(1)} H${x + bw - 4} Q${x + bw},${y(m.total).toFixed(1)} ${x + bw},${(y(m.total) + 4).toFixed(1)} V${base} Z" fill="#000"><title>${stMonthName(m.key)}: ${stEur(m.total)} (${m.days} von ${m.monthDays} Tagen, ${stNum(m.kwh)} kWh)</title></path>`;
+        const fcBar = fc ? `<rect x="${x + 0.75}" y="${y(fc).toFixed(1)}" width="${bw - 1.5}" height="${(y(m.total) - y(fc)).toFixed(1)}" rx="3" fill="none" stroke="#000" stroke-width="1.5" stroke-dasharray="4 3"><title>Hochrechnung bis Monatsende: ${stEur(fc)}</title></rect>` : "";
+        const label = `<text x="${cx}" y="${(y(fc || m.total) - 8).toFixed(1)}" text-anchor="middle" font-family="Geist Mono, monospace" font-size="12" fill="#000">${fc ? "≈ " : ""}${Math.round(fc || m.total)} €</text>`;
+        const sub = `<text x="${cx}" y="${H - 16}" text-anchor="middle" ${mono}>${stMonthName(m.key, false).replace(" ", " ’").replace(/ ’\d\d(\d\d)/, " ’$1")}</text>${partial && !fc ? `<text x="${cx}" y="${H - 3}" text-anchor="middle" ${mono}>${m.days} Tage</text>` : fc ? `<text x="${cx}" y="${H - 3}" text-anchor="middle" ${mono}>Prognose</text>` : ""}`;
+        return solid + fcBar + label + sub;
+      }).join("");
+      return `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Stromkosten je Monat">
+        <line x1="0" x2="${W}" y1="${base + 0.5}" y2="${base + 0.5}" stroke="#d2d2d2"/>${bars}</svg>
+        <p class="pg-note" style="margin-top:6px;">Schwarz: aus Zählerständen (Verbrauch anteilig auf die Tage verteilt). Gestrichelt: Hochrechnung bis Monatsende aus dem letzten Ablesezeitraum.${A.months[0] && A.months[0].days < A.months[0].monthDays ? ` Erster Monat erst ab ${stShort(A.months[0].first)}` : ""}</p>`;
+    }
+
+    function renderStrom() {
+      const data = stState.data;
+      if (!data) return;
+      const A = stAnalyze(data);
+      const stats = document.getElementById("stStats");
+      const card = (label, value, meta) => `<div class="panel stat-card"><p class="panel-label">${label}</p><div class="stat-value">${value}</div><p class="stat-meta">${meta}</p></div>`;
+      const t = A.tNow;
+      const price = t.htCt === t.ntCt ? `${stNum(t.htCt, 2)} ct/kWh` : `HT ${stNum(t.htCt, 2)} · NT ${stNum(t.ntCt, 2)} ct/kWh`;
+      stats.innerHTML = A.last ? [
+        card("Kosten pro Monat", `≈ ${Math.round(A.perMonth)}<span class="stat-unit"> €</span>`, `hochgerechnet aus ${stNum(A.last.perDay)} kWh/Tag (${stShort(A.last.from)}–${stShort(A.last.to)}), ${price} + ${stNum(t.baseEurMonth, 2)} € Grundpreis`),
+        card("Verbrauch zuletzt", `${stNum(A.last.perDay)}<span class="stat-unit"> kWh/Tag</span>`, `HT ${stNum(A.last.htPerDay)} · NT ${stNum(A.last.ntPerDay)} kWh/Tag · ${A.last.days} Tage bis ${stShort(A.last.to)}`),
+        card(stMonthName(A.cur.key).replace(/ \d{4}$/, ""), A.curForecast ? `≈ ${Math.round(A.curForecast.total)}<span class="stat-unit"> €</span>` : "–", A.curForecast ? `bisher ${stEur(A.cur.total)} (${A.cur.days} Tage)${A.curForecast.restDays ? `, ${A.curForecast.restDays} Tage hochgerechnet` : ""}` : "noch keine Daten"),
+        card(`Seit ${stShort(A.rs[0].date)}`, `${stNum(A.sum.total, 2)}<span class="stat-unit"> €</span>`, `${stNum(A.sum.kwh)} kWh in ${A.sum.days} Tagen · Ø ${stNum(A.sum.kwh / A.sum.days)} kWh/Tag`),
+      ].join("") : `<div class="panel" style="grid-column:1/-1"><div class="empty-note">Ab zwei Zählerständen werden Verbrauch und Kosten berechnet.</div></div>`;
+
+      document.getElementById("stChartPanel").innerHTML = `<p class="panel-label">Kosten je Monat</p>${stChart(A)}`;
+
+      // Zählerstände mit Bearbeiten/Löschen
+      const rp = document.getElementById("stReadingsPanel");
+      rp.innerHTML = `<p class="panel-label">Zählerstände</p><table class="flight-table"><thead><tr><th>Datum</th><th style="text-align:right">HT kWh</th><th style="text-align:right">NT kWh</th><th></th></tr></thead><tbody>
+        ${[...A.rs].reverse().map((r) => `<tr><td class="mono">${stDate(r.date)}${r.note ? `<br><small>${escapeHtml(r.note)}</small>` : ""}</td><td class="num-cell">${stNum(r.ht)}</td><td class="num-cell">${stNum(r.nt)}</td>
+          <td style="white-space:nowrap"><button class="hz-del" data-st-edit="${r.date}" title="Zählerstand bearbeiten">✎</button><button class="hz-del" data-st-del="${r.date}" title="Zählerstand löschen">×</button></td></tr>`).join("")}
+      </tbody></table>`;
+      rp.querySelectorAll("[data-st-edit]").forEach((b) => b.addEventListener("click", () => stEditStart(b.dataset.stEdit)));
+      rp.querySelectorAll("[data-st-del]").forEach((b) => b.addEventListener("click", () => {
+        const r = A.rs.find((x) => x.date === b.dataset.stDel);
+        if (r && confirm(`Zählerstand vom ${stDate(r.date)} löschen (HT ${stNum(r.ht)}, NT ${stNum(r.nt)})?`)) stPost({ action: "remove", date: r.date });
+      }));
+
+      // Verbrauch je Ablesezeitraum (wie in der Übergabe)
+      const ip = document.getElementById("stIntervalsPanel");
+      ip.innerHTML = `<p class="panel-label">Verbrauch je Ablesezeitraum</p>${A.intervals.length ? `<table class="flight-table"><thead><tr><th>Zeitraum</th><th style="text-align:right">Tage</th><th style="text-align:right">HT</th><th style="text-align:right">NT</th><th style="text-align:right">kWh</th><th style="text-align:right">kWh/Tag</th><th style="text-align:right">Strom</th><th style="text-align:right">Grundpreis</th><th style="text-align:right">Gesamt</th></tr></thead><tbody>
+        ${A.intervals.map((x) => `<tr${x.bad ? ' class="hz-warn" title="Zählerstand kleiner als davor: vertippt oder HT/NT vertauscht?"' : ""}><td class="mono">${stShort(x.from)}–${stShort(x.to)}</td><td class="num-cell">${x.days}</td><td class="num-cell">${stNum(x.ht)}</td><td class="num-cell">${stNum(x.nt)}</td><td class="num-cell">${stNum(x.kwh)}</td><td class="num-cell">${stNum(x.perDay)}</td><td class="num-cell">${stEur(x.energy)}</td><td class="num-cell">${stEur(x.base)}</td><td class="num-cell"><b>${stEur(x.total)}</b></td></tr>`).join("")}
+        <tr class="st-total"><td>Gesamt</td><td class="num-cell">${A.sum.days}</td><td class="num-cell">${stNum(A.sum.ht)}</td><td class="num-cell">${stNum(A.sum.nt)}</td><td class="num-cell">${stNum(A.sum.kwh)}</td><td class="num-cell">${stNum(A.sum.kwh / A.sum.days)}</td><td class="num-cell">${stEur(A.sum.energy)}</td><td class="num-cell">${stEur(A.sum.base)}</td><td class="num-cell">${stEur(A.sum.total)}</td></tr>
+      </tbody></table>` : `<div class="empty-note">Ab zwei Zählerständen.</div>`}`;
+
+      // Kosten je Kalendermonat
+      const mp = document.getElementById("stMonthsPanel");
+      mp.innerHTML = `<p class="panel-label">Kosten je Monat</p>${A.months.length ? `<table class="flight-table"><thead><tr><th>Monat</th><th style="text-align:right">Tage</th><th style="text-align:right">HT</th><th style="text-align:right">NT</th><th style="text-align:right">kWh</th><th style="text-align:right">kWh/Tag</th><th style="text-align:right">Strom</th><th style="text-align:right">Grundpreis</th><th style="text-align:right">Gesamt</th><th style="text-align:right">Hochrechnung</th></tr></thead><tbody>
+        ${A.months.map((m) => { const fc = m.key === A.cur.key && A.curForecast ? A.curForecast : null; return `<tr><td>${stMonthName(m.key)}</td><td class="num-cell">${m.days}${m.days < m.monthDays ? ` / ${m.monthDays}` : ""}</td><td class="num-cell">${stNum(m.ht)}</td><td class="num-cell">${stNum(m.nt)}</td><td class="num-cell">${stNum(m.kwh)}</td><td class="num-cell">${stNum(m.kwh / m.days)}</td><td class="num-cell">${stEur(m.energy)}</td><td class="num-cell">${stEur(m.base)}</td><td class="num-cell"><b>${stEur(m.total)}</b></td><td class="num-cell">${fc ? `≈ ${stEur(fc.total)}` : "–"}</td></tr>`; }).join("")}
+      </tbody></table>` : `<div class="empty-note">Ab zwei Zählerständen.</div>`}`;
+
+      // Tarifliste und Hinweis zur letzten Ablesung im Formular
+      document.getElementById("stTariffList").innerHTML = (data.tariffs || []).map((x, i) => `${i === 0 ? "Bisher" : `Ab ${stDate(x.from)}`}: ${x.htCt === x.ntCt ? `${stNum(x.htCt, 2)} ct/kWh (HT und NT)` : `HT ${stNum(x.htCt, 2)}, NT ${stNum(x.ntCt, 2)} ct/kWh`}, Grundpreis ${stNum(x.baseEurMonth, 2)} €/Monat`).join("<br>");
+      const lastR = A.rs[A.rs.length - 1];
+      document.getElementById("stLast").textContent = lastR ? `Zuletzt ${stDate(lastR.date)}: HT ${stNum(lastR.ht)} · NT ${stNum(lastR.nt)}` : "\u00a0";
+      document.getElementById("stFooter").textContent = `Tarif ${data.provider || "Vattenfall"}: ${price}, Grundpreis ${stNum(t.baseEurMonth, 2)} €/Monat, tageweise (× 12 / 365 je Tag). Monatswerte: Verbrauch zwischen zwei Ablesungen gleichmäßig auf die Tage verteilt. Hochrechnung aus dem letzten Ablesezeitraum. Zählerstände werden im R.U.D.I.-Worker gespeichert.`;
+      document.getElementById("stStamp").textContent = lastR ? `Zuletzt abgelesen: ${stDate(lastR.date)}` : "Noch kein Zählerstand";
+      stPreview();
+    }
+
+    // Vorschau beim Tippen: Verbrauch seit der letzten Ablesung, Warnung bei Rückschritt
+    function stPreview() {
+      const f = document.getElementById("stForm"), out = document.getElementById("stPreview");
+      if (!f || !out || !stState.data) return;
+      const ht = parseFloat(String(f.ht.value).replace(",", ".")), nt = parseFloat(String(f.nt.value).replace(",", "."));
+      const prev = [...stState.data.readings].filter((r) => r.date < f.date.value && r.date !== f.dataset.editing).sort((a, b) => a.date.localeCompare(b.date)).pop();
+      out.classList.remove("hz-warn");
+      if (!prev || !Number.isFinite(ht) || !Number.isFinite(nt) || !f.date.value) { out.textContent = "\u00a0"; return; }
+      const days = stDayNo(f.date.value) - stDayNo(prev.date), dHt = ht - prev.ht, dNt = nt - prev.nt;
+      if (dHt < 0 || dNt < 0) { out.textContent = `${dHt < 0 ? "HT" : "NT"} ist kleiner als am ${stDate(prev.date)} – vertippt oder HT und NT vertauscht?`; out.classList.add("hz-warn"); return; }
+      const t = stTariffAt(stState.data, f.date.value);
+      const eur = dHt * t.htCt / 100 + dNt * t.ntCt / 100 + stBasePerDay(t) * days;
+      out.textContent = days > 0 ? `Seit ${stDate(prev.date)}: +${stNum(dHt + dNt)} kWh (HT +${stNum(dHt)}, NT +${stNum(dNt)}) in ${days} Tagen = ${stNum((dHt + dNt) / days)} kWh/Tag, ≈ ${stEur(eur)}` : "\u00a0";
+    }
+
+    function stEditStart(date) {
+      const r = (stState.data?.readings || []).find((x) => x.date === date);
+      if (!r) return;
+      const f = document.getElementById("stForm");
+      f.dataset.editing = date;
+      f.date.value = r.date; f.ht.value = String(r.ht); f.nt.value = String(r.nt); f.note.value = r.note ?? "";
+      document.getElementById("stSubmit").textContent = "Änderung speichern";
+      document.getElementById("stEditCancel").hidden = false;
+      const label = f.closest(".st-side").querySelector(".panel-label");
+      label.textContent = `Zählerstand vom ${stDate(date)} ändern`;
+      label.scrollIntoView({ behavior: "smooth", block: "center" });
+      stPreview();
+    }
+    function stEditEnd() {
+      const f = document.getElementById("stForm");
+      delete f.dataset.editing;
+      f.date.value = stToday(); f.ht.value = ""; f.nt.value = ""; f.note.value = "";
+      document.getElementById("stSubmit").textContent = "Zählerstand speichern";
+      document.getElementById("stEditCancel").hidden = true;
+      f.closest(".st-side").querySelector(".panel-label").textContent = "Neuer Zählerstand";
+      stPreview();
+    }
+
+    async function stPost(body) {
+      const msg = document.getElementById("stFormMsg");
+      try {
+        const res = await fetch(`${RUDI_WORKER}/strom`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+        const json = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(json.error || `HTTP ${res.status}`);
+        stState.data = json;
+        msg.textContent = body.action === "add" ? `${body.replaceDate ? "Geändert" : "Gespeichert"}: ${stDate(body.date)}, HT ${stNum(body.ht)} · NT ${stNum(body.nt)}.` : body.action === "remove" ? "Zählerstand gelöscht." : body.action === "undo" ? "Letzte Änderung rückgängig gemacht." : "Tarif gespeichert.";
+        msg.classList.remove("hz-warn");
+        if (body.action !== "undo") {
+          const undo = document.createElement("button");
+          undo.type = "button"; undo.className = "hz-undo"; undo.textContent = "Rückgängig";
+          undo.addEventListener("click", () => stPost({ action: "undo" }));
+          msg.append(" ", undo);
+        }
+        renderStrom();
+        return true;
+      } catch (e) {
+        msg.textContent = `Nicht gespeichert: ${e.message}`;
+        msg.classList.add("hz-warn");
+        return false;
+      }
+    }
+
+    let stFormsBound = false;
+    function bindStromForms() {
+      if (stFormsBound) return;
+      stFormsBound = true;
+      const f = document.getElementById("stForm");
+      f.date.value = stToday();
+      ["input", "change"].forEach((ev) => f.addEventListener(ev, stPreview));
+      f.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const ht = parseFloat(String(f.ht.value).replace(",", ".")), nt = parseFloat(String(f.nt.value).replace(",", "."));
+        if (!Number.isFinite(ht) || !Number.isFinite(nt)) { document.getElementById("stFormMsg").textContent = "Bitte HT und NT eintragen."; return; }
+        const body = { action: "add", date: f.date.value, ht, nt };
+        if (f.note.value.trim()) body.note = f.note.value.trim();
+        if (f.dataset.editing) body.replaceDate = f.dataset.editing;
+        const prev = [...stState.data.readings].filter((r) => r.date < body.date && r.date !== f.dataset.editing).sort((a, b) => a.date.localeCompare(b.date)).pop();
+        if (prev && (ht < prev.ht || nt < prev.nt) && !confirm(`${ht < prev.ht ? "HT" : "NT"} ist kleiner als am ${stDate(prev.date)}. Trotzdem speichern?`)) return;
+        const clash = stState.data.readings.find((r) => r.date === body.date && r.date !== f.dataset.editing);
+        if (clash && !confirm(`Am ${stDate(body.date)} gibt es schon einen Zählerstand (HT ${stNum(clash.ht)}, NT ${stNum(clash.nt)}). Ersetzen?`)) return;
+        if (await stPost(body)) stEditEnd();
+      });
+      document.getElementById("stEditCancel").addEventListener("click", stEditEnd);
+      const tf = document.getElementById("stTariff");
+      tf.from.value = stToday();
+      tf.addEventListener("submit", (e) => {
+        e.preventDefault();
+        stPost({ action: "tariff", from: tf.from.value, htCt: Number(tf.htCt.value), ntCt: Number(tf.ntCt.value), baseEurMonth: Number(tf.baseEurMonth.value) });
+      });
+    }
+
+    async function loadStrom() {
+      bindStromForms();
+      try {
+        stState.data = await fetchJson(`${RUDI_WORKER}/strom`, { headers: { Accept: "application/json" } });
+      } catch (e) {
+        document.getElementById("stStats").innerHTML = `<div class="panel" style="grid-column:1/-1"><div class="empty-note">Zählerstände gerade nicht erreichbar (Worker).</div></div>`;
+        return;
+      }
+      const t = stTariffAt(stState.data, stToday()), tf = document.getElementById("stTariff");
+      if (t && tf) { tf.htCt.value = t.htCt; tf.ntCt.value = t.ntCt; tf.baseEurMonth.value = t.baseEurMonth; }
+      renderStrom();
+    }
+
     pageLoaders.flyingbulls = { loaded: false, fn: loadFlyingBulls };
     pageLoaders.wetterlage = { loaded: false, fn: loadWetterlage };
     pageLoaders.webcam = { loaded: false, fn: loadWebcam };
@@ -5182,6 +5501,7 @@
     pageLoaders.pizza = { loaded: false, fn: loadPizza };
     pageLoaders.training = { loaded: false, fn: loadTraining };
     pageLoaders.heizoel = { loaded: false, fn: loadHeizoel };
+    pageLoaders.strom = { loaded: false, fn: loadStrom };
 
     loadOverview();
     loadFlightRadar();
