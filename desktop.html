@@ -2375,6 +2375,7 @@
     // (Min-Max) als helles Band -- wie bei der Wassertemperatur. Mindestens
     // 6 cm Spanne, der See ändert sich nur um wenige Zentimeter am Tag.
     function renderLevelChart(d) {
+      const m2 = (v) => v.toLocaleString("de-DE", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
       const pts = (d.days || []).length >= 2
         ? d.days.map((x) => ({ label: x.date.slice(0, 6), mean: x.meanM, min: x.minM, max: x.maxM }))
         : (d.history || []).map((x) => ({ label: x.measuredAt.slice(11, 16), mean: x.levelM, min: x.levelM, max: x.levelM }));
@@ -2390,8 +2391,8 @@
       return `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Pegel der letzten Tage">
         <path d="${band}" fill="#000" opacity="0.1"/>
         <path d="${pts.map((p, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(p.mean).toFixed(1)}`).join(" ")}" fill="none" stroke="#000" stroke-width="1.5" stroke-linejoin="round"/>
-        ${pts.map((p, i) => `<circle cx="${x(i).toFixed(1)}" cy="${y(p.mean).toFixed(1)}" r="2.5" fill="#000"><title>${p.label}: Mittel ${p.mean.toLocaleString("de-DE", { minimumFractionDigits: 2 })} m (${p.min.toLocaleString("de-DE", { minimumFractionDigits: 2 })}–${p.max.toLocaleString("de-DE", { minimumFractionDigits: 2 })} m)</title></circle>`).join("")}
-        <text x="${lx}" y="${ly - 8}" font-size="11" font-weight="600" fill="#000" font-family="Geist Mono, monospace" text-anchor="end">${last.mean.toLocaleString("de-DE", { minimumFractionDigits: 2 })} m</text>
+        ${pts.map((p, i) => `<circle cx="${x(i).toFixed(1)}" cy="${y(p.mean).toFixed(1)}" r="2.5" fill="#000"><title>${p.label}: Mittel ${m2(p.mean)} m (${m2(p.min)}–${m2(p.max)} m)</title></circle>`).join("")}
+        <text x="${lx}" y="${ly - 8}" font-size="11" font-weight="600" fill="#000" font-family="Geist Mono, monospace" text-anchor="end">${m2(last.mean)} m</text>
         ${labels}
       </svg>`;
     }
