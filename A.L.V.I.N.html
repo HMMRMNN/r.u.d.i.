@@ -294,7 +294,10 @@
 
     async function loadDisplay() {
       try {
-        const response = await fetch(`${API_BASE}/aircraft`, {
+        // Frisch von adsb.lol, 100 km um den eingestellten Standort (gemessen
+        // 21.12.2026: /aircraft war eine halbe Stunde alt). Rückfall im
+        // Worker: aviradar.
+        const response = await fetch(`${API_BASE}/live?lat=${encodeURIComponent(LOCATION.lat)}&lon=${encodeURIComponent(LOCATION.lon)}`, {
           headers: { Accept: "application/json" }, cache: "no-store",
         });
         if (!response.ok) throw new Error(`Aircraft request failed with HTTP ${response.status}`);

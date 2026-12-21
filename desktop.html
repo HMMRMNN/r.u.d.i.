@@ -871,6 +871,7 @@
         <div class="radar-layout">
           <div class="panel live-map-shell mil-map-shell">
             <div id="militaryMap" class="live-map"></div>
+            <div id="milDetailFloat" class="flight-detail-float"></div>
             <div class="live-map-legend" id="militaryMapLegend">
               <span><span class="legend-swatch" style="background:var(--brick)"></span>Militär</span>
               <span><span class="legend-swatch" style="background:transparent; border:1px solid var(--ink);"></span>100 km um Grassau</span>
@@ -1319,6 +1320,8 @@
         if (pageId === "paragliding" && pgSiteMap) pgSiteMap.invalidateSize();
       });
       if (pageId === "flightradar") loadFlightRadar();
+      // Militär und Übersicht beim erneuten Besuch frisch (adsb.lol live)
+      if ((pageId === "military" || pageId === "overview") && pageLoaders[pageId]?.loaded && !forceRefresh) pageLoaders[pageId].fn();
       if (pageLoaders[pageId] && (forceRefresh || !pageLoaders[pageId].loaded)) {
         pageLoaders[pageId].loaded = true;
         pageLoaders[pageId].fn();
@@ -1696,8 +1699,8 @@
       return `rgb(${ALT_COLOR_STOPS[ALT_COLOR_STOPS.length - 1][1].join(",")})`;
     }
 
-    function setTrackLegend(visible) {
-      const legend = document.querySelector("#liveMap ~ .live-map-legend");
+    function setTrackLegend(visible, legendSel = "#liveMap ~ .live-map-legend") {
+      const legend = document.querySelector(legendSel);
       if (!legend) return;
       let el = legend.querySelector(".track-legend");
       if (!visible) { if (el) el.remove(); return; }
@@ -1708,16 +1711,19 @@
       legend.appendChild(el);
     }
 
-    let routeRequestSeq = 0;
-    async function drawSelectedRoute(item) {
-      const seq = ++routeRequestSeq;
-      liveMapRoute.clearLayers();
-      setTrackLegend(false);
+    // Spur + Start/Ziel des ausgewählten Flugzeugs -- für den Flugradar und
+    // (auf Nutzerwunsch, 21.12.2026) genauso für die Militärkarte.
+    const routeSeq = { radar: 0, mil: 0 };
+    async function drawSelectedRoute(item, target = null) {
+      const t = target || { key: "radar", layer: liveMapRoute, legend: "#liveMap ~ .live-map-legend" };
+      const seq = ++routeSeq[t.key];
+      t.layer.clearLayers();
+      setTrackLegend(false, t.legend);
       const [routeData, trackData] = await Promise.all([
         item.callsign ? fetchJson(`${API_BASE}/route?callsign=${encodeURIComponent(item.callsign)}`, { headers: { Accept: "application/json" } }).catch(() => null) : null,
         item.hex ? fetchJson(`${API_BASE}/track?hex=${encodeURIComponent(item.hex)}`, { headers: { Accept: "application/json" } }).catch(() => null) : null,
       ]);
-      if (seq !== routeRequestSeq) return;
+      if (seq !== routeSeq[t.key]) return;
       const route = routeData?.route || null;
       const airport = (a) => {
         const lat = numericOrNullLoose(a?.latitude ?? a?.lat), lon = numericOrNullLoose(a?.longitude ?? a?.lon);
@@ -1740,18 +1746,18 @@
           L.polyline([pts[i].pos, pts[i + 1].pos], {
             color: altitudeColor(((pts[i].alt ?? 0) + (pts[i + 1].alt ?? pts[i].alt ?? 0)) / 2),
             weight: 3, opacity: 0.95, lineCap: "round", interactive: false,
-          }).addTo(liveMapRoute);
+          }).addTo(t.layer);
         }
-        setTrackLegend(true);
+        setTrackLegend(true, t.legend);
       } else if (origin) {
         // Keine Spur verfügbar: Großkreis vom Startflughafen als Näherung
-        L.polyline(greatCirclePoints(origin.pos, here), { color: "#000000", weight: 2, opacity: 0.85, interactive: false }).addTo(liveMapRoute);
+        L.polyline(greatCirclePoints(origin.pos, here), { color: "#000000", weight: 2, opacity: 0.85, interactive: false }).addTo(t.layer);
       }
-      if (dest) L.polyline(greatCirclePoints(here, dest.pos), { color: "#000000", weight: 1.5, opacity: 0.55, dashArray: "4 6", interactive: false }).addTo(liveMapRoute);
+      if (dest) L.polyline(greatCirclePoints(here, dest.pos), { color: "#000000", weight: 1.5, opacity: 0.55, dashArray: "4 6", interactive: false }).addTo(t.layer);
       [origin, dest].filter(Boolean).forEach((ap) => {
-        L.circleMarker(ap.pos, { radius: 4, color: "#000000", weight: 1.5, fillColor: "#ffffff", fillOpacity: 1, interactive: false }).addTo(liveMapRoute);
+        L.circleMarker(ap.pos, { radius: 4, color: "#000000", weight: 1.5, fillColor: "#ffffff", fillOpacity: 1, interactive: false }).addTo(t.layer);
         L.tooltip({ permanent: true, direction: "right", offset: [6, 0], className: "pg-site-label" })
-          .setLatLng(ap.pos).setContent(`${escapeHtml(ap.code)} ${escapeHtml(ap.name)}`).addTo(liveMapRoute);
+          .setLatLng(ap.pos).setContent(`${escapeHtml(ap.code)} ${escapeHtml(ap.name)}`).addTo(t.layer);
       });
     }
 
@@ -1768,7 +1774,7 @@
       if (liveMapCenterKey !== centerKey) { liveMap.setView([center.lat, center.lon]); liveMapCenterKey = centerKey; }
       liveMapMarkers.clearLayers();
       liveMapRoute.clearLayers();
-      routeRequestSeq++;
+      routeSeq.radar++;
       setTrackLegend(false);
       liveMapMarkerByIdx.clear();
       selectedFlightIdx = null;
@@ -1873,7 +1879,7 @@
           <button class="flight-detail-close" title="Schließen">✕</button>
         </div>
         <div class="fd-body">
-          <div class="fd-photo">${photoUrl ? `<img src="${escapeHtml(photoUrl)}" alt=""/>` : `<span class="empty-note">Kein Foto verfügbar</span>`}</div>
+          <div class="fd-photo">${photoUrl ? `<img src="${escapeHtml(photoUrl)}" alt="" onerror="this.parentElement.innerHTML='<span class=&quot;empty-note&quot;>Kein Foto verfügbar</span>'"/>` : `<span class="empty-note">Kein Foto verfügbar</span>`}</div>
           <div class="fd-route">
             <span class="fd-route-city">${escapeHtml(originLabel)}</span>
             <span class="fd-route-line"><span class="fd-plane-dot">✈</span></span>
@@ -1955,7 +1961,7 @@
     // Militär
     // ---------------------------------------------------------------
     // ---- Militär-Karte (Leaflet, zoombar) statt des festen SVG-Radars ----
-    let milMap = null, milLayers = null;
+    let milMap = null, milLayers = null, milRoute = null, milFitted = false;
     const milMarkerByIdx = new Map();
     let milSelectedIdx = null;
     function initMilMap(center) {
@@ -1965,13 +1971,15 @@
       L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}", { maxZoom: 16, attribution: "Tiles &copy; Esri" }).addTo(milMap);
       L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}", { maxZoom: 16 }).addTo(milMap);
       milLayers = L.layerGroup().addTo(milMap);
+      milRoute = L.layerGroup().addTo(milMap);
     }
     function milIcon(item, selected) {
       const { isEmergency } = markerColor(item);
       return planeDivIcon(item, "#d6452f", isEmergency, selected);
     }
-    function selectMilitary(idx, { fromMap = false } = {}) {
+    function selectMilitary(idx, { fromMap = false, quiet = false } = {}) {
       const items = currentMilitaryList;
+      if (!items[idx]) return;
       if (milSelectedIdx !== null && milMarkerByIdx.get(milSelectedIdx) && items[milSelectedIdx]) {
         milMarkerByIdx.get(milSelectedIdx).setIcon(milIcon(items[milSelectedIdx], false)).setZIndexOffset(0);
       }
@@ -1979,16 +1987,31 @@
       const marker = milMarkerByIdx.get(idx);
       if (marker) {
         marker.setIcon(milIcon(items[idx], true)).setZIndexOffset(1000);
-        if (!fromMap) milMap.panTo(marker.getLatLng());
+        if (!fromMap && !quiet) milMap.panTo(marker.getLatLng());
       }
       document.querySelectorAll(".military-card").forEach((c) => c.classList.toggle("selected", c.id === `mil-card-${idx}`));
       if (fromMap) document.getElementById(`mil-card-${idx}`)?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      // wie im Flugradar: geflogene Spur (Höhenfarben) + Start/Ziel, Detailfenster
+      drawSelectedRoute(items[idx], { key: "mil", layer: milRoute, legend: "#militaryMapLegend" });
+      if (!quiet) openFlightDetail(items[idx], "milDetailFloat");
     }
     let currentMilitaryList = [];
+    // Foto/Betreiber je Maschine nur einmal holen -- die Karten werden alle
+    // 30 Sekunden neu gezeichnet, ohne erneute Abfrage und ohne Flackern
+    const milIdentifyCache = new Map();
+    function milIdentify(item) {
+      const key = item.hex || item.callsign || item.registration;
+      if (!milIdentifyCache.has(key)) milIdentifyCache.set(key, identifyAircraft(item).catch(() => null));
+      return milIdentifyCache.get(key);
+    }
+    const militaryVisible = () => document.getElementById("page-military")?.classList.contains("active") && document.visibilityState === "visible";
     let milBounds = null;
     function renderMilitaryMap(aircraft, center) {
       initMilMap(center);
       milLayers.clearLayers();
+      milRoute.clearLayers();
+      routeSeq.mil++;
+      setTrackLegend(false, "#militaryMapLegend");
       milMarkerByIdx.clear();
       milSelectedIdx = null;
       currentMilitaryList = aircraft;
@@ -2006,7 +2029,9 @@
       });
       milBounds = bounds;
       milMap.invalidateSize();
-      milMap.fitBounds(milBounds, { padding: [24, 24] });
+      // Ausschnitt nur beim ersten Mal setzen -- die 30-Sekunden-
+      // Aktualisierung behält Zoom und Ausschnitt (wie im Flugradar)
+      if (!milFitted) { milMap.fitBounds(milBounds, { padding: [24, 24] }); milFitted = true; }
     }
 
     async function loadMilitary() {
@@ -2017,8 +2042,12 @@
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         const payload = await response.json();
         const center = CENTERS.grassau;
+        const keepHex = milSelectedIdx !== null ? currentMilitaryList[milSelectedIdx]?.hex : null;
+        // Zeitpunkt jeder Position (wie im Flugradar): die Spur endet am Symbol
+        const nowSec = Number(payload.now) > 0 ? Number(payload.now) / 1000 : Date.now() / 1000;
         const aircraft = (Array.isArray(payload.ac) ? payload.ac : [])
-          .map(normalizeAircraft).filter(Boolean).filter((a) => a.isMilitary && a.altitude !== 0 && a.callsign)
+          .map((raw) => { const a = normalizeAircraft(raw); if (a) a.posTime = nowSec - (Number(raw.seen_pos ?? raw.seen) || 0); return a; })
+          .filter(Boolean).filter((a) => a.isMilitary && a.altitude !== 0 && a.callsign)
           .map((a) => ({ ...a, distKm: haversineKm(center, a) })).sort((a, b) => a.distKm - b.distKm);
 
         const fetchedAtHeader = response.headers.get("X-MARVIN-Fetched-At");
@@ -2029,6 +2058,7 @@
         if (!aircraft.length) {
           grid.innerHTML = `<div class="panel empty-note">Aktuell keine militärischen Flugzeuge im Umkreis.</div>`;
           renderMilitaryMap([], center);
+          document.getElementById("milDetailFloat")?.classList.remove("visible");
           return;
         }
 
@@ -2056,6 +2086,10 @@
           card.style.cursor = "pointer";
           card.addEventListener("click", () => selectMilitary(Number(card.id.replace("mil-card-", ""))));
         });
+        // Auswahl über die Aktualisierung hinweg behalten (Spur neu, ohne Schwenk)
+        const keepIdx = keepHex ? aircraft.findIndex((a) => a.hex === keepHex) : -1;
+        if (keepIdx >= 0) selectMilitary(keepIdx, { quiet: true });
+        else document.getElementById("milDetailFloat")?.classList.remove("visible");
 
         // Foto + Betreiber/Land für jede Karte einzeln nachladen (nicht
         // vorab blockierend rendern) -- bei Militärflugzeugen meist nur
@@ -2066,7 +2100,7 @@
           const photoEl = document.getElementById(`mil-photo-${i}`);
           const infoEl = document.getElementById(`mil-info-${i}`);
           try {
-            const identify = await identifyAircraft(item);
+            const identify = await milIdentify(item);
             const photoUrl = identify?.photo?.thumbnailUrl || identify?.photo?.url || null;
             if (photoEl) {
               if (photoUrl) {
@@ -3707,6 +3741,7 @@
     const OV_STATUS = { good: "#2f8a55", warn: "#e0a800", bad: "#d6452f" };
     const ovNf = (v, d = 0) => Number(v).toLocaleString("de-DE", { minimumFractionDigits: d, maximumFractionDigits: d });
     const ovTimeout = (p, ms = 9000) => Promise.race([p, new Promise((_, reject) => setTimeout(() => reject(new Error("Zeitüberschreitung")), ms))]);
+    const overviewVisible = () => document.getElementById("page-overview")?.classList.contains("active") && document.visibilityState === "visible";
     async function ovLoadData() {
       const j = (u) => fetchJson(u, { headers: { Accept: "application/json" } });
       const todayIso = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Berlin" });
@@ -3721,7 +3756,9 @@
       const res = await Promise.allSettled([
         fetchJson(wxUrl), j(`${RUDI_WORKER}/chiemsee/watertemp`), j(`${RUDI_WORKER}/paraglidable`), j(`${RUDI_WORKER}/avalanche`),
         j(`${RUDI_WORKER}/snow/stations`), j(`${RUDI_WORKER}/warnings/traunstein`),
-        fetch(`${API_BASE}/aircraft`, { headers: { Accept: "application/json" }, cache: "no-store" }).then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); }),
+        // Luftraum: frisch von adsb.lol (150 km = 81 NM), solange die Übersicht
+        // sichtbar ist; sonst die günstige aviradar-Liste (schont das Kontingent)
+        fetch(overviewVisible() ? `${API_BASE}/live?center=grassau&radius=81` : `${API_BASE}/aircraft`, { headers: { Accept: "application/json" }, cache: "no-store" }).then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); }),
         j(`${RUDI_WORKER}/flyingbulls/status`), j(`${RUDI_WORKER}/heizoel`), j(`${RUDI_WORKER}/training`), j(`${RUDI_WORKER}/paragliders`),
       ].map((p) => ovTimeout(p)));
       const R = Object.fromEntries(keys.map((k, i) => [k, res[i].status === "fulfilled" ? res[i].value : null]));
@@ -5146,6 +5183,9 @@
     setInterval(loadOverview, REFRESH_INTERVAL_MS);
     setInterval(loadFlightRadar, REFRESH_INTERVAL_MS);
     setInterval(() => { if (flightRadarVisible()) loadFlightRadar(); }, 30000);
+    // Militärseite wie der Flugradar: alle 30 s, solange sichtbar
+    setInterval(() => { if (militaryVisible()) loadMilitary(); }, 30000);
+    document.addEventListener("visibilitychange", () => { if (militaryVisible()) loadMilitary(); else if (overviewVisible()) loadOverview(); });
     document.addEventListener("visibilitychange", () => { if (flightRadarVisible()) loadFlightRadar(); });
 
     // Direkt-Link auf eine Seite (z. B. desktop.html#flyingbulls): Seite öffnen,
