@@ -615,6 +615,9 @@
 
   .footer-note a { color: inherit; }
   .footer-note { margin-top: 40px; font-family: var(--mono); font-size: 11px; letter-spacing: .05em; text-transform: uppercase; color: var(--ink); border-top: 1px solid var(--line); padding-top: 16px; }
+  /* Ganz unten auf der Übersicht: der Name ausgeschrieben, Anfangsbuchstaben fett */
+  .rudi-name { margin: 56px 0 0; font-size: clamp(2rem, 5.3vw, 5.4rem); line-height: .95; letter-spacing: -.045em; font-weight: 300; }
+  .rudi-name b { font-weight: 600; }
 
   /* ---- Kacheln: hellgrau und gerundet wie die Bildkacheln bei H&S ---- */
   .stat-card, .live-map-shell, .webcam-panel, .radar-map-wrap,
@@ -821,6 +824,8 @@
 
         <div id="ovRoot"></div>
         <p class="footer-note">Flugdaten: <a href="https://adsb.lol" target="_blank" rel="noopener">adsb.lol</a>, <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">ODbL 1.0</a>. Gleitschirm: Paraglidable. Lawinen: Lawinenwarndienste Bayern und Tirol. Wetter: Open-Meteo, DWD. Webcams: terra-hd.com.</p>
+        <!-- Name ausgeschrieben (auf Nutzerwunsch, 21.12.2026), wie in der Repo-Beschreibung -->
+        <p class="rudi-name" aria-label="R.U.D.I. – Radar, Updates, Display – Infotafel"><b>R</b>adar, <b>U</b>pdates, <b>D</b>isplay <span style="white-space:nowrap">– <b>I</b>nfotafel</span></p>
       </section>
 
       <!-- ======================= FLUGRADAR ======================= -->
