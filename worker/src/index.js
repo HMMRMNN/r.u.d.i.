@@ -2868,6 +2868,15 @@ async function handleFlyingBullsOgn(request) {
 // (Status, Archiv, Flying-Bulls-Seite) wird weiter das ganze Suchgebiet.
 const FLYING_BULLS_NOTIFY_KM = 275; // erst 150 km, auf Nutzerwunsch 275 km (22.12.2026)
 const fbDistKm = (lat, lon) => (Number.isFinite(lat) && Number.isFinite(lon) ? haversineKm(GRASSAU_CENTER.lat, GRASSAU_CENTER.lon, lat, lon) : Infinity);
+const fbDir = (lat, lon) => airfieldCompass(GRASSAU_CENTER.lat, GRASSAU_CENTER.lon, lat, lon);
+// Startort (auf Nutzerwunsch, 22.12.2026): Start im Umkreis mit Platz aus der
+// adsb.lol-Spur; von außen eingeflogen nur "Einflug im NW"; Flüge, die den
+// Umkreis nie erreichen, behalten ihren gemessenen Startort. Beginnt die Spur
+// am Boden, ist das ein Start (nicht "erstmals erfasst").
+const fbStartText = (info) => (!info ? null : info.at ? info.text : info.onGround ? `gestartet ${info.text}` : `erstmals erfasst ${info.text}`);
+const fbStartSentence = (info) => (!info ? null : info.at ? `Gestartet in ${info.text}.` : info.onGround ? `Gestartet ${info.text}.` : `Erstmals erfasst ${info.text}.`);
+const FB_LINK = "Live verfolgen: https://hmmrmnn.github.io/r.u.d.i./flyingbulls.html";
+const FB_ATTR = "(Daten: adsb.lol, ODbL)";
 
 async function checkForFlyingBulls(env, aircraft) {
   requireKv(env);
@@ -2932,7 +2941,12 @@ async function checkForFlyingBulls(env, aircraft) {
       }
       const originInfo = describeFlightPoint(firstPoint.lat, firstPoint.lon, firstPoint.altM, firstPoint.onGround);
       if (originInfo) originInfo.t = firstPoint.t;
-      const origin = originInfo ? (originInfo.at ? originInfo.text : `erstmals erfasst ${originInfo.text}`) : null;
+      const startInZone = fbDistKm(firstPoint.lat, firstPoint.lon) <= FLYING_BULLS_NOTIFY_KM;
+      const nowInZone = fbDistKm(lat, lon) <= FLYING_BULLS_NOTIFY_KM;
+      const originKind = startInZone ? "start" : nowInZone ? "entry" : "outside";
+      const origin = originKind === "entry" ? `Einflug im ${fbDir(lat, lon)}` : fbStartText(originInfo);
+      // echte Startzeit aus der Spur, wenn sie am Boden bzw. am Platz beginnt
+      const takeoffAt = originInfo && (originInfo.at || originInfo.onGround) && Number.isFinite(firstPoint.t) ? firstPoint.t : now;
       const destination = null;
 
       // Additiv (auf Nutzerwunsch): Foto der Maschine über adsbdb,
@@ -2951,12 +2965,12 @@ async function checkForFlyingBulls(env, aircraft) {
       // "else"-Zweig unten und FLYING_BULLS_PATH_MAX_POINTS.
       const path = lat !== null && lon !== null ? [{ lat, lon, t: now }] : [];
 
-      const near = Math.min(fbDistKm(lat, lon), fbDistKm(firstPoint.lat, firstPoint.lon)) <= FLYING_BULLS_NOTIFY_KM;
+      const near = startInZone || nowInZone;
       byRegStored.set(reg, {
         reg, hex: /^[0-9a-f]{6}$/.test(hex) ? hex : existing?.hex || FLYING_BULLS_HEX[reg] || null,
-        type, callsign, origin, destination, originInfo, landingInfo: null, photoUrl,
+        type, callsign, origin, originKind, destination, originInfo, landingInfo: null, photoUrl,
         airborne: true, lat, lon, altitudeM, speedKmh, track, path,
-        takeoffAt: now, lastSeenAt: now, landedAt: null, missingSinceMs: null,
+        takeoffAt, entryAt: originKind === "entry" ? now : null, lastSeenAt: now, landedAt: null, missingSinceMs: null,
         notified: near,
       });
       changed = true;
@@ -2965,15 +2979,10 @@ async function checkForFlyingBulls(env, aircraft) {
         logEvent("flyingbulls_far", { registration: reg, km: Math.round(fbDistKm(lat, lon)) });
       } else {
         try {
-          await sendTelegram(env, {
-            title: "Flying Bulls in der Luft ✈️",
-            body: [
-              `${type} (${reg}, ${callsign}) ist gerade in der Luft.`,
-              originInfo ? (originInfo.at ? `Gestartet in ${originInfo.text}.` : `Erstmals erfasst ${originInfo.text}.`) : null,
-              "Live verfolgen: https://hmmrmnn.github.io/r.u.d.i./flyingbulls.html",
-              "(Daten: adsb.lol, ODbL)",
-            ].filter(Boolean).join(" "),
-          });
+          const alt = Number.isFinite(altitudeM) ? `, ${altitudeM.toLocaleString("de-DE")} m` : "";
+          await sendTelegram(env, originKind === "entry"
+            ? { title: "Flying Bulls im Umkreis ✈️", body: [`${type} (${reg}, ${callsign}): Einflug im ${fbDir(lat, lon)}, jetzt ${Math.round(fbDistKm(lat, lon))} km von Grassau${alt}.`, FB_LINK, FB_ATTR].join(" ") }
+            : { title: "Flying Bulls in der Luft ✈️", body: [`${type} (${reg}, ${callsign}) ist gerade in der Luft.`, fbStartSentence(originInfo), FB_LINK, FB_ATTR].filter(Boolean).join(" ") });
           logEvent("flyingbulls_notified", { registration: reg, type, origin, destination });
         } catch (error) {
           logEvent("flyingbulls_notify_failed", { error: errorMessage(error) });
@@ -2995,18 +3004,30 @@ async function checkForFlyingBulls(env, aircraft) {
       // gemeldet (ältere Einträge ohne das Feld gelten als gemeldet)
       let notified = existing.notified;
       const km = fbDistKm(lat, lon);
+      // Einträge von vor den neuen Startort-Regeln einmal nachrechnen (größere
+      // Flugplatzliste, Start/Einflug/außerhalb), z. B. OE-GFB ab Köln/Bonn
+      let originFix = {};
+      const oi = existing.originInfo;
+      if (!existing.originKind && oi && Number.isFinite(oi.lat) && Number.isFinite(oi.lon)) {
+        const re = describeFlightPoint(oi.lat, oi.lon, oi.altM, oi.onGround);
+        if (re) re.t = oi.t;
+        const realStart = re && (re.at || re.onGround) && Number.isFinite(oi.t) ? oi.t : existing.takeoffAt;
+        const firstIn = prevPath.find((pt) => fbDistKm(pt.lat, pt.lon) <= FLYING_BULLS_NOTIFY_KM);
+        if (fbDistKm(oi.lat, oi.lon) <= FLYING_BULLS_NOTIFY_KM) originFix = { originKind: "start", origin: fbStartText(re), originInfo: re, takeoffAt: realStart };
+        else if (firstIn) originFix = { originKind: "entry", origin: `Einflug im ${fbDir(firstIn.lat, firstIn.lon)}`, entryAt: firstIn.t || now, originInfo: re, takeoffAt: realStart };
+        else originFix = { originKind: "outside", origin: fbStartText(re), originInfo: re, takeoffAt: realStart };
+      }
       if (notified === false && km <= FLYING_BULLS_NOTIFY_KM) {
         notified = true;
+        // von außen in den Umkreis eingeflogen: nur noch "Einflug im NW"
+        originFix = { ...originFix, originKind: "entry", origin: `Einflug im ${fbDir(lat, lon)}`, entryAt: now };
         try {
-          const o = existing.originInfo;
           await sendTelegram(env, {
             title: "Flying Bulls im Umkreis ✈️",
             body: [
-              `${type} (${reg}, ${callsign}) fliegt jetzt ${Math.round(km)} km ${airfieldCompass(GRASSAU_CENTER.lat, GRASSAU_CENTER.lon, lat, lon)} von Grassau${Number.isFinite(altitudeM) ? `, ${altitudeM.toLocaleString("de-DE")} m` : ""}.`,
-              o ? (o.at ? `Gestartet in ${o.text}.` : `Erstmals erfasst ${o.text}.`) : null,
-              "Live verfolgen: https://hmmrmnn.github.io/r.u.d.i./flyingbulls.html",
-              "(Daten: adsb.lol, ODbL)",
-            ].filter(Boolean).join(" "),
+              `${type} (${reg}, ${callsign}): Einflug im ${fbDir(lat, lon)}, jetzt ${Math.round(km)} km von Grassau${Number.isFinite(altitudeM) ? `, ${altitudeM.toLocaleString("de-DE")} m` : ""}.`,
+              FB_LINK, FB_ATTR,
+            ].join(" "),
           });
           logEvent("flyingbulls_notified", { registration: reg, type, entered: Math.round(km) });
         } catch (error) {
@@ -3014,7 +3035,7 @@ async function checkForFlyingBulls(env, aircraft) {
         }
       }
       byRegStored.set(reg, {
-        ...existing, hex: /^[0-9a-f]{6}$/.test(liveHex) ? liveHex : existing.hex || FLYING_BULLS_HEX[reg] || null,
+        ...existing, ...originFix, hex: /^[0-9a-f]{6}$/.test(liveHex) ? liveHex : existing.hex || FLYING_BULLS_HEX[reg] || null,
         type, callsign, airborne: true,
         lat, lon, altitudeM, speedKmh, track, lastSeenAt: now,
         missingSinceMs: null, path, notified,
@@ -3137,7 +3158,7 @@ function classicFlightRecord(e) {
   return {
     id: `${e.key}:${e.since || e.startedAt || e.firstSeen || 0}`,
     key: e.key, reg: e.reg || null, hex: e.hex || null, type: e.type || null, name: e.name || null, cat: e.cat || null,
-    kind: e.kind || null, origin: e.origin || null, startedAt: e.startedAt || e.since || null, since: e.since || null,
+    kind: e.kind || null, origin: e.origin || null, startedAt: e.startedAt || e.since || null, since: e.since || null, legStart: e.legStart || null,
     endAt: e.end?.at || e.lastSeen || null, endReason: e.end?.reason || null, endText: e.end?.text || null,
     minKm: e.minKm ?? null,
     endPos: e.pos ? { lat: e.pos.lat, lon: e.pos.lon, altM: e.pos.altM, distKm: e.pos.distKm, dir: e.pos.dir } : null,
@@ -3211,8 +3232,8 @@ function classicApproachText(a) {
 function classicOriginText(kind, info, timeMs, dir) {
   const time = berlinHM(timeMs);
   if (kind === "start") return info?.at ? `Start ${time} in ${info.text}` : `Start ${time}${info ? `, ${info.text}` : ""}`;
-  const where = info ? (info.at ? `gestartet ${time} in ${info.text}` : `erstmals erfasst ${time} ${info.text}`) : null;
-  if (kind === "entry") return `von ${dir} eingeflogen${where ? `, ${where}` : ""}`;
+  // Von außen eingeflogen: nur Richtung und Zeit (auf Nutzerwunsch, 22.12.2026)
+  if (kind === "entry") return `Einflug ${time} im ${dir}`;
   return `im Umkreis aufgetaucht${info ? ` ${time}, ${info.text}` : ""}`;
 }
 
@@ -3308,6 +3329,9 @@ async function checkForClassics(env, aircraft, source = null) {
     const recent = entry?.notifiedAt && now - entry.notifiedAt < CLASSIC_RENOTIFY_MS;
     const sameLeg = Boolean(legStart && entry?.notifiedLeg === legStart);
     const notify = sameLeg ? entry?.end?.reason === "left" && !recent : !(recent && !legStart);
+    // Eingeflogen: der Besuch beginnt mit dem Einflug, die Spur (legStart)
+    // reicht trotzdem bis zum Start zurück
+    if (kind === "entry") startedAt = now;
     const origin = classicOriginText(kind, info, startedAt, dir);
     // Startpunkt der Etappe (adsb.lol-Spur) als Anfang der groben Spur
     const startPos = p0 ? { lat: p0.lat, lon: p0.lon, altM: p0.onGround ? 0 : p0.altM, t: p0.t * 1000 } : null;
@@ -3343,6 +3367,19 @@ async function checkForClassics(env, aircraft, source = null) {
       archiveAdds.push(classicFlightRecord(state[key]));
       mustSave = true;
     }
+  }
+
+  // Fotos nachladen (auf Nutzerwunsch, 22.12.2026): auch Einträge, deren Besuch
+  // schon vor dem Foto-Abruf lief -- einmal je Maschine, höchstens 3 je Lauf
+  // (adsbdb, Ergebnis in KV zwischengespeichert)
+  let photoLookups = 0;
+  for (const e of Object.values(state)) {
+    if (photoLookups >= 3) break;
+    if (e.photoUrl || e.photoTried || !(e.reg || e.hex)) continue;
+    photoLookups += 1;
+    try { e.photoUrl = await resolveAircraftPhoto(env, e.reg || e.hex); } catch {}
+    e.photoTried = true;
+    mustSave = true;
   }
 
   const lastSave = Math.max(0, ...Object.values(state).map((e) => e.savedAt || 0));
@@ -3398,8 +3435,10 @@ async function handleClassicsArchive(request, env) {
   requireKv(env);
   const limit = Math.min(CLASSIC_ARCHIVE_MAX, Math.max(1, Number(new URL(request.url).searchParams.get("limit")) || 50));
   const archive = (await env.RUDI_KV.get("classics:archive", "json")) || [];
+  // Fotos, die erst nach dem Flug gefunden wurden, aus dem Zustand ergänzen
+  const state = (await env.RUDI_KV.get("classics:state", "json")) || {};
   // Grobe Spur nur für die 25 neuesten Flüge (Karte), sonst bleibt die Antwort klein
-  const flights = archive.slice(0, limit).map((r, i) => (i < 25 ? r : { ...r, path: [] }));
+  const flights = archive.slice(0, limit).map((r, i) => ({ ...r, path: i < 25 ? r.path : [], photoUrl: r.photoUrl || state[r.key]?.photoUrl || null }));
   return jsonResponse({ zoneKm: CLASSIC_ZONE_KM, total: archive.length, flights, ...ADSB_LOL_ATTRIBUTION }, 200, request);
 }
 

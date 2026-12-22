@@ -4256,6 +4256,10 @@
     // onReset, home/homeZoom. Einträge: reg, type (Symbol), label (Name),
     // airborne, lat/lon, altitudeM, track, takeoffAt, landedAt, lastSeenAt,
     // path, origin, destination, hex; startLabel/endLabel für die Marken.
+    // Von außen in den Umkreis eingeflogen (Worker: originKind "entry"):
+    // Einflugzeit statt Startzeit (auf Nutzerwunsch, 22.12.2026)
+    const sincePhrase = (a, cap = true) => (a.originKind === "entry" && a.entryAt
+      ? `Einflug ${fbTime(a.entryAt)}` : `${cap ? "Gestartet" : "gestartet"} ${fbTime(a.takeoffAt)}`);
     const trackStartTip = (a) => `${a.startLabel || "Start"}${a.origin ? `: ${escapeHtml(a.origin)}` : ""}`;
     const trackEndTip = (a) => `${a.endLabel || "Landung"}${a.destination ? `: ${escapeHtml(a.destination)}` : ""}`;
 
@@ -4333,7 +4337,7 @@
         airborne.filter((a) => ctx.keyOf(a) !== ctx.selected).forEach(plane);
         if (sel.airborne && Number.isFinite(sel.lat) && Number.isFinite(sel.lon)) {
           live(sel);
-          legend.innerHTML = `<span><span class="legend-swatch" style="background:${ctx.swatch}"></span><i class="fb-legend-txt">Live: ${name}, gestartet ${fbTime(sel.takeoffAt)}</i>${reset}</span>`;
+          legend.innerHTML = `<span><span class="legend-swatch" style="background:${ctx.swatch}"></span><i class="fb-legend-txt">Live: ${name}, ${sincePhrase(sel, false)}</i>${reset}</span>`;
         } else if (pts.length > 1) {
           landed(sel, pts);
           legend.innerHTML = `<span><i class="fb-legend-txt">Letzter Flug: ${name}, ${fbDate(sel.takeoffAt)} ${fbTime(sel.takeoffAt)}–${sel.landedAt ? fbTime(sel.landedAt) : "?"}</i>${reset}</span>`;
@@ -4375,7 +4379,7 @@
       if (!aircraft.length) { list.innerHTML = `<div class="empty-note">Noch keine Flüge erfasst.</div>`; return; }
       list.innerHTML = aircraft.map((a) => {
         const when = a.airborne
-          ? `Gestartet ${fbTime(a.takeoffAt)} · ${a.altitudeM != null ? `${a.altitudeM.toLocaleString("de-DE")} m` : ""}${a.speedKmh != null ? ` · ${a.speedKmh} km/h` : ""}`
+          ? `${sincePhrase(a)} · ${a.altitudeM != null ? `${a.altitudeM.toLocaleString("de-DE")} m` : ""}${a.speedKmh != null ? ` · ${a.speedKmh} km/h` : ""}`
           : `${fbDate(a.takeoffAt)} ${fbTime(a.takeoffAt)}–${a.landedAt ? fbTime(a.landedAt) : "?"} · ${fbRelative(a.landedAt || a.takeoffAt)}`;
         const on = a.reg === fbSelected;
         return `<div class="flight-chip fb-chip ${a.airborne ? "airborne" : ""}${on ? " selected" : ""}" role="button" tabindex="0" aria-pressed="${on}" data-reg="${escapeHtml(a.reg)}" title="Letzten Flug auf der Karte zeigen">
@@ -4489,6 +4493,9 @@
         takeoffAt: e.startedAt || e.since || null, landedAt: e.active ? null : e.end?.at || null, lastSeenAt: e.lastSeen || null,
         origin: e.origin || null, destination: e.active ? null : e.end?.text || null, endReason: e.active ? null : e.end?.reason || null,
         startLabel: clStartLabel(e.kind), endLabel: clEndLabel(e.end?.reason),
+        originKind: e.kind === "entry" ? "entry" : "start", entryAt: e.kind === "entry" ? e.startedAt || e.since || null : null,
+        // Spur ab dem echten Start der Etappe, auch wenn der Besuch erst mit dem Einflug beginnt
+        originInfo: e.legStart ? { t: e.legStart * 1000 } : null,
         path: (e.path && e.path.length ? e.path : rec?.path) || [], photoUrl: e.photoUrl || rec?.photoUrl || null,
         minKm: e.minKm ?? null, visits: e.visits || 0,
       };
@@ -4500,6 +4507,8 @@
         takeoffAt: r.startedAt || r.since || null, landedAt: r.endAt || null, lastSeenAt: r.endAt || null,
         origin: r.origin || null, destination: r.endText || null, endReason: r.endReason || null,
         startLabel: clStartLabel(r.kind), endLabel: clEndLabel(r.endReason), path: r.path || [], photoUrl: r.photoUrl || null, minKm: r.minKm ?? null,
+        originKind: r.kind === "entry" ? "entry" : "start", entryAt: r.kind === "entry" ? r.startedAt || r.since || null : null,
+        originInfo: r.legStart ? { t: r.legStart * 1000 } : null,
       };
     }
     const clActiveIds = () => new Set(clData.entries.filter((e) => e.active).map(clVisitId));
