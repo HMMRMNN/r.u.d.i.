@@ -52,6 +52,8 @@
     --brick-soft: #f9e4e0;
     --coral: #e0533f;
     --violet: #7a4fd0;
+    /* Flying Bulls & Oldtimer: gegen Blau/Rot geprüft, auch bei Farbsehschwäche (ΔE ≥ 10,9) */
+    --vintage: #a0337e;
     --gold: #c98a00;
     --radius: 1rem;
     --pad: 1.7rem;
@@ -226,6 +228,7 @@
   .flight-meta { font-size: 13px; color: var(--ink-soft); margin-top: 2px; }
   .flight-side-panel { display: flex; flex-direction: column; height: 640px; }
   .flight-star { color: var(--accent); font-size: 15px; }
+  .vintage-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--vintage); margin-left: 6px; vertical-align: 1px; }
   .flight-idx-cell { font-family: var(--mono); font-size: 11px; color: var(--ink-soft); font-weight: 700; width: 22px; }
   .squawk-badge {
     display: inline-block; margin-left: 7px; padding: 1px 6px; border-radius: 999px;
@@ -472,7 +475,7 @@
   .fb-chip.airborne.selected { box-shadow: 4px 0 0 var(--brick) inset, 0 0 0 1.5px var(--ink) inset; }
   .fb-chip:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
   .fb-map-reset { all: unset; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
-  .fb-legend-txt { font-style: normal; }
+  .fb-legend-txt, .fb-legend-txt i { font-style: normal; }
   .fb-chip-route { font-size: 13px; color: var(--ink); margin-top: 4px; }
   .fb-pill { font-family: var(--mono); font-size: 9px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-soft); }
   .fb-pill.airborne { color: var(--brick); }
@@ -856,6 +859,7 @@
             <div class="live-map-legend">
               <span><span class="legend-swatch" style="background:var(--sky)"></span>Linienflug</span>
               <span><span class="legend-swatch" style="background:var(--accent)"></span>Besonders</span>
+              <span><span class="legend-swatch" style="background:var(--vintage)"></span>Flying Bulls / Oldtimer</span>
               <span><span class="legend-swatch" style="background:var(--brick)"></span>Militär / Notfall-Squawk</span>
             </div>
           </div>
@@ -1543,6 +1547,11 @@
         // falls dbFlags in einem Datensatz fehlt (Worker: classifyInterestingAircraft)
         isMilitary: Boolean(Number(raw.dbFlags) & 1) || /^Militär/.test(raw.specialReason || ""),
         isSpecial: Boolean(raw.isSpecial),
+        specialReason: raw.specialReason || null,
+        // Flying Bulls und Oldtimer/Warbirds (Worker: enrichAircraft)
+        isFlyingBulls: Boolean(raw.isFlyingBulls),
+        isClassic: Boolean(raw.isClassic),
+        classicName: raw.classicName || null,
         squawk: raw.squawk !== undefined && raw.squawk !== null && String(raw.squawk).trim() !== "" ? String(raw.squawk).trim() : null,
       };
     }
@@ -1779,9 +1788,20 @@
       legend.appendChild(el);
     }
 
+    // Spur in Höhenfarben: jedes Teilstück in der Farbe seiner mittleren Höhe --
+    // Flugradar, Militär- und Flying-Bulls-Karte. pts: [{ pos: [lat, lon], alt }]
+    function drawAltitudeSegments(pts, layer, weight = 3) {
+      for (let i = 0; i < pts.length - 1; i++) {
+        L.polyline([pts[i].pos, pts[i + 1].pos], {
+          color: altitudeColor(((pts[i].alt ?? 0) + (pts[i + 1].alt ?? pts[i].alt ?? 0)) / 2),
+          weight, opacity: 0.95, lineCap: "round", interactive: false,
+        }).addTo(layer);
+      }
+    }
+
     // Spur + Start/Ziel des ausgewählten Flugzeugs -- für den Flugradar und
     // (auf Nutzerwunsch, 21.12.2026) genauso für die Militärkarte.
-    const routeSeq = { radar: 0, mil: 0 };
+    const routeSeq = { radar: 0, mil: 0, fb: 0 };
     async function drawSelectedRoute(item, target = null) {
       const t = target || { key: "radar", layer: liveMapRoute, legend: "#liveMap ~ .live-map-legend" };
       const seq = ++routeSeq[t.key];
@@ -1810,12 +1830,7 @@
         // Stück vom jüngsten Wegpunkt bis zur aktuellen Position.
         const pts = track.map((p) => ({ pos: [p.lat, p.lon], alt: p.onGround ? 0 : p.altM }));
         pts.push({ pos: here, alt: hereAltM });
-        for (let i = 0; i < pts.length - 1; i++) {
-          L.polyline([pts[i].pos, pts[i + 1].pos], {
-            color: altitudeColor(((pts[i].alt ?? 0) + (pts[i + 1].alt ?? pts[i].alt ?? 0)) / 2),
-            weight: 3, opacity: 0.95, lineCap: "round", interactive: false,
-          }).addTo(t.layer);
-        }
+        drawAltitudeSegments(pts, t.layer);
         setTrackLegend(true, t.legend);
       } else if (origin) {
         // Keine Spur verfügbar: Großkreis vom Startflughafen als Näherung
@@ -1829,9 +1844,16 @@
       });
     }
 
+    // Sonderfarbe für Flying Bulls und Oldtimer (auf Nutzerwunsch, 22.12.2026).
+    // Reihenfolge: Notfall und Militär rot (wie in der Legende -- vorher gewann
+    // "besonders" und Militär erschien schwarz), dann Flying Bulls/Oldtimer,
+    // sonst besonders schwarz, Linienflug blau.
+    const VINTAGE_COLOR = "#a0337e";
+    const isVintage = (item) => Boolean(item && (item.isFlyingBulls || item.isClassic));
+    const vintageLabel = (item) => (item.isFlyingBulls ? "The Flying Bulls" : item.classicName || "Oldtimer");
     function markerColor(item) {
       const isEmergency = Boolean(item.squawk && EMERGENCY_SQUAWKS[item.squawk]);
-      return { isEmergency, color: isEmergency ? "#d6452f" : item.isSpecial ? "#000000" : (item.isMilitary ? "#d6452f" : "#3a78c2") };
+      return { isEmergency, color: isEmergency || item.isMilitary ? "#d6452f" : isVintage(item) ? VINTAGE_COLOR : item.isSpecial ? "#000000" : "#3a78c2" };
     }
 
     function renderLiveMap(aircraft, center) {
@@ -1896,7 +1918,7 @@
         return `<div class="flight-chip" data-idx="${i}">
             <div class="flight-chip-thumb">${url ? `<img src="${escapeHtml(url)}" alt="" onerror="this.parentElement.innerHTML=''"/>` : ""}</div>
             <div class="flight-chip-body">
-              <div class="flight-chip-id">${escapeHtml(idLine)}${item.isSpecial ? '<span class="flight-star">★</span>' : ""}${squawkBadgeHtml(item)}</div>
+              <div class="flight-chip-id">${escapeHtml(idLine)}${item.isSpecial ? '<span class="flight-star">★</span>' : ""}${isVintage(item) ? `<span class="vintage-dot" title="${escapeHtml(vintageLabel(item))}"></span>` : ""}${squawkBadgeHtml(item)}</div>
               <div class="flight-chip-meta">${altM} m · ${speedKmh} km/h</div>
             </div>
           </div>`;
@@ -1958,6 +1980,7 @@
             <div><p class="fd-stat-label">Kennzeichen</p><p class="fd-stat-value">${escapeHtml(item.registration || "—")}</p></div>
             <div><p class="fd-stat-label">Höhe</p><p class="fd-stat-value">${item.altitude !== null ? Math.round(item.altitude * 0.3048).toLocaleString("de-DE") + " m" : "—"}</p></div>
             <div><p class="fd-stat-label">Geschw.</p><p class="fd-stat-value">${item.speed !== null ? Math.round(item.speed * 1.852).toLocaleString("de-DE") + " km/h" : "—"}</p></div>
+            ${isVintage(item) ? `<div><p class="fd-stat-label"><span class="vintage-dot" style="margin:0 6px 0 0"></span>${item.isFlyingBulls ? "Flotte" : "Klassiker"}</p><p class="fd-stat-value">${escapeHtml(vintageLabel(item))}</p></div>` : ""}
             ${operator ? `<div><p class="fd-stat-label">Betreiber</p><p class="fd-stat-value">${escapeHtml(operator)}</p></div>` : ""}
             ${country ? `<div><p class="fd-stat-label">Land</p><p class="fd-stat-value">${escapeHtml(country)}</p></div>` : ""}
             ${routed.iataFlight ? `<div><p class="fd-stat-label">Flugnummer</p><p class="fd-stat-value">${escapeHtml(routed.iataFlight)}</p></div>` : ""}
@@ -3806,7 +3829,8 @@
     // ---------------------------------------------------------------
     // Übersicht: Daten für alle Kennzahlen (einmal laden, dann zeichnen)
     // ---------------------------------------------------------------
-    const OV_STATUS = { good: "#2f8a55", warn: "#e0a800", bad: "#d6452f" };
+    // vintage: Flying Bulls oder Oldtimer in der Luft (Sonderfarbe wie im Flugradar)
+    const OV_STATUS = { good: "#2f8a55", warn: "#e0a800", bad: "#d6452f", vintage: "#a0337e" };
     const ovNf = (v, d = 0) => Number(v).toLocaleString("de-DE", { minimumFractionDigits: d, maximumFractionDigits: d });
     const ovTimeout = (p, ms = 9000) => Promise.race([p, new Promise((_, reject) => setTimeout(() => reject(new Error("Zeitüberschreitung")), ms))]);
     const overviewVisible = () => document.getElementById("page-overview")?.classList.contains("active") && document.visibilityState === "visible";
@@ -3820,7 +3844,7 @@
         daily: "temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,sunrise,sunset",
         timezone: "Europe/Berlin", forecast_days: "1",
       })}`;
-      const keys = ["wx", "water", "pg", "aval", "snow", "warn", "air", "fb", "oil", "bike", "pgl"];
+      const keys = ["wx", "water", "pg", "aval", "snow", "warn", "air", "fb", "oil", "bike", "pgl", "cl"];
       const res = await Promise.allSettled([
         fetchJson(wxUrl), j(`${RUDI_WORKER}/chiemsee/watertemp`), j(`${RUDI_WORKER}/paraglidable`), j(`${RUDI_WORKER}/avalanche`),
         j(`${RUDI_WORKER}/snow/stations`), j(`${RUDI_WORKER}/warnings/traunstein`),
@@ -3828,6 +3852,7 @@
         // sichtbar ist; sonst die günstige aviradar-Liste (schont das Kontingent)
         fetch(overviewVisible() ? `${API_BASE}/live?center=grassau&radius=81` : `${API_BASE}/aircraft`, { headers: { Accept: "application/json" }, cache: "no-store" }).then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); }),
         j(`${RUDI_WORKER}/flyingbulls/status`), j(`${RUDI_WORKER}/heizoel`), j(`${RUDI_WORKER}/training`), j(`${RUDI_WORKER}/paragliders`),
+        j(`${RUDI_WORKER}/classics`),
       ].map((p) => ovTimeout(p)));
       const R = Object.fromEntries(keys.map((k, i) => [k, res[i].status === "fulfilled" ? res[i].value : null]));
       const D = { todayIso };
@@ -3866,14 +3891,24 @@
           .map((a) => ({ ...a, distKm: haversineKm(CENTERS.grassau, a) }));
         const mil = all.filter((a) => a.isMilitary && a.distKm <= 150).sort((a, b) => a.distKm - b.distKm);
         const sp = all.filter((a) => a.isSpecial && !a.isMilitary && a.distKm <= 150).sort((a, b) => a.distKm - b.distKm);
+        const vin = all.filter((a) => isVintage(a) && !a.isMilitary && a.distKm <= 150).sort((a, b) => a.distKm - b.distKm);
         Object.assign(D, { planes: all.filter((a) => a.distKm <= 50).length, planes150: all.filter((a) => a.distKm <= 150).length, mil: mil.length, milNear: mil[0] || null, special: sp.length, specialNear: sp[0] || null,
-          planeDots: all.filter((a) => a.distKm <= 60).map((a) => ({ lat: a.lat, lon: a.lon, mil: a.isMilitary, sp: a.isSpecial })) });
+          vin: { fb: vin.filter((a) => a.isFlyingBulls).length, cl: vin.filter((a) => !a.isFlyingBulls).length, near: vin[0] || null },
+          planeDots: all.filter((a) => a.distKm <= 60).map((a) => ({ lat: a.lat, lon: a.lon, mil: a.isMilitary, sp: a.isSpecial, vin: isVintage(a) && !a.isMilitary })) });
       }
       if (R.fb) {
         const ac = R.fb.aircraft || [];
         const air = ac.filter((a) => a.airborne), last = ac.filter((a) => a.landedAt).sort((a, b) => b.landedAt - a.landedAt)[0];
-        D.fb = { air: air.length, types: air.map((a) => a.type), last: last ? last.landedAt : null, lastType: last ? last.type : null };
+        const since = air.map((a) => a.takeoffAt).filter(Number.isFinite);
+        const where = (a) => {
+          if (!Number.isFinite(a.lat) || !Number.isFinite(a.lon)) return "";
+          const km = Math.round(haversineKm(CENTERS.grassau, a));
+          return km <= 300 ? ` (${km} km ${compassLabel(bearingDeg(CENTERS.grassau, a))})` : "";
+        };
+        D.fb = { air: air.length, types: air.map((a) => `${a.type}${where(a)}`), airSince: since.length ? Math.min(...since) : null, last: last ? last.landedAt : null, lastType: last ? last.type : null };
       }
+      // Oldtimer/Warbirds gerade in der Luft im 100-km-Umkreis (Klassiker-Radar)
+      if (R.cl) D.classics = (R.cl.entries || []).filter((e) => e.active && e.pos);
       if (R.oil) {
         const c = heizoelCalc(R.oil);
         if (c.rate) D.oil = { days: hzDays(hzToday(), c.linEmpty), empty: c.linEmpty, reorder: c.linReorder, reorderDays: c.linReorder ? hzDays(hzToday(), c.linReorder) : null,
@@ -3934,11 +3969,24 @@
       if (D.wind !== undefined) S.push({ key: "wind", cat: "Chiemsee", value: Math.round(D.wind), unit: "km/h", goto: "chiemsee",
         text: `Wind aus ${compassLabel(D.windDir)}, Böen ${Math.round(D.gust)} km/h.`, sub: D.water !== undefined ? `Wasser ${ovNf(D.water, 1)} °C` : "Wassertemperatur gerade nicht verfügbar",
         status: D.gust >= 60 ? st("bad", "Sturm") : D.gust >= 40 ? st("warn", "böig") : null });
-      if (D.planes !== undefined) S.push({ key: "air", cat: "Luftraum", value: D.planes, unit: "", goto: "flightradar",
-        text: `Flugzeuge über Grassau${D.mil ? `, ${D.mil} militärisch` : ""}.`, sub: `${D.planes150} bis 150 km · ${D.special} besondere` });
-      if (D.fb) S.push({ key: "fb", cat: "Flying Bulls", value: D.fb.air, unit: "", goto: "flyingbulls",
-        text: D.fb.air ? `Flying Bulls in der Luft: ${D.fb.types.join(", ")}.` : "Flying Bulls am Boden.",
-        sub: D.fb.last ? `zuletzt geflogen ${fbRelative(D.fb.last)} (${D.fb.lastType})` : "noch keine Flüge erfasst", status: D.fb.air ? st("good", "fliegt") : null });
+      if (D.planes !== undefined) {
+        const v = D.vin || { fb: 0, cl: 0 };
+        const vinText = [v.fb ? `${v.fb} Flying Bulls` : null, v.cl ? `${v.cl} Oldtimer` : null].filter(Boolean).join(" und ");
+        S.push({ key: "air", cat: "Luftraum", value: D.planes, unit: "", goto: "flightradar",
+          text: `Flugzeuge über Grassau${D.mil ? `, ${D.mil} militärisch` : ""}.`,
+          sub: `${D.planes150} bis 150 km · ${D.special} besondere${vinText ? `, davon ${vinText}` : ""}`,
+          status: vinText ? ["vintage", v.fb && v.cl ? "Flying Bulls & Oldtimer" : v.fb ? "Flying Bulls" : "Oldtimer"] : null });
+      }
+      if (D.fb || D.classics) {
+        // Flying Bulls und Oldtimer im 100-km-Umkreis (auf Nutzerwunsch, 22.12.2026)
+        const fbAir = D.fb ? D.fb.air : 0, cl = D.classics || [];
+        const clText = cl.map((e) => `${(e.name || e.type || "").replace(/^(North American|Messerschmitt|Bücker|Antonow|de Havilland|Boeing-|Jakowlew) /, "")} ${e.reg || ""} (${e.pos.distKm} km ${e.pos.dir || ""})`.replace(/\s+/g, " ").trim());
+        const parts = [fbAir ? `Flying Bulls ${D.fb.types.join(", ")}` : null, cl.length ? `Oldtimer ${clText.join(", ")}` : null].filter(Boolean);
+        S.push({ key: "fb", cat: "Flying Bulls & Oldtimer", value: fbAir + cl.length, unit: "", goto: "flyingbulls",
+          text: parts.length ? `In der Luft: ${parts.join("; ")}.`.replace(/(\w)-(\w)/g, "$1-\u2060$2").replace(/(\d) km ([NSOW]{0,2})/g, (m, d, dir) => `${d}\u00a0km${dir ? `\u00a0${dir}` : ""}`) : "Flying Bulls am Boden, kein Oldtimer im Umkreis.",
+          sub: fbAir && D.fb.airSince ? `Flying Bulls gestartet ${fbRelative(D.fb.airSince)}` : D.fb && D.fb.last ? `Flying Bulls zuletzt ${fbRelative(D.fb.last)} (${D.fb.lastType})` : "Oldtimer: 100-km-Umkreis um Grassau",
+          status: fbAir || cl.length ? st("vintage", "in der Luft") : null });
+      }
       if (D.bike) S.push({ key: "bike", cat: "Rennrad", value: ovNf(D.bike.year), unit: "km", goto: "training",
         text: D.bike.goal ? `${Math.round((D.bike.year / D.bike.goal) * 100)} % vom Jahresziel.` : "Kilometer dieses Jahr.",
         sub: `${D.bike.last ? `${D.bike.year >= D.bike.last ? "+" : ""}${Math.round(((D.bike.year - D.bike.last) / D.bike.last) * 100)} % zum Vorjahr · ` : ""}diese Woche ${ovNf(D.bike.week)} km` });
@@ -3952,7 +4000,7 @@
           text: `Am ${hzDate(r.date, { day: "numeric", month: "long" })}${ago > 1 ? `, vor ${ago} Tagen` : ago === 1 ? ", gestern" : ", heute"}.`,
           sub: [Number.isFinite(r.minutes) ? `${Math.floor(r.minutes / 60)} h ${String(r.minutes % 60).padStart(2, "0")} min` : null, Number.isFinite(r.elevation) ? `${ovNf(r.elevation)} hm` : null, Number.isFinite(r.speed) ? `Ø ${ovNf(r.speed, 1)} km/h` : null].filter(Boolean).join(" · ") });
       }
-      const rank = (s) => (s.status ? { bad: 0, warn: 1, good: 3 }[s.status[0]] : 2);
+      const rank = (s) => (s.status ? { bad: 0, vintage: 0, warn: 1, good: 3 }[s.status[0]] ?? 2 : 2);
       return S.map((s, i) => ({ ...s, i })).sort((a, b) => rank(a) - rank(b) || a.i - b.i);
     }
     const ovDot = (s) => (s && s.status ? `<span class="ov-st"><i style="background:${OV_STATUS[s.status[0]]}"></i>${escapeHtml(s.status[1])}</span>` : "");
@@ -3961,7 +4009,7 @@
     // Startseite: Kacheln in unterschiedlicher Größe, jede Zahl mit kurzer
     // Aussage und eigener kleiner Grafik (Verlauf, Skala, Füllstand, Ziel),
     // dazu eine Webcam. Farbe nur als Statuspunkt mit Wort.
-    const OV_LABEL = { temp: "Wetter", pg: "Gleitschirm", aval: "Lawinen", snow: "Skigebiet Kössen", wind: "Chiemsee", oil: "Heizöl", bike: "Rennrad", ride: "Letzte Fahrt", pglive: "Gleitschirm Live", air: "Luftraum", fb: "Flying Bulls", warn: "Warnungen" };
+    const OV_LABEL = { temp: "Wetter", pg: "Gleitschirm", aval: "Lawinen", snow: "Skigebiet Kössen", wind: "Chiemsee", oil: "Heizöl", bike: "Rennrad", ride: "Letzte Fahrt", pglive: "Gleitschirm Live", air: "Luftraum", fb: "Flying Bulls & Oldtimer", warn: "Warnungen" };
     const OV_GOTO = { temp: "weather", pg: "paragliding", aval: "snow", snow: "snow", wind: "chiemsee", oil: "heizoel", bike: "training", ride: "training", pglive: "paragliding", air: "flightradar", fb: "flyingbulls", warn: "warnings" };
     const OV_CAMS = [
       { id: "grassau-zeppelin", name: "Zeppelinhöhe", page: "webcamZeppelin" },
@@ -4039,7 +4087,7 @@
         if (D.planeDots) {
           const R = 70, c = CENTERS.grassau, kx = 111 * Math.cos((c.lat * Math.PI) / 180);
           airViz = `<svg viewBox="0 0 150 150" width="150" height="150" class="dc-radar"><circle cx="75" cy="75" r="${R}" fill="none" stroke="#d2d2d2"/><circle cx="75" cy="75" r="${(R * 50) / 60}" fill="none" stroke="#e3e3e3" stroke-dasharray="2 3"/><circle cx="75" cy="75" r="3" fill="#000"/>
-            ${D.planeDots.map((p) => `<circle cx="${(75 + (((p.lon - c.lon) * kx) / 60) * R).toFixed(1)}" cy="${(75 - (((p.lat - c.lat) * 111) / 60) * R).toFixed(1)}" r="${p.mil ? 4 : 3}" fill="${p.mil ? "#d6452f" : p.sp ? "#000" : "#3a78c2"}"/>`).join("")}
+            ${D.planeDots.map((p) => `<circle cx="${(75 + (((p.lon - c.lon) * kx) / 60) * R).toFixed(1)}" cy="${(75 - (((p.lat - c.lat) * 111) / 60) * R).toFixed(1)}" r="${p.mil || p.vin ? 4 : 3}" fill="${p.mil ? "#d6452f" : p.vin ? "#a0337e" : p.sp ? "#000" : "#3a78c2"}"/>`).join("")}
             <text x="75" y="148" text-anchor="middle" ${mono}>60 km</text></svg>`;
         }
       }
@@ -4125,58 +4173,103 @@
       }
     }
 
+    // Feine Spur wie im Flugradar und auf der Militärseite (auf Nutzerwunsch,
+    // 22.12.2026): adsb.lol, für ältere Flüge OpenSky, in Höhenfarben. In der
+    // Luft die laufende Etappe, gelandete Flüge über ein Zeitfenster um Start
+    // und Landung. Bis sie geladen ist (oder wenn es keine gibt), steht die
+    // grobe gespeicherte Strecke (ein Punkt je 2 Minuten, ohne Höhe).
+    async function fbFetchTrack(a) {
+      if (!a || !a.hex) return null;
+      const q = new URLSearchParams({ hex: a.hex });
+      if (!a.airborne) {
+        const start = (a.originInfo && a.originInfo.t) || a.takeoffAt;
+        if (!start) return null;
+        q.set("from", String(Math.round(start / 1000) - 600));
+        q.set("to", String(Math.round((a.landedAt || a.lastSeenAt || start) / 1000) + 600));
+      }
+      const d = await fetchJson(`${API_BASE}/track?${q}`, { headers: { Accept: "application/json" } }).catch(() => null);
+      return d && d.found && Array.isArray(d.path) && d.path.length > 1 ? d : null;
+    }
+
+    async function fbRefineTracks(shown, seq) {
+      if (!shown.length) return;
+      const results = await Promise.all(shown.map((x) => fbFetchTrack(x.a).then((d) => ({ ...x, d }), () => ({ ...x, d: null }))));
+      if (seq !== routeSeq.fb) return; // inzwischen neu gezeichnet
+      const bounds = [];
+      for (const { a, layers, d } of results) {
+        if (!d) continue;
+        layers.forEach((l) => fbMapLayers.removeLayer(l));
+        const pts = d.path.map((p) => ({ pos: [p.lat, p.lon], alt: p.onGround ? 0 : p.altM }));
+        const lastT = (d.path[d.path.length - 1].t || 0) * 1000;
+        if (a.airborne && Number.isFinite(a.lat) && Number.isFinite(a.lon) && (a.lastSeenAt || 0) > lastT) pts.push({ pos: [a.lat, a.lon], alt: a.altitudeM });
+        drawAltitudeSegments(pts, fbMapLayers);
+        if (!a.airborne) {
+          L.circleMarker(pts[0].pos, { radius: 5, color: "#2f8a55", fillColor: "#2f8a55", fillOpacity: 1 }).bindTooltip(`Start${a.origin ? `: ${escapeHtml(a.origin)}` : ""}`).addTo(fbMapLayers);
+          L.circleMarker(pts[pts.length - 1].pos, { radius: 5, color: "#d6452f", fillColor: "#d6452f", fillOpacity: 1 }).bindTooltip(`Landung${a.destination ? `: ${escapeHtml(a.destination)}` : ""}`).addTo(fbMapLayers);
+        }
+        bounds.push(...pts.map((p) => p.pos));
+      }
+      if (!bounds.length) return;
+      document.querySelectorAll("#fbMapLegend .fb-notrack").forEach((el) => el.remove());
+      setTrackLegend(true, "#fbMapLegend");
+      if (bounds.length > 1) fbMap.fitBounds(bounds, { padding: [40, 40], maxZoom: 11 });
+    }
+
     function renderFbMap(aircraft, lastFlight) {
       initFbMap();
       fbMapLayers.clearLayers();
+      const seq = ++routeSeq.fb;
       const legend = document.getElementById("fbMapLegend");
       const airborne = aircraft.filter((a) => a.airborne && Number.isFinite(a.lat) && Number.isFinite(a.lon));
       const bounds = [];
+      const shown = []; // grobe Strecken, die durch die feine Spur ersetzt werden
       const sel = fbSelected ? aircraft.find((a) => a.reg === fbSelected) : null;
       const reset = ` <button type="button" class="fb-map-reset" data-fb-reset>alle zeigen</button>`;
+      const pathOf = (a) => (a.path || []).filter((p) => Number.isFinite(p.lat) && Number.isFinite(p.lon)).map((p) => [p.lat, p.lon]);
+      const plane = (a) => L.marker([a.lat, a.lon], { icon: planeDivIcon(a, "#d6452f", false, true) })
+        .bindTooltip(`${a.type} · ${a.reg}`, { direction: "top", offset: [0, -12] }).addTo(fbMapLayers);
+      // gelandeter Flug: grobe Strecke schwarz mit Start (grün) und Landung (rot)
+      const landed = (a, pts) => {
+        const layers = [
+          L.polyline(pts, { color: "#000000", weight: 2.5, opacity: 0.8 }).addTo(fbMapLayers),
+          L.circleMarker(pts[0], { radius: 5, color: "#2f8a55", fillColor: "#2f8a55", fillOpacity: 1 }).bindTooltip(`Start${a.origin ? `: ${escapeHtml(a.origin)}` : ""}`).addTo(fbMapLayers),
+          L.circleMarker(pts[pts.length - 1], { radius: 5, color: "#d6452f", fillColor: "#d6452f", fillOpacity: 1 }).bindTooltip(`Landung${a.destination ? `: ${escapeHtml(a.destination)}` : ""}`).addTo(fbMapLayers),
+        ];
+        shown.push({ a, layers });
+        bounds.push(...pts);
+      };
+      // in der Luft: grobe Strecke rot, Symbol an der aktuellen Position
+      const live = (a) => {
+        const pts = pathOf(a);
+        const layers = pts.length > 1 ? [L.polyline(pts, { color: "#d6452f", weight: 2.5, opacity: 0.6 }).addTo(fbMapLayers)] : [];
+        plane(a);
+        shown.push({ a, layers });
+        bounds.push(...pts, [a.lat, a.lon]);
+      };
 
       if (sel) {
-        const pts = (sel.path || []).filter((p) => Number.isFinite(p.lat) && Number.isFinite(p.lon)).map((p) => [p.lat, p.lon]);
+        const pts = pathOf(sel);
         const name = `<b style="color:var(--ink)">${escapeHtml(`${sel.type} ${sel.reg}`)}</b>`;
         // andere Maschinen in der Luft bleiben als Punkt sichtbar
-        airborne.filter((a) => a.reg !== sel.reg).forEach((a) => {
-          L.marker([a.lat, a.lon], { icon: planeDivIcon(a, "#d6452f", false, true) })
-            .bindTooltip(`${a.type} · ${a.reg}`, { direction: "top", offset: [0, -12] }).addTo(fbMapLayers);
-        });
+        airborne.filter((a) => a.reg !== sel.reg).forEach(plane);
         if (sel.airborne && Number.isFinite(sel.lat) && Number.isFinite(sel.lon)) {
-          if (pts.length > 1) L.polyline(pts, { color: "#d6452f", weight: 2.5, opacity: 0.7 }).addTo(fbMapLayers);
-          L.marker([sel.lat, sel.lon], { icon: planeDivIcon(sel, "#d6452f", false, true) })
-            .bindTooltip(`${sel.type} · ${sel.reg}`, { direction: "top", offset: [0, -12] }).addTo(fbMapLayers);
-          bounds.push(...pts, [sel.lat, sel.lon]);
+          live(sel);
           legend.innerHTML = `<span><span class="legend-swatch" style="background:var(--brick)"></span><i class="fb-legend-txt">Live: ${name}, gestartet ${fbTime(sel.takeoffAt)}</i>${reset}</span>`;
         } else if (pts.length > 1) {
-          L.polyline(pts, { color: "#000000", weight: 2.5, opacity: 0.8 }).addTo(fbMapLayers);
-          L.circleMarker(pts[0], { radius: 5, color: "#2f8a55", fillColor: "#2f8a55", fillOpacity: 1 }).bindTooltip(`Start${sel.origin ? `: ${escapeHtml(sel.origin)}` : ""}`).addTo(fbMapLayers);
-          L.circleMarker(pts[pts.length - 1], { radius: 5, color: "#d6452f", fillColor: "#d6452f", fillOpacity: 1 }).bindTooltip(`Landung${sel.destination ? `: ${escapeHtml(sel.destination)}` : ""}`).addTo(fbMapLayers);
-          bounds.push(...pts);
+          landed(sel, pts);
           legend.innerHTML = `<span><i class="fb-legend-txt">Letzter Flug: ${name}, ${fbDate(sel.takeoffAt)} ${fbTime(sel.takeoffAt)}–${sel.landedAt ? fbTime(sel.landedAt) : "?"}</i>${reset}</span>`;
         } else {
           const last = pts[0] || (Number.isFinite(sel.lat) && Number.isFinite(sel.lon) ? [sel.lat, sel.lon] : null);
-          if (last) { L.circleMarker(last, { radius: 5, color: "#000", fillColor: "#000", fillOpacity: 1 }).bindTooltip("letzte Position").addTo(fbMapLayers); bounds.push(last); }
-          legend.innerHTML = `<span><i class="fb-legend-txt">Letzter Flug: ${name}, ${sel.takeoffAt ? `${fbDate(sel.takeoffAt)} ${fbTime(sel.takeoffAt)}` : "Zeit unbekannt"} · keine Strecke gespeichert</i>${reset}</span>`;
+          const layers = last ? [L.circleMarker(last, { radius: 5, color: "#000", fillColor: "#000", fillOpacity: 1 }).bindTooltip("letzte Position").addTo(fbMapLayers)] : [];
+          if (last) bounds.push(last);
+          shown.push({ a: sel, layers });
+          legend.innerHTML = `<span><i class="fb-legend-txt">Letzter Flug: ${name}, ${sel.takeoffAt ? `${fbDate(sel.takeoffAt)} ${fbTime(sel.takeoffAt)}` : "Zeit unbekannt"}<i class="fb-notrack"> · keine Strecke gespeichert</i></i>${reset}</span>`;
         }
       } else if (airborne.length) {
-        airborne.forEach((a) => {
-          if (Array.isArray(a.path) && a.path.length > 1) {
-            const pts = a.path.map((p) => [p.lat, p.lon]);
-            L.polyline(pts, { color: "#d6452f", weight: 2.5, opacity: 0.6 }).addTo(fbMapLayers);
-            bounds.push(...pts);
-          }
-          L.marker([a.lat, a.lon], { icon: planeDivIcon(a, "#d6452f", false, true) })
-            .bindTooltip(`${a.type} · ${a.reg}`, { direction: "top", offset: [0, -12] }).addTo(fbMapLayers);
-          bounds.push([a.lat, a.lon]);
-        });
+        airborne.forEach(live);
         legend.innerHTML = `<span><span class="legend-swatch" style="background:var(--brick)"></span>Live · ${airborne.length} in der Luft</span>`;
       } else if (lastFlight && Array.isArray(lastFlight.path) && lastFlight.path.length > 1) {
-        const pts = lastFlight.path.map((p) => [p.lat, p.lon]);
-        L.polyline(pts, { color: "#000000", weight: 2.5, opacity: 0.8 }).addTo(fbMapLayers);
-        L.circleMarker(pts[0], { radius: 5, color: "#2f8a55", fillColor: "#2f8a55", fillOpacity: 1 }).bindTooltip("Start").addTo(fbMapLayers);
-        L.circleMarker(pts[pts.length - 1], { radius: 5, color: "#d6452f", fillColor: "#d6452f", fillOpacity: 1 }).bindTooltip("Landung").addTo(fbMapLayers);
-        bounds.push(...pts);
+        landed(lastFlight, pathOf(lastFlight));
         legend.innerHTML = `<span>Keine live · letzte Strecke: <b style="color:var(--ink)">${escapeHtml(`${lastFlight.type} ${lastFlight.reg}`)}</b>, ${fbDate(lastFlight.takeoffAt)} ${fbTime(lastFlight.takeoffAt)}–${fbTime(lastFlight.landedAt)}</span>`;
       } else {
         legend.textContent = "Keine Flying Bulls in der Luft";
@@ -4188,6 +4281,7 @@
       else if (bounds.length === 1) fbMap.setView(bounds[0], 10);
       else fbMap.setView([47.7933, 13.0043], 7);
       requestAnimationFrame(() => fbMap.invalidateSize());
+      fbRefineTracks(shown, seq);
     }
 
     function renderFbStatus(aircraft) {
