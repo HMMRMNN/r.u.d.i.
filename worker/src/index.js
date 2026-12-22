@@ -2791,9 +2791,9 @@ function describeFlightPoint(lat, lon, altM, onGround, maxKm = 3) {
 
 // Segelflugzeuge der Flotte (Blaník) senden meist nur FLARM, kein ADS-B --
 // adsb.lol sieht sie nicht. Deshalb zusätzlich das Open Glider Network (wie
-// Gleitschirm Live), tagsüber, 150 km um Grassau, nur Kennungen der Flotte.
+// Gleitschirm Live), tagsüber, im Meldekreis um Grassau, nur Kennungen der Flotte.
 // Ergebnis im Format der adsb.lol-Liste; "am Boden" unter 40 km/h.
-const FLYING_BULLS_OGN_KM = 150;
+const FLYING_BULLS_OGN_KM = 275;
 const FLYING_BULLS_OGN_MIN_KMH = 40;
 async function fetchFlyingBullsOgn(diag = null) {
   const cacheKey = new Request("https://rudi-cache.internal/ogn/flyingbulls/v1");
@@ -2859,11 +2859,11 @@ async function handleFlyingBullsOgn(request) {
   }
 }
 
-// Telegram-Meldung nur im Umkreis von 150 km um Grassau (auf Nutzerwunsch,
+// Telegram-Meldung nur im Umkreis von 275 km um Grassau (auf Nutzerwunsch,
 // 22.12.2026, mit den Jets und dem Kunstflugteam in der Liste): Start im
 // Umkreis, sonst sobald die Maschine in den Umkreis einfliegt. Verfolgt
 // (Status, Archiv, Flying-Bulls-Seite) wird weiter das ganze Suchgebiet.
-const FLYING_BULLS_NOTIFY_KM = 150;
+const FLYING_BULLS_NOTIFY_KM = 275; // erst 150 km, auf Nutzerwunsch 275 km (22.12.2026)
 const fbDistKm = (lat, lon) => (Number.isFinite(lat) && Number.isFinite(lon) ? haversineKm(GRASSAU_CENTER.lat, GRASSAU_CENTER.lon, lat, lon) : Infinity);
 
 async function checkForFlyingBulls(env, aircraft) {
