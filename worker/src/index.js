@@ -3345,6 +3345,19 @@ async function checkForClassics(env, aircraft, source = null) {
     }
   }
 
+  // Fotos nachladen (auf Nutzerwunsch, 22.12.2026): auch Einträge, deren Besuch
+  // schon vor dem Foto-Abruf lief -- einmal je Maschine, höchstens 3 je Lauf
+  // (adsbdb, Ergebnis in KV zwischengespeichert)
+  let photoLookups = 0;
+  for (const e of Object.values(state)) {
+    if (photoLookups >= 3) break;
+    if (e.photoUrl || e.photoTried || !(e.reg || e.hex)) continue;
+    photoLookups += 1;
+    try { e.photoUrl = await resolveAircraftPhoto(env, e.reg || e.hex); } catch {}
+    e.photoTried = true;
+    mustSave = true;
+  }
+
   const lastSave = Math.max(0, ...Object.values(state).map((e) => e.savedAt || 0));
   if (mustSave || (dirty && now - lastSave >= CLASSIC_SAVE_EVERY_MS)) {
     for (const e of Object.values(state)) {
@@ -3398,8 +3411,10 @@ async function handleClassicsArchive(request, env) {
   requireKv(env);
   const limit = Math.min(CLASSIC_ARCHIVE_MAX, Math.max(1, Number(new URL(request.url).searchParams.get("limit")) || 50));
   const archive = (await env.RUDI_KV.get("classics:archive", "json")) || [];
+  // Fotos, die erst nach dem Flug gefunden wurden, aus dem Zustand ergänzen
+  const state = (await env.RUDI_KV.get("classics:state", "json")) || {};
   // Grobe Spur nur für die 25 neuesten Flüge (Karte), sonst bleibt die Antwort klein
-  const flights = archive.slice(0, limit).map((r, i) => (i < 25 ? r : { ...r, path: [] }));
+  const flights = archive.slice(0, limit).map((r, i) => ({ ...r, path: i < 25 ? r.path : [], photoUrl: r.photoUrl || state[r.key]?.photoUrl || null }));
   return jsonResponse({ zoneKm: CLASSIC_ZONE_KM, total: archive.length, flights, ...ADSB_LOL_ATTRIBUTION }, 200, request);
 }
 
