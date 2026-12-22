@@ -2875,6 +2875,21 @@ const fbDir = (lat, lon) => airfieldCompass(GRASSAU_CENTER.lat, GRASSAU_CENTER.l
 // am Boden, ist das ein Start (nicht "erstmals erfasst").
 const fbStartText = (info) => (!info ? null : info.at ? info.text : info.onGround ? `gestartet ${info.text}` : `erstmals erfasst ${info.text}`);
 const fbStartSentence = (info) => (!info ? null : info.at ? `Gestartet in ${info.text}.` : info.onGround ? `Gestartet ${info.text}.` : `Erstmals erfasst ${info.text}.`);
+// Einträge von vor diesen Regeln einmal nachrechnen (größere Flugplatzliste,
+// Start/Einflug/außerhalb), z. B. OE-GFB ab Köln/Bonn ("Eudenbach"): im Flug,
+// bei der Landung und gespeicherte Einträge in Status und Archiv
+function fbRepairOrigin(entry) {
+  const oi = entry.originInfo;
+  if (entry.originKind || !oi) return {};
+  if (!Number.isFinite(oi.lat) || !Number.isFinite(oi.lon)) return { originKind: "unknown" };
+  const re = describeFlightPoint(oi.lat, oi.lon, oi.altM, oi.onGround);
+  if (re) re.t = oi.t;
+  const takeoffAt = re && (re.at || re.onGround) && Number.isFinite(oi.t) ? oi.t : entry.takeoffAt;
+  const firstIn = (Array.isArray(entry.path) ? entry.path : []).find((pt) => fbDistKm(pt.lat, pt.lon) <= FLYING_BULLS_NOTIFY_KM);
+  if (fbDistKm(oi.lat, oi.lon) <= FLYING_BULLS_NOTIFY_KM) return { originKind: "start", origin: fbStartText(re), originInfo: re, takeoffAt };
+  if (firstIn) return { originKind: "entry", origin: `Einflug im ${fbDir(firstIn.lat, firstIn.lon)}`, entryAt: firstIn.t || entry.takeoffAt, originInfo: re, takeoffAt };
+  return { originKind: "outside", origin: fbStartText(re), originInfo: re, takeoffAt };
+}
 const FB_LINK = "Live verfolgen: https://hmmrmnn.github.io/r.u.d.i./flyingbulls.html";
 const FB_ATTR = "(Daten: adsb.lol, ODbL)";
 
@@ -3006,17 +3021,7 @@ async function checkForFlyingBulls(env, aircraft) {
       const km = fbDistKm(lat, lon);
       // Einträge von vor den neuen Startort-Regeln einmal nachrechnen (größere
       // Flugplatzliste, Start/Einflug/außerhalb), z. B. OE-GFB ab Köln/Bonn
-      let originFix = {};
-      const oi = existing.originInfo;
-      if (!existing.originKind && oi && Number.isFinite(oi.lat) && Number.isFinite(oi.lon)) {
-        const re = describeFlightPoint(oi.lat, oi.lon, oi.altM, oi.onGround);
-        if (re) re.t = oi.t;
-        const realStart = re && (re.at || re.onGround) && Number.isFinite(oi.t) ? oi.t : existing.takeoffAt;
-        const firstIn = prevPath.find((pt) => fbDistKm(pt.lat, pt.lon) <= FLYING_BULLS_NOTIFY_KM);
-        if (fbDistKm(oi.lat, oi.lon) <= FLYING_BULLS_NOTIFY_KM) originFix = { originKind: "start", origin: fbStartText(re), originInfo: re, takeoffAt: realStart };
-        else if (firstIn) originFix = { originKind: "entry", origin: `Einflug im ${fbDir(firstIn.lat, firstIn.lon)}`, entryAt: firstIn.t || now, originInfo: re, takeoffAt: realStart };
-        else originFix = { originKind: "outside", origin: fbStartText(re), originInfo: re, takeoffAt: realStart };
-      }
+      let originFix = fbRepairOrigin({ ...existing, path: prevPath });
       if (notified === false && km <= FLYING_BULLS_NOTIFY_KM) {
         notified = true;
         // von außen in den Umkreis eingeflogen: nur noch "Einflug im NW"
@@ -3074,17 +3079,42 @@ async function checkForFlyingBulls(env, aircraft) {
       const landingInfo = describeFlightPoint(entry.lat, entry.lon, entry.altitudeM, false, 6);
       if (landingInfo) landingInfo.t = entry.lastSeenAt;
       const destination = landingInfo ? (landingInfo.at ? landingInfo.text : `zuletzt ${landingInfo.text}`) : entry.destination || null;
-      const landed = { ...entry, airborne: false, landedAt: entry.lastSeenAt, missingSinceMs: null, destination, landingInfo };
+      const landed = { ...entry, ...fbRepairOrigin(entry), airborne: false, landedAt: entry.lastSeenAt, missingSinceMs: null, destination, landingInfo };
       byRegStored.set(reg, landed);
       landedFlights.push(landed);
       changed = true;
     }
   }
 
-  if (landedFlights.length) {
-    const archive = (await env.RUDI_KV.get("flyingbulls:archive", "json")) || [];
-    const updatedArchive = [...landedFlights, ...archive].slice(0, FLYING_BULLS_ARCHIVE_LIMIT);
-    await env.RUDI_KV.put("flyingbulls:archive", JSON.stringify(updatedArchive));
+  let statusFixes = 5;
+  for (const [reg, entry] of byRegStored) {
+    if (statusFixes <= 0) break;
+    if (entry.airborne || entry.originKind || !entry.originInfo) continue;
+    byRegStored.set(reg, { ...entry, ...fbRepairOrigin(entry) });
+    statusFixes -= 1;
+    changed = true;
+  }
+
+  const archiveFixPending = !(await env.RUDI_KV.get("flyingbulls:originfix-v1"));
+  if (landedFlights.length || archiveFixPending) {
+    let archive = (await env.RUDI_KV.get("flyingbulls:archive", "json")) || [];
+    let write = false;
+    if (landedFlights.length) {
+      archive = [...landedFlights, ...archive].slice(0, FLYING_BULLS_ARCHIVE_LIMIT);
+      write = true;
+    }
+    if (archiveFixPending) {
+      let budget = 5, pending = 0;
+      archive = archive.map((f) => {
+        if (f.originKind || !f.originInfo) return f;
+        if (budget <= 0) { pending += 1; return f; }
+        budget -= 1;
+        write = true;
+        return { ...f, ...fbRepairOrigin(f) };
+      });
+      if (!pending) await env.RUDI_KV.put("flyingbulls:originfix-v1", "1");
+    }
+    if (write) await env.RUDI_KV.put("flyingbulls:archive", JSON.stringify(archive));
   }
 
   if (changed) {
