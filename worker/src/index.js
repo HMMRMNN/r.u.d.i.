@@ -164,6 +164,9 @@ export default {
         // Klassiker-Radar: entdeckte und beobachtete alte Flugzeuge
         case "/classics":
           return await handleClassics(request, env);
+        // Abgeschlossene Klassiker-Flüge für die Klassiker-Seite, nur lesend
+        case "/classics/archive":
+          return await handleClassicsArchive(request, env);
 
         // Tatsächlich geflogene Spur des laufenden Flugs (OpenSky
         // /tracks/all), nur für das im Desktop angeklickte Flugzeug.
@@ -331,7 +334,7 @@ export default {
           return jsonResponse(
             {
               error: "Not found",
-              endpoints: ["/paraglidable", "/holfuy", "/paragliders", "/flights/aircraft", "/flights/route", "/flights/track", "/flights/airline-logo", "/flights/identify", "/flights/silhouette", "/avalanche", "/snow/stations", "/route", "/route/override", "/route/schedule", "/displays", "/displays/remove", "/location", "/channels", "/channels/remove", "/channels/reset", "/training", "/training/goal", "/pizza", "/heizoel", "/heizoel/preise", "/flightalert", "/flightalert/check", "/flyingbulls/status", "/flyingbulls/ogn", "/flyingbulls/archive", "/flyingbulls/backfill", "/flyingbulls/archive/import", "/training/debug", "/refresh", "/health"],
+              endpoints: ["/paraglidable", "/holfuy", "/paragliders", "/flights/aircraft", "/flights/route", "/flights/track", "/flights/airline-logo", "/flights/identify", "/flights/silhouette", "/avalanche", "/snow/stations", "/route", "/route/override", "/route/schedule", "/displays", "/displays/remove", "/location", "/channels", "/channels/remove", "/channels/reset", "/training", "/training/goal", "/pizza", "/heizoel", "/heizoel/preise", "/flightalert", "/flightalert/check", "/classics", "/classics/archive", "/flyingbulls/status", "/flyingbulls/ogn", "/flyingbulls/archive", "/flyingbulls/backfill", "/flyingbulls/archive/import", "/training/debug", "/refresh", "/health"],
             },
             404,
             request
@@ -3123,6 +3126,25 @@ const CLASSIC_ZONE_EXIT_KM = CLASSIC_ZONE_KM + 10;
 // Empfangslücke im Tal gar nicht.
 const CLASSIC_RENOTIFY_MS = 60 * 60 * 1000;
 const CLASSIC_SAVE_EVERY_MS = 10 * 60 * 1000;
+// Archiv der Klassiker-Flüge für die eigene Desktop-Seite (auf Nutzerwunsch,
+// 22.12.2026: "Klassikerseite ... die letzten Flüge werden angezeigt"): ein
+// Eintrag je Besuch im Umkreis, vom Start bzw. Einflug bis zur Landung bzw.
+// zum Verlassen. Grobe Spur aus den gespeicherten Positionen (alle 10 Min,
+// die feine Spur holt die Seite über /flights/track).
+const CLASSIC_ARCHIVE_MAX = 300;
+const CLASSIC_PATH_MAX = 150;
+function classicFlightRecord(e) {
+  return {
+    id: `${e.key}:${e.since || e.startedAt || e.firstSeen || 0}`,
+    key: e.key, reg: e.reg || null, hex: e.hex || null, type: e.type || null, name: e.name || null, cat: e.cat || null,
+    kind: e.kind || null, origin: e.origin || null, startedAt: e.startedAt || e.since || null, since: e.since || null,
+    endAt: e.end?.at || e.lastSeen || null, endReason: e.end?.reason || null, endText: e.end?.text || null,
+    minKm: e.minKm ?? null,
+    endPos: e.pos ? { lat: e.pos.lat, lon: e.pos.lon, altM: e.pos.altM, distKm: e.pos.distKm, dir: e.pos.dir } : null,
+    path: (e.path || []).map(({ lat, lon, altM, t }) => ({ lat, lon, altM, t })),
+    photoUrl: e.photoUrl || null,
+  };
+}
 const CLASSIC_LOOKAHEAD_MIN = 60;
 const CLASSIC_WATCH_BY_REG = new Map(CLASSIC_WATCH.map((w) => [w.reg, w]));
 const CLASSIC_WATCH_BY_HEX = new Map(CLASSIC_WATCH.filter((w) => w.hex).map((w) => [w.hex, w]));
@@ -3210,6 +3232,7 @@ async function checkForClassics(env, aircraft, source = null) {
   let dirty = false; // nur neue Positionen: höchstens alle 10 Minuten
   const seenKeys = new Set();
   const notifications = [];
+  const archiveAdds = [];
 
   for (const ac of aircraft) {
     const m = classicMatch(ac);
@@ -3223,6 +3246,7 @@ async function checkForClassics(env, aircraft, source = null) {
       // Umkreis verlassen: laufenden Besuch beenden, sonst nichts merken
       if (entry?.active) {
         state[m.key] = { ...entry, active: false, missingSinceMs: null, end: { at: now, reason: "left", text: `Umkreis Richtung ${dir} verlassen` } };
+        archiveAdds.push(classicFlightRecord(state[m.key]));
         mustSave = true;
       }
       continue;
@@ -3242,8 +3266,10 @@ async function checkForClassics(env, aircraft, source = null) {
     const closest = entry?.closestKm == null || pos.distKm < entry.closestKm ? { closestKm: pos.distKm, closestAt: now } : {};
     const base = { key: m.key, reg: m.reg, hex: m.hex, type: m.type, callsign: m.callsign || entry?.callsign || null, name: m.name, cat: m.cat, note: m.note };
 
+    const pt = { lat, lon, altM, t: now };
     if (entry?.active) {
-      state[m.key] = { ...entry, ...base, ...closest, lastSeen: now, missingSinceMs: null, pos, minKm: Math.min(entry.minKm ?? pos.distKm, pos.distKm) };
+      state[m.key] = { ...entry, ...base, ...closest, lastSeen: now, missingSinceMs: null, pos, minKm: Math.min(entry.minKm ?? pos.distKm, pos.distKm),
+        path: [...(entry.path || []), pt].slice(-CLASSIC_PATH_MAX) };
       dirty = true;
       continue;
     }
@@ -3283,13 +3309,21 @@ async function checkForClassics(env, aircraft, source = null) {
     const sameLeg = Boolean(legStart && entry?.notifiedLeg === legStart);
     const notify = sameLeg ? entry?.end?.reason === "left" && !recent : !(recent && !legStart);
     const origin = classicOriginText(kind, info, startedAt, dir);
+    // Startpunkt der Etappe (adsb.lol-Spur) als Anfang der groben Spur
+    const startPos = p0 ? { lat: p0.lat, lon: p0.lon, altM: p0.onGround ? 0 : p0.altM, t: p0.t * 1000 } : null;
+    // Foto einmal je Maschine (adsbdb, zwischengespeichert)
+    let photoUrl = entry?.photoUrl || null;
+    if (!photoUrl && !entry?.photoTried) {
+      try { photoUrl = await resolveAircraftPhoto(env, m.reg || m.hex); } catch {}
+    }
     state[m.key] = {
       ...(entry || { firstSeen: now }),
       ...base, ...closest,
-      active: true, lastSeen: now, missingSinceMs: null, pos, end: null,
+      active: true, lastSeen: now, missingSinceMs: null, pos, end: null, photoUrl, photoTried: true,
       ...(notify
-        ? { visits: (entry?.visits || 0) + 1, kind, origin, startedAt, legStart, since: now, minKm: pos.distKm, notifiedAt: now, notifiedLeg: legStart }
-        : { minKm: Math.min(entry?.minKm ?? pos.distKm, pos.distKm) }),
+        ? { visits: (entry?.visits || 0) + 1, kind, origin, startedAt, legStart, since: now, minKm: pos.distKm, notifiedAt: now, notifiedLeg: legStart,
+          startPos: startPos || pt, path: [startPos, pt].filter(Boolean) }
+        : { minKm: Math.min(entry?.minKm ?? pos.distKm, pos.distKm), path: [...(entry?.path || []), pt].slice(-CLASSIC_PATH_MAX) }),
     };
     mustSave = true;
     if (notify) notifications.push({ m, kind, origin, pos, approach: classicApproach(lat, lon, trackDeg, gsKt) });
@@ -3306,14 +3340,28 @@ async function checkForClassics(env, aircraft, source = null) {
         ...entry, active: false, missingSinceMs: null,
         end: { at: entry.lastSeen, reason: "lost", text: info ? (info.at ? `gelandet in ${info.text}` : `zuletzt ${info.text}`) : "Signal verloren" },
       };
+      archiveAdds.push(classicFlightRecord(state[key]));
       mustSave = true;
     }
   }
 
   const lastSave = Math.max(0, ...Object.values(state).map((e) => e.savedAt || 0));
   if (mustSave || (dirty && now - lastSave >= CLASSIC_SAVE_EVERY_MS)) {
-    for (const e of Object.values(state)) e.savedAt = now;
+    for (const e of Object.values(state)) {
+      e.savedAt = now;
+      // Spur beendeter Besuche steht im Archiv; im Zustand nur so lange, wie
+      // derselbe Flug noch fortgesetzt werden kann (hält "classics:state" klein)
+      if (!e.active && e.path && (e.end?.at || 0) < now - 2 * CLASSIC_RENOTIFY_MS) delete e.path;
+    }
     await env.RUDI_KV.put("classics:state", JSON.stringify(state));
+  }
+  if (archiveAdds.length) {
+    // Fortgesetzter Besuch (gleiche Etappe) ersetzt seinen älteren Eintrag
+    const archive = (await env.RUDI_KV.get("classics:archive", "json")) || [];
+    const ids = new Set(archiveAdds.map((r) => r.id));
+    const merged = [...archiveAdds, ...archive.filter((r) => !ids.has(r.id))]
+      .sort((a, b) => (b.endAt || 0) - (a.endAt || 0)).slice(0, CLASSIC_ARCHIVE_MAX);
+    await env.RUDI_KV.put("classics:archive", JSON.stringify(merged));
   }
 
   // Meldungen: einzeln, ab zwei im selben Lauf als eine Sammelmeldung
@@ -3344,6 +3392,15 @@ async function checkForClassics(env, aircraft, source = null) {
       logEvent("classics_notify_failed", { error: errorMessage(error) });
     }
   }
+}
+
+async function handleClassicsArchive(request, env) {
+  requireKv(env);
+  const limit = Math.min(CLASSIC_ARCHIVE_MAX, Math.max(1, Number(new URL(request.url).searchParams.get("limit")) || 50));
+  const archive = (await env.RUDI_KV.get("classics:archive", "json")) || [];
+  // Grobe Spur nur für die 25 neuesten Flüge (Karte), sonst bleibt die Antwort klein
+  const flights = archive.slice(0, limit).map((r, i) => (i < 25 ? r : { ...r, path: [] }));
+  return jsonResponse({ zoneKm: CLASSIC_ZONE_KM, total: archive.length, flights, ...ADSB_LOL_ATTRIBUTION }, 200, request);
 }
 
 async function handleClassics(request, env) {
