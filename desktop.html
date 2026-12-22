@@ -474,9 +474,11 @@
   .fb-photo { width: 56px; height: 40px; object-fit: cover; border-radius: .4rem; background: var(--bg); flex-shrink: 0; }
   .fb-photo.small { width: 44px; height: 30px; }
   .fb-chip { cursor: pointer; align-items: flex-start; }
-  .fb-chip.airborne { box-shadow: 4px 0 0 var(--brick) inset; }
+  /* In der Luft: rote Umrandung statt Balken links (auf Nutzerwunsch 22.12.2026);
+     ausgewählt und in der Luft: dickere rote Umrandung */
+  .fb-chip.airborne { box-shadow: 0 0 0 1.5px var(--brick) inset; }
   .fb-chip.selected { box-shadow: 0 0 0 1.5px var(--ink) inset; }
-  .fb-chip.airborne.selected { box-shadow: 4px 0 0 var(--brick) inset, 0 0 0 1.5px var(--ink) inset; }
+  .fb-chip.airborne.selected { box-shadow: 0 0 0 3px var(--brick) inset; }
   .fb-chip:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
   .fb-map-reset { all: unset; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
   .fb-legend-txt, .fb-legend-txt i { font-style: normal; }
@@ -484,8 +486,6 @@
   .fb-pill { font-family: var(--mono); font-size: 9px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-soft); }
   .fb-pill.airborne { color: var(--brick); }
   /* Klassiker-Seite: gleiche Chips, Sonderfarbe statt Rot */
-  .fb-chip.cl.airborne { box-shadow: 4px 0 0 var(--vintage) inset; }
-  .fb-chip.cl.airborne.selected { box-shadow: 4px 0 0 var(--vintage) inset, 0 0 0 1.5px var(--ink) inset; }
   .fb-pill.cl.airborne { color: var(--vintage); }
   .classics-table tr[data-cl] { cursor: pointer; }
   .classics-table tr[data-cl]:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
