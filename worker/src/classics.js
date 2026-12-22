@@ -6,7 +6,7 @@
 // tar1090-db, Datenbank von Mictronics), Stand 19.12.2026.
 //
 // Kategorien (nur für die Anzeige, gemeldet wird bei allen gleich: Start im
-// 100-km-Umkreis um Grassau oder Einflug in diesen Umkreis, siehe index.js):
+// Umkreis von 275 km um Grassau oder Einflug in diesen Umkreis, siehe index.js):
 //  "warbird"  – Jagd-, Kampf- und Militärschulflugzeuge, historische Jets,
 //               Verkehrsflugzeug-Oldtimer.
 //  "oldtimer" – historische Sport- und Reiseflugzeuge, alte Hubschrauber.
@@ -111,7 +111,7 @@ export const CLASSIC_TYPES = {
 };
 
 // Beobachtungsliste: einzelne Maschinen mit Quelle, gemeldet nach derselben
-// 100-km-Regel. Zuordnung über Registrierung, Hexcode oder Rufzeichen (die
+// Umkreis-Regel. Zuordnung über Registrierung, Hexcode oder Rufzeichen (die
 // Datenbank ist nicht immer aktuell, siehe P-51 OE-EFB).
 export const CLASSIC_WATCH = [
   {
