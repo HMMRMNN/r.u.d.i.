@@ -929,7 +929,7 @@
           <div id="fbArchive"><div class="empty-note">Lädt…</div></div>
         </div>
         <div class="panel" style="margin-top:18px;" id="classicsPanel">
-          <p class="panel-label">Klassiker im 100-km-Umkreis</p>
+          <p class="panel-label">Klassiker-Radar</p>
           <div class="empty-note">Lädt…</div>
         </div>
         <p class="footer-note">Flugdaten: <a href="https://adsb.lol" target="_blank" rel="noopener">adsb.lol</a>, bereitgestellt unter der <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">Open Database License (ODbL) 1.0</a>. Das daraus erstellte Flug-Archiv steht ebenfalls unter der ODbL; ältere Flüge zum Teil aus dem OpenSky Network.</p>
@@ -3907,8 +3907,8 @@
         };
         D.fb = { air: air.length, types: air.map((a) => `${a.type}${where(a)}`), airSince: since.length ? Math.min(...since) : null, last: last ? last.landedAt : null, lastType: last ? last.type : null };
       }
-      // Oldtimer/Warbirds gerade in der Luft im 100-km-Umkreis (Klassiker-Radar)
-      if (R.cl) D.classics = (R.cl.entries || []).filter((e) => e.active && e.pos);
+      // Oldtimer/Warbirds gerade in der Luft im Umkreis des Klassiker-Radars
+      if (R.cl) { D.classics = (R.cl.entries || []).filter((e) => e.active && e.pos); D.classicsZoneKm = R.cl.zoneKm || null; }
       if (R.oil) {
         const c = heizoelCalc(R.oil);
         if (c.rate) D.oil = { days: hzDays(hzToday(), c.linEmpty), empty: c.linEmpty, reorder: c.linReorder, reorderDays: c.linReorder ? hzDays(hzToday(), c.linReorder) : null,
@@ -3978,13 +3978,13 @@
           status: vinText ? ["vintage", v.fb && v.cl ? "Flying Bulls & Oldtimer" : v.fb ? "Flying Bulls" : "Oldtimer"] : null });
       }
       if (D.fb || D.classics) {
-        // Flying Bulls und Oldtimer im 100-km-Umkreis (auf Nutzerwunsch, 22.12.2026)
+        // Flying Bulls und Oldtimer im Umkreis des Klassiker-Radars (auf Nutzerwunsch, 22.12.2026)
         const fbAir = D.fb ? D.fb.air : 0, cl = D.classics || [];
         const clText = cl.map((e) => `${(e.name || e.type || "").replace(/^(North American|Messerschmitt|Bücker|Antonow|de Havilland|Boeing-|Jakowlew) /, "")} ${e.reg || ""} (${e.pos.distKm} km ${e.pos.dir || ""})`.replace(/\s+/g, " ").trim());
         const parts = [fbAir ? `Flying Bulls ${D.fb.types.join(", ")}` : null, cl.length ? `Oldtimer ${clText.join(", ")}` : null].filter(Boolean);
         S.push({ key: "fb", cat: "Flying Bulls & Oldtimer", value: fbAir + cl.length, unit: "", goto: "flyingbulls",
           text: parts.length ? `In der Luft: ${parts.join("; ")}.`.replace(/(\w)-(\w)/g, "$1-\u2060$2").replace(/(\d) km ([NSOW]{0,2})/g, (m, d, dir) => `${d}\u00a0km${dir ? `\u00a0${dir}` : ""}`) : "Flying Bulls am Boden, kein Oldtimer im Umkreis.",
-          sub: fbAir && D.fb.airSince ? `Flying Bulls gestartet ${fbRelative(D.fb.airSince)}` : D.fb && D.fb.last ? `Flying Bulls zuletzt ${fbRelative(D.fb.last)} (${D.fb.lastType})` : "Oldtimer: 100-km-Umkreis um Grassau",
+          sub: fbAir && D.fb.airSince ? `Flying Bulls gestartet ${fbRelative(D.fb.airSince)}` : D.fb && D.fb.last ? `Flying Bulls zuletzt ${fbRelative(D.fb.last)} (${D.fb.lastType})` : `Oldtimer: ${D.classicsZoneKm || 275}-km-Umkreis um Grassau`,
           status: fbAir || cl.length ? st("vintage", "in der Luft") : null });
       }
       if (D.bike) S.push({ key: "bike", cat: "Rennrad", value: ovNf(D.bike.year), unit: "km", goto: "training",
@@ -4366,7 +4366,7 @@
       loadClassics();
     }
 
-    // Klassiker-Radar: alte Flugzeuge, die im 100-km-Umkreis um Grassau
+    // Klassiker-Radar: alte Flugzeuge, die im Umkreis um Grassau (zoneKm)
     // gestartet oder eingeflogen sind, dazu die Beobachtungsliste und die
     // bekannten Maschinen aus der Datenbank. Daten: /classics (adsb.lol, ODbL).
     async function loadClassics() {
@@ -4375,10 +4375,10 @@
       try {
         data = await fetchJson(`${RUDI_WORKER}/classics`);
       } catch (e) {
-        el.innerHTML = `<p class="panel-label">Klassiker im 100-km-Umkreis</p><div class="empty-note">Gerade nicht verfügbar.</div>`;
+        el.innerHTML = `<p class="panel-label">Klassiker-Radar</p><div class="empty-note">Gerade nicht verfügbar.</div>`;
         return;
       }
-      const zoneKm = data.zoneKm || 100;
+      const zoneKm = data.zoneKm || 275;
       const catLabel = { watch: "Beobachtet", warbird: "Warbird", oldtimer: "Oldtimer" };
       const when = (ms) => (ms ? new Date(ms).toLocaleString("de-DE", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" }) : "–");
       const rows = (data.entries || []).map((e) => {

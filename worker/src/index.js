@@ -3070,7 +3070,7 @@ async function checkForFlyingBulls(env, aircraft) {
 
 // Region für Flying Bulls, Flugzeug-Alarm und Klassiker-Radar: 250 NM
 // (463 km) um Salzburg-Grassau, deckt mehr ab als die bisherige
-// aviradar-Liste. Der Klassiker-Radar braucht davon nur 110 km um Grassau.
+// aviradar-Liste. Der Klassiker-Radar braucht davon 285 km um Grassau.
 const ADSB_LOL_REGION = { lat: 47.8, lon: 12.9, radiusNm: 250 };
 // Nur tagsüber (Berliner Zeit), nachts fliegen die Flying Bulls nicht --
 // spart Kontingent (etwa 450 statt 720 Abfragen am Tag).
@@ -3103,9 +3103,10 @@ async function fetchAdsbLolRegion(env) {
 }
 
 // ---- Klassiker-Radar ------------------------------------------------------
-// Siehe classics.js. Auf Nutzerwunsch (19.12.2026) zählt nur der Umkreis von
-// 100 km um Grassau -- egal, ob man gerade zu Hause, in den Bergen oder in
-// München ist. Gemeldet wird
+// Siehe classics.js. Auf Nutzerwunsch zählt nur der Umkreis um Grassau --
+// egal, ob man gerade zu Hause, in den Bergen oder in München ist: erst
+// 100 km (19.12.2026), seit 22.12.2026 275 km wie bei den Flying Bulls.
+// Gemeldet wird
 //  - jeder Start im Umkreis, egal wohin, und
 //  - jeder Einflug in den Umkreis, mit Kurs und nächster Annäherung an
 //    Grassau als Vorlauf.
@@ -3113,12 +3114,12 @@ async function fetchAdsbLolRegion(env) {
 // ({ Kennung: Eintrag }), geschrieben bei Ereignissen (Start/Einflug,
 // Landung, Umkreis verlassen) und während eines Flugs im Umkreis höchstens
 // alle 10 Minuten -- schont das KV-Schreibkontingent.
-const CLASSIC_ZONE_KM = 100;
-// Verlassen erst jenseits von 110 km: wer am Rand entlangfliegt, löst nicht
-// bei jedem Pendeln über die 100-km-Linie eine neue Meldung aus.
-const CLASSIC_ZONE_EXIT_KM = 110;
+const CLASSIC_ZONE_KM = 275;
+// Verlassen erst 10 km jenseits davon: wer am Rand entlangfliegt, löst nicht
+// bei jedem Pendeln über die Linie eine neue Meldung aus.
+const CLASSIC_ZONE_EXIT_KM = CLASSIC_ZONE_KM + 10;
 // Derselbe Flug (gleiche Etappe laut adsb.lol-Spur): nach einem Abstecher
-// über die 110-km-Linie frühestens nach 60 Minuten erneut melden, nach einer
+// über die Austrittslinie frühestens nach 60 Minuten erneut melden, nach einer
 // Empfangslücke im Tal gar nicht.
 const CLASSIC_RENOTIFY_MS = 60 * 60 * 1000;
 const CLASSIC_SAVE_EVERY_MS = 10 * 60 * 1000;
@@ -3228,7 +3229,7 @@ async function checkForClassics(env, aircraft, source = null) {
     }
     const altFt = ac.alt_baro === "ground" ? 0 : Number(ac.alt_baro ?? ac.alt_geom);
     if (!(Number.isFinite(altFt) && altFt > 0)) continue; // am Boden: Landung über die Fehlzeit unten
-    // Zwischen 100 und 110 km nur weiterverfolgen, nicht neu aufnehmen
+    // Zwischen Umkreis und Austrittslinie nur weiterverfolgen, nicht neu aufnehmen
     if (!entry?.active && distKm > CLASSIC_ZONE_KM) continue;
     seenKeys.add(m.key);
     const altM = Math.round(altFt * 0.3048);
@@ -3276,7 +3277,7 @@ async function checkForClassics(env, aircraft, source = null) {
       info = kind === "start" ? here : null;
     }
     // Nicht doppelt melden: dieselbe Etappe nach einer Empfangslücke nie,
-    // nach einem Abstecher über die 110-km-Linie erst nach 60 Minuten;
+    // nach einem Abstecher über die Austrittslinie erst nach 60 Minuten;
     // ohne Spur (Kontingent) gilt nur die 60-Minuten-Sperre.
     const recent = entry?.notifiedAt && now - entry.notifiedAt < CLASSIC_RENOTIFY_MS;
     const sameLeg = Boolean(legStart && entry?.notifiedLeg === legStart);
@@ -3329,11 +3330,11 @@ async function checkForClassics(env, aircraft, source = null) {
     const who = catTitle[m.cat] || "Klassiker";
     const toward = approach?.approaching && approach.cpaKm <= 15 ? ", Kurs auf Grassau" : "";
     if (kind === "start") return `${who} gestartet${toward} ✈️`;
-    if (kind === "entry") return `${who} fliegt in den 100-km-Umkreis ein${toward} ✈️`;
-    return `${who} im 100-km-Umkreis${toward} ✈️`;
+    if (kind === "entry") return `${who} fliegt in den ${CLASSIC_ZONE_KM}-km-Umkreis ein${toward} ✈️`;
+    return `${who} im ${CLASSIC_ZONE_KM}-km-Umkreis${toward} ✈️`;
   };
   const messages = notifications.length >= 2
-    ? [{ title: `${notifications.length} Klassiker im 100-km-Umkreis ✈️`, body: [...notifications.map((n) => `• ${describe(n)}`), `${LINK} ${ATTR}`].join("\n") }]
+    ? [{ title: `${notifications.length} Klassiker im ${CLASSIC_ZONE_KM}-km-Umkreis ✈️`, body: [...notifications.map((n) => `• ${describe(n)}`), `${LINK} ${ATTR}`].join("\n") }]
     : notifications.map((n) => ({ title: titleFor(n), body: `${describe(n)}\n${LINK} ${ATTR}` }));
   for (const msg of messages) {
     try {
@@ -3349,8 +3350,8 @@ async function handleClassics(request, env) {
   requireKv(env);
   const state = (await env.RUDI_KV.get("classics:state", "json")) || {};
   const meta = await env.RUDI_KV.get("classics:meta", "json");
-  // Nur Maschinen, die im 100-km-Umkreis waren (Einträge aus dem früheren
-  // 150-km-Radar weiter draußen fallen weg)
+  // Nur Maschinen, die im Umkreis waren (Einträge aus einem früheren,
+  // größeren Radar weiter draußen fallen weg)
   const entries = Object.values(state)
     .filter((e) => e.visits || e.active || (e.pos?.distKm ?? Infinity) <= CLASSIC_ZONE_KM)
     .sort((a, b) => (b.lastSeen || 0) - (a.lastSeen || 0));
