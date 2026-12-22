@@ -560,10 +560,7 @@ async function handleFlightProxy(request, env, subpath) {
       try {
         const data = JSON.parse(new TextDecoder().decode(body));
         if (Array.isArray(data.ac)) {
-          data.ac = data.ac.map((ac) => {
-            const reason = classifyInterestingAircraft(ac);
-            return reason ? { ...ac, isSpecial: true, specialReason: reason } : ac;
-          });
+          data.ac = data.ac.map(enrichAircraft);
         }
         body = new TextEncoder().encode(JSON.stringify(data));
       } catch (error) {
@@ -2421,7 +2418,7 @@ function classifyInterestingAircraft(ac) {
   // zu pflegen -- eine einzige Quelle der Wahrheit für "besonders",
   // die sowohl der Flugzeug-Alarm als auch der Stern in A.L.V.I.N.
   // nutzen (siehe handleFlightProxy für die Stern-Anreicherung).
-  if (FLYING_BULLS_REGISTRATIONS.has(registration)) {
+  if (FLYING_BULLS_REGISTRATIONS.has(registration) || FLYING_BULLS_BY_COMPACT.has(callsign)) {
     return "Flying Bulls";
   }
 
@@ -2469,6 +2466,41 @@ const FLYING_BULLS_REGISTRATIONS = new Set([
   // SA.316B Alouette III, Baujahr 1966, ex Bundesheer
   "OE-XKF",
 ]);
+
+// Hexcodes der Flotte für die feine Flugspur (adsb.lol/OpenSky) auf der
+// Desktop-Seite: tar1090-db, Stand 22.12.2026; OE-EFB gemessen am
+// 17.12.2026 unter 440d1e (in der Datenbank fälschlich OE-IZB). Maschinen
+// ohne Eintrag bekommen ihren Hexcode beim ersten Flug aus den Live-Daten.
+const FLYING_BULLS_HEX = {
+  "F-AYSB": "393cfb", "D-HSDM": "3e0282", "D-HTDM": "3e0526", "D-HUDM": "3e07ca", "OE-EMD": "440136",
+  "OE-XFB": "44018b", "OE-EDM": "440264", "OE-EAS": "440323", "OE-CKW": "4405cd", "OE-XDM": "4405eb",
+  "OE-XSY": "44066e", "OE-LDM": "4406bc", "OE-FRB": "4407f4", "OE-FAS": "4407f5", "OE-ARO": "440861",
+  "OE-XTV": "440886", "OE-ARN": "4408a7", "OE-ADM": "4408e8", "OE-ERB": "440b85", "OE-EMM": "440c2f",
+  "OE-FSE": "440c8f", "N11FX": "a02a6d", "N25Y": "a2574b", "N50429": "a64b8c", "N6123C": "a7f8f0",
+  "N68RW": "a9026a", "N69KL": "a92949", "N991DM": "add6b1", "N996DM": "ade944", "OE-EFB": "440d1e",
+};
+const withFlyingBullsHex = (item) => (item && !item.hex && FLYING_BULLS_HEX[item.reg] ? { ...item, hex: FLYING_BULLS_HEX[item.reg] } : item);
+
+// Anreicherung für Flugradar, Militärseite und Übersicht: "besonders"
+// (classifyInterestingAircraft) plus Flying Bulls und Klassiker (Warbirds,
+// Oldtimer, classics.js) -- für die Sonderfarbe im Desktop-Flugradar (auf
+// Nutzerwunsch, 22.12.2026).
+function enrichAircraft(ac) {
+  const reason = classifyInterestingAircraft(ac);
+  const out = reason ? { ...ac, isSpecial: true, specialReason: reason } : ac;
+  const reg = String(ac.r || "").trim().toUpperCase();
+  const callsign = String(ac.flight || "").trim().toUpperCase();
+  if (FLYING_BULLS_REGISTRATIONS.has(reg) || FLYING_BULLS_BY_COMPACT.has(callsign)) {
+    return { ...out, isFlyingBulls: true, isSpecial: true, specialReason: out.specialReason || "Flying Bulls" };
+  }
+  const classic = classicMatch(ac);
+  if (!classic) return out;
+  // Grund: Militär bleibt, sonst Warbird/Oldtimer statt z. B. "Ungewöhnliche
+  // Airline", die bei Privatkennungen als Rufzeichen nichts aussagt
+  const label = classic.cat === "warbird" ? "Warbird" : classic.cat === "watch" ? "Beobachtet" : "Oldtimer";
+  return { ...out, isClassic: true, classicName: classic.name, classicCat: classic.cat, isSpecial: true,
+    specialReason: /^Militär/.test(out.specialReason || "") ? out.specialReason : label };
+}
 
 // Flugzeugnamen aus den Kommentaren von FLYING_BULLS_PHOTOS -- für die
 // Meldung, wenn die adsb.lol-Datenbank zur Maschine einen falschen Typ führt.
@@ -2781,7 +2813,8 @@ async function checkForFlyingBulls(env, aircraft) {
       const path = lat !== null && lon !== null ? [{ lat, lon, t: now }] : [];
 
       byRegStored.set(reg, {
-        reg, type, callsign, origin, destination, originInfo, landingInfo: null, photoUrl,
+        reg, hex: /^[0-9a-f]{6}$/.test(hex) ? hex : existing?.hex || FLYING_BULLS_HEX[reg] || null,
+        type, callsign, origin, destination, originInfo, landingInfo: null, photoUrl,
         airborne: true, lat, lon, altitudeM, speedKmh, track, path,
         takeoffAt: now, lastSeenAt: now, landedAt: null, missingSinceMs: null,
       });
@@ -2812,8 +2845,10 @@ async function checkForFlyingBulls(env, aircraft) {
         ? [...prevPath, { lat, lon, t: now }].slice(-FLYING_BULLS_PATH_MAX_POINTS)
         : prevPath;
 
+      const liveHex = String(ac.hex || "").trim().toLowerCase().replace(/^~/, "");
       byRegStored.set(reg, {
-        ...existing, type, callsign, airborne: true,
+        ...existing, hex: /^[0-9a-f]{6}$/.test(liveHex) ? liveHex : existing.hex || FLYING_BULLS_HEX[reg] || null,
+        type, callsign, airborne: true,
         lat, lon, altitudeM, speedKmh, track, lastSeenAt: now,
         missingSinceMs: null, path,
       });
@@ -3440,7 +3475,7 @@ async function handleFlyingBullsStatus(request, env) {
   const stored = (await env.RUDI_KV.get("flyingbulls:status", "json")) || [];
   const { items, changed } = await enrichMissingPhotos(env, stored);
   if (changed) await env.RUDI_KV.put("flyingbulls:status", JSON.stringify(items));
-  return jsonResponse({ aircraft: items, ...ADSB_LOL_ATTRIBUTION }, 200, request);
+  return jsonResponse({ aircraft: items.map(withFlyingBullsHex), ...ADSB_LOL_ATTRIBUTION }, 200, request);
 }
 
 /**
@@ -3472,7 +3507,7 @@ async function handleFlyingBullsArchive(request, env) {
   // wird deshalb selbst offen unter der ODbL 1.0 angeboten (Share-Alike).
   // Einzelne ältere Einträge stammen aus dem OpenSky-Network-Nachladen.
   return jsonResponse({
-    flights: items.slice(0, limit),
+    flights: items.slice(0, limit).map(withFlyingBullsHex),
     ...ADSB_LOL_ATTRIBUTION,
     databaseLicense: "Dieses Archiv steht unter der Open Database License (ODbL) 1.0: https://opendatacommons.org/licenses/odbl/1-0/",
     additionalSources: ["The OpenSky Network, https://opensky-network.org (Nachladen älterer Flüge)"],
@@ -3843,7 +3878,7 @@ function adsbLolCurrentLeg(points) {
   return { leg, cut };
 }
 
-async function fetchAdsbLolTrack(env, hex, debug) {
+async function fetchAdsbLolTrack(env, hex, debug, win = null) {
   const sources = [];
   const all = [];
   for (const kind of ["full", "recent"]) {
@@ -3872,7 +3907,13 @@ async function fetchAdsbLolTrack(env, hex, debug) {
     byTime.set(p.t, prev ? { ...p, callsign: p.callsign || prev.callsign } : p);
   }
   const sorted = [...byTime.values()].sort((a, b) => a.t - b.t);
-  const { leg, cut } = adsbLolCurrentLeg(sorted);
+  // Mit Zeitfenster (ein bestimmter, schon gelandeter Flug): alle Punkte
+  // darin statt der laufenden Etappe, höchstens 600
+  let { leg, cut } = win ? { leg: sorted.filter((p) => p.t >= win.from && p.t <= win.to), cut: "zeitfenster" } : adsbLolCurrentLeg(sorted);
+  if (win && leg.length > 600) {
+    const step = leg.length / 600;
+    leg = Array.from({ length: 600 }, (_, k) => leg[Math.floor(k * step)]).concat(leg[leg.length - 1]);
+  }
   sources.push({ cut, totalPoints: sorted.length });
   const callsign = [...leg].reverse().find((p) => p.callsign)?.callsign || null;
   return {
@@ -3887,9 +3928,9 @@ async function fetchAdsbLolTrack(env, hex, debug) {
   };
 }
 
-async function fetchOpenSkyTrack(env, hex) {
+async function fetchOpenSkyTrack(env, hex, timeSec = 0) {
   const token = await getOpenSkyToken(env);
-  const response = await fetch(`${OPENSKY_API}/tracks/all?icao24=${hex}&time=0`, {
+  const response = await fetch(`${OPENSKY_API}/tracks/all?icao24=${hex}&time=${Math.round(timeSec) || 0}`, {
     headers: {
       Authorization: `Bearer ${token}`,
       Accept: "application/json",
@@ -3911,19 +3952,33 @@ async function handleFlightTrack(request, env, ctx) {
   const hex = (url.searchParams.get("hex") || "").trim().toLowerCase();
   const debug = url.searchParams.get("debug") === "1";
   if (!/^[0-9a-f]{6}$/.test(hex)) return jsonResponse({ found: false, error: "hex fehlt oder ungültig" }, 400, request);
+  // Optionales Zeitfenster from/to (Unix-Sekunden) für einen schon gelandeten
+  // Flug (Flying-Bulls-Seite, 22.12.2026): adsb.lol hält die Spur nur etwa
+  // einen Tag vor (gemessen: OE-XTV von heute früh 67 Punkte, OE-FSE von vor
+  // zwei Tagen keine mehr), danach OpenSky mit dem Flugzeitpunkt (bis 30 Tage).
+  const fromQ = Number(url.searchParams.get("from")), toQ = Number(url.searchParams.get("to"));
+  const nowSec = Date.now() / 1000;
+  const win = Number.isFinite(fromQ) && fromQ > 1e9 && fromQ < nowSec
+    ? { from: Math.round(fromQ), to: Math.round(Number.isFinite(toQ) && toQ > fromQ ? Math.min(toQ, fromQ + 12 * 3600) : fromQ + 6 * 3600) }
+    : null;
+  const pastFlight = Boolean(win && win.to < nowSec - 3600);
 
-  const cacheKey = new Request(`https://rudi-cache.internal/flights/track/v2/${hex}`);
+  const cacheKey = new Request(`https://rudi-cache.internal/flights/track/v3/${hex}${win ? `/${win.from}-${win.to}` : ""}`);
   if (!debug) {
     const cached = await caches.default.match(cacheKey);
     if (cached) return jsonResponse(await cached.json(), 200, request);
   }
 
-  const diagnostics = { adsbLolKey: Boolean(env.ADSB_LOL_KEY) };
+  const diagnostics = { adsbLolKey: Boolean(env.ADSB_LOL_KEY), window: win };
   let body = null;
 
   const usedToday = env.ADSB_LOL_KEY ? await adsbLolCount() : 0;
   diagnostics.usedToday = usedToday;
-  if (env.ADSB_LOL_KEY && usedToday >= ADSB_LOL_TRACK_BUDGET) {
+  if (win && win.to < nowSec - 36 * 3600) {
+    // Gemessen: zwei Tage alte Flüge hat adsb.lol nicht mehr -- direkt zu
+    // OpenSky, das spart zwei Abfragen vom Tageskontingent
+    diagnostics.adsbLol = "Flug älter als 36 h, adsb.lol übersprungen";
+  } else if (env.ADSB_LOL_KEY && usedToday >= ADSB_LOL_TRACK_BUDGET) {
     diagnostics.adsbLol = `Tagesbudget erreicht (${usedToday}/${ADSB_LOL_TRACK_BUDGET})`;
   } else if (env.ADSB_LOL_KEY && !(await adsbLolBackoffActive(env))) {
     if (debug) {
@@ -3936,7 +3991,7 @@ async function handleFlightTrack(request, env, ctx) {
         diagnostics.keyCheck = { error: errorMessage(error) };
       }
     }
-    const adsb = await fetchAdsbLolTrack(env, hex, debug);
+    const adsb = await fetchAdsbLolTrack(env, hex, debug, win);
     diagnostics.adsbLol = adsb.sources;
     delete adsb.sources;
     if (adsb.found) body = adsb;
@@ -3946,15 +4001,21 @@ async function handleFlightTrack(request, env, ctx) {
 
   if (!body) {
     try {
-      body = await fetchOpenSkyTrack(env, hex);
+      // Mit Zeitfenster: OpenSky zum Flugzeitpunkt (Mitte des Fensters, nur
+      // innerhalb der letzten 30 Tage), sonst live
+      const at = win ? (win.from + win.to) / 2 : 0;
+      body = win && at < nowSec - 29 * 86400 ? { found: false, hex } : await fetchOpenSkyTrack(env, hex, at);
+      if (win && body.found) body.path = body.path.filter((p) => p.t >= win.from - 600 && p.t <= win.to + 600);
+      if (win) body.found = Array.isArray(body.path) && body.path.length > 1;
     } catch (error) {
       diagnostics.openSky = errorMessage(error);
       body = { found: false, hex };
     }
   }
 
+  // Ein abgeschlossener Flug ändert sich nicht mehr: 6 h im Cache
   ctx.waitUntil(caches.default.put(cacheKey, new Response(JSON.stringify(body), {
-    headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=30" },
+    headers: { "Content-Type": "application/json", "Cache-Control": `public, max-age=${pastFlight && body.found ? 21600 : 30}` },
   })));
   return jsonResponse(debug ? { ...body, diagnostics } : body, 200, request);
 }
@@ -4039,10 +4100,7 @@ async function handleFlightLive(request, env, ctx) {
   const list = Array.isArray(data.ac) ? data.ac : Array.isArray(data.aircraft) ? data.aircraft : null;
   if (!list) return fallback("unerwartetes Format");
   const nowMs = Number(data.now) > 1e12 ? Number(data.now) : Number(data.now) > 0 ? Number(data.now) * 1000 : Date.now();
-  const enriched = list.map((ac) => {
-    const reason = classifyInterestingAircraft(ac);
-    return reason ? { ...ac, isSpecial: true, specialReason: reason } : ac;
-  });
+  const enriched = list.map(enrichAircraft);
   const acOut = military ? enriched.filter(isMilitaryAircraft) : enriched;
   const body = {
     ac: acOut,
