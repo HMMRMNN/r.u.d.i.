@@ -2780,6 +2780,13 @@ function describeFlightPoint(lat, lon, altM, onGround, maxKm = 3) {
   return info;
 }
 
+// Telegram-Meldung nur im Umkreis von 150 km um Grassau (auf Nutzerwunsch,
+// 22.12.2026, mit den Jets und dem Kunstflugteam in der Liste): Start im
+// Umkreis, sonst sobald die Maschine in den Umkreis einfliegt. Verfolgt
+// (Status, Archiv, Flying-Bulls-Seite) wird weiter das ganze Suchgebiet.
+const FLYING_BULLS_NOTIFY_KM = 150;
+const fbDistKm = (lat, lon) => (Number.isFinite(lat) && Number.isFinite(lon) ? haversineKm(GRASSAU_CENTER.lat, GRASSAU_CENTER.lon, lat, lon) : Infinity);
+
 async function checkForFlyingBulls(env, aircraft) {
   requireKv(env);
 
@@ -2862,27 +2869,33 @@ async function checkForFlyingBulls(env, aircraft) {
       // "else"-Zweig unten und FLYING_BULLS_PATH_MAX_POINTS.
       const path = lat !== null && lon !== null ? [{ lat, lon, t: now }] : [];
 
+      const near = Math.min(fbDistKm(lat, lon), fbDistKm(firstPoint.lat, firstPoint.lon)) <= FLYING_BULLS_NOTIFY_KM;
       byRegStored.set(reg, {
         reg, hex: /^[0-9a-f]{6}$/.test(hex) ? hex : existing?.hex || FLYING_BULLS_HEX[reg] || null,
         type, callsign, origin, destination, originInfo, landingInfo: null, photoUrl,
         airborne: true, lat, lon, altitudeM, speedKmh, track, path,
         takeoffAt: now, lastSeenAt: now, landedAt: null, missingSinceMs: null,
+        notified: near,
       });
       changed = true;
 
-      try {
-        await sendTelegram(env, {
-          title: "Flying Bulls in der Luft ✈️",
-          body: [
-            `${type} (${reg}, ${callsign}) ist gerade in der Luft.`,
-            originInfo ? (originInfo.at ? `Gestartet in ${originInfo.text}.` : `Erstmals erfasst ${originInfo.text}.`) : null,
-            "Live verfolgen: https://hmmrmnn.github.io/r.u.d.i./flyingbulls.html",
-            "(Daten: adsb.lol, ODbL)",
-          ].filter(Boolean).join(" "),
-        });
-        logEvent("flyingbulls_notified", { registration: reg, type, origin, destination });
-      } catch (error) {
-        logEvent("flyingbulls_notify_failed", { error: errorMessage(error) });
+      if (!near) {
+        logEvent("flyingbulls_far", { registration: reg, km: Math.round(fbDistKm(lat, lon)) });
+      } else {
+        try {
+          await sendTelegram(env, {
+            title: "Flying Bulls in der Luft ✈️",
+            body: [
+              `${type} (${reg}, ${callsign}) ist gerade in der Luft.`,
+              originInfo ? (originInfo.at ? `Gestartet in ${originInfo.text}.` : `Erstmals erfasst ${originInfo.text}.`) : null,
+              "Live verfolgen: https://hmmrmnn.github.io/r.u.d.i./flyingbulls.html",
+              "(Daten: adsb.lol, ODbL)",
+            ].filter(Boolean).join(" "),
+          });
+          logEvent("flyingbulls_notified", { registration: reg, type, origin, destination });
+        } catch (error) {
+          logEvent("flyingbulls_notify_failed", { error: errorMessage(error) });
+        }
       }
     } else {
       // Additiv (auf Nutzerwunsch, "Flugstrecke"): laufende Positions-
@@ -2896,11 +2909,33 @@ async function checkForFlyingBulls(env, aircraft) {
         : prevPath;
 
       const liveHex = String(ac.hex || "").trim().toLowerCase().replace(/^~/, "");
+      // notified === false: Flug außerhalb des Umkreises begonnen, noch nicht
+      // gemeldet (ältere Einträge ohne das Feld gelten als gemeldet)
+      let notified = existing.notified;
+      const km = fbDistKm(lat, lon);
+      if (notified === false && km <= FLYING_BULLS_NOTIFY_KM) {
+        notified = true;
+        try {
+          const o = existing.originInfo;
+          await sendTelegram(env, {
+            title: "Flying Bulls im Umkreis ✈️",
+            body: [
+              `${type} (${reg}, ${callsign}) fliegt jetzt ${Math.round(km)} km ${airfieldCompass(GRASSAU_CENTER.lat, GRASSAU_CENTER.lon, lat, lon)} von Grassau${Number.isFinite(altitudeM) ? `, ${altitudeM.toLocaleString("de-DE")} m` : ""}.`,
+              o ? (o.at ? `Gestartet in ${o.text}.` : `Erstmals erfasst ${o.text}.`) : null,
+              "Live verfolgen: https://hmmrmnn.github.io/r.u.d.i./flyingbulls.html",
+              "(Daten: adsb.lol, ODbL)",
+            ].filter(Boolean).join(" "),
+          });
+          logEvent("flyingbulls_notified", { registration: reg, type, entered: Math.round(km) });
+        } catch (error) {
+          logEvent("flyingbulls_notify_failed", { error: errorMessage(error) });
+        }
+      }
       byRegStored.set(reg, {
         ...existing, hex: /^[0-9a-f]{6}$/.test(liveHex) ? liveHex : existing.hex || FLYING_BULLS_HEX[reg] || null,
         type, callsign, airborne: true,
         lat, lon, altitudeM, speedKmh, track, lastSeenAt: now,
-        missingSinceMs: null, path,
+        missingSinceMs: null, path, notified,
       });
       changed = true;
     }
