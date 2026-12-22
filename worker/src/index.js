@@ -2393,7 +2393,6 @@ const HELICOPTER_TYPE_PATTERN = /^(EC1|EC2|EC3|EC4|H60|H64|H65|AS3|AS5|A109|A139
 function classifyInterestingAircraft(ac) {
   const type = String(ac.t || "").toUpperCase();
   const callsign = String(ac.flight || "").trim().toUpperCase();
-  const registration = String(ac.r || "").trim().toUpperCase();
   const prefix = callsign.slice(0, 3);
   const isHelicopter = HELICOPTER_TYPE_PATTERN.test(type);
 
@@ -2418,7 +2417,7 @@ function classifyInterestingAircraft(ac) {
   // zu pflegen -- eine einzige Quelle der Wahrheit für "besonders",
   // die sowohl der Flugzeug-Alarm als auch der Stern in A.L.V.I.N.
   // nutzen (siehe handleFlightProxy für die Stern-Anreicherung).
-  if (FLYING_BULLS_REGISTRATIONS.has(registration) || FLYING_BULLS_BY_COMPACT.has(callsign)) {
+  if (flyingBullsReg(ac)) {
     return "Flying Bulls";
   }
 
@@ -2458,13 +2457,34 @@ function projectPosition(lat, lon, trackDeg, groundSpeedKt, minutesAhead) {
 // serverseitig für die Benachrichtigungsprüfung.
 const FLYING_BULLS_REGISTRATIONS = new Set([
   "OE-CKW", "OE-ADM", "OE-AMM", "F-AYSB", "N991DM", "OE-EDM", "OE-EAS",
-  "OE-LDM", "N996DM", "OE-ARN", "OE-ARO", "N50429", "N68RW", "N25Y",
+  "OE-LDM", "OE-ARN", "OE-ARO", "N50429", "N68RW", "N25Y",
   "N6123C", "OE-EFB", "F-AZSB", "OE-EMM", "OE-ERB", "OE-FSE", "OE-EMD",
   "OE-FAS", "OE-FRB", "OE-FDM", "D-ICDM", "OE-XTV", "N11FX", "OE-XDM",
   "OE-XSY", "D-HSDM", "D-HTDM", "D-HUDM", "OE-XFB", "N69KL",
   // Neu (Flotten-Seite flyingbulls.at, Stand 19.12.2026): Aérospatiale
   // SA.316B Alouette III, Baujahr 1966, ex Bundesheer
   "OE-XKF",
+  // Jets und Reisemaschinen (auf Nutzerwunsch, 22.12.2026; Betreiber laut
+  // Fotodatenbanken abpic/airhistory/JetPhotos/Flightradar24, HondaJet auch
+  // auf flyingbulls.at): Citation Excel OE-GFB (The Flying Bulls GmbH),
+  // Citation XLS+ OE-GRB (Red Bull, 10/2025), Citation Encore+ OE-GDM
+  // (The Flying Bulls GmbH), Falcon 900EX OE-IDM (Red Bull), Falcon 8X
+  // OE-LVM (The Flying Bulls), HondaJet Elite OE-FAA, King Air 300LW N497RB
+  // (Red Bull, 08/2025; vom Nutzer auf dem Vorfeld gesehen). Nicht dabei:
+  // OE-IRB (Sparfell/Lauda), OE-FFB (GlobeAir), OE-XRB (Heliservice).
+  "OE-GFB", "OE-GRB", "OE-GDM", "OE-IDM", "OE-LVM", "OE-FAA", "N497RB",
+  // Alle Maschinen, die zu Red Bull gehören (auf Nutzerwunsch, 22.12.2026):
+  // Sikorsky S-58 N869RB (ex D-HAUG, Flying Bulls; key.aero/scramble.nl),
+  // Extra 300LP OE-CRB (The Flying Bulls), Bo 105 N133EH/N154EH (Red Bull
+  // North America, FAA-Register), Air-Race-Maschinen über denselben US-
+  // Treuhänder wie die Bulls-Flotte (tar1090-db: 12 Maschinen, 9 davon
+  // bekannte Bulls): Edge 540 N544AR (Hangar-7), Corvus Racer N806CR und
+  // Edge 540 N806PB (Besenyei), Extra 300LC N26AM (McLeod, Red Bull 2024),
+  // dazu das Red Bull Aerobatic Team (ex Flying Bulls Aerobatics Team,
+  // Jaroměř, vier XtremeAir XA42). N996DM ist raus: frühere Kennung der
+  // DC-6 (heute OE-LDM), laut Register inzwischen bei Zipline.
+  "N869RB", "OE-CRB", "N133EH", "N154EH", "N544AR", "N806CR", "N806PB", "N26AM",
+  "OK-FBA", "OK-FBB", "OK-FBC", "OK-FBD",
 ]);
 
 // Hexcodes der Flotte für die feine Flugspur (adsb.lol/OpenSky) auf der
@@ -2477,8 +2497,22 @@ const FLYING_BULLS_HEX = {
   "OE-XSY": "44066e", "OE-LDM": "4406bc", "OE-FRB": "4407f4", "OE-FAS": "4407f5", "OE-ARO": "440861",
   "OE-XTV": "440886", "OE-ARN": "4408a7", "OE-ADM": "4408e8", "OE-ERB": "440b85", "OE-EMM": "440c2f",
   "OE-FSE": "440c8f", "N11FX": "a02a6d", "N25Y": "a2574b", "N50429": "a64b8c", "N6123C": "a7f8f0",
-  "N68RW": "a9026a", "N69KL": "a92949", "N991DM": "add6b1", "N996DM": "ade944", "OE-EFB": "440d1e",
+  "N68RW": "a9026a", "N69KL": "a92949", "N991DM": "add6b1", "OE-EFB": "440d1e",
+  "OE-GFB": "4403a2", "OE-GDM": "4407c0", "OE-IDM": "4400c7", "OE-LVM": "440d9e", "OE-FAA": "440a11",
+  "N497RB": "a62b92", "N869RB": "abf1bf", "OE-CRB": "440383", "N133EH": "a086c2", "N154EH": "a0d977",
+  "N544AR": "a6e6d8", "N806CR": "aaf869", "N806PB": "aaf96e", "N26AM": "a27cb0", "OK-FBA": "49d30f",
 };
+// Hexcode -> Registrierung: erkennt die Flotte auch, wenn die Datenbank
+// hinter den Live-Daten die Kennung nicht oder falsch führt
+const FLYING_BULLS_BY_HEX = new Map(Object.entries(FLYING_BULLS_HEX).map(([reg, hex]) => [hex, reg]));
+// Registrierung einer Flying-Bulls-Maschine: Kennung, Rufzeichen oder Hexcode
+function flyingBullsReg(ac) {
+  const dbReg = String(ac.r || "").trim().toUpperCase();
+  if (FLYING_BULLS_REGISTRATIONS.has(dbReg)) return dbReg;
+  const callsign = String(ac.flight || "").trim().toUpperCase();
+  if (callsign && FLYING_BULLS_BY_COMPACT.has(callsign)) return FLYING_BULLS_BY_COMPACT.get(callsign);
+  return FLYING_BULLS_BY_HEX.get(String(ac.hex || "").trim().toLowerCase()) || null;
+}
 const withFlyingBullsHex = (item) => (item && !item.hex && FLYING_BULLS_HEX[item.reg] ? { ...item, hex: FLYING_BULLS_HEX[item.reg] } : item);
 
 // Anreicherung für Flugradar, Militärseite und Übersicht: "besonders"
@@ -2488,9 +2522,7 @@ const withFlyingBullsHex = (item) => (item && !item.hex && FLYING_BULLS_HEX[item
 function enrichAircraft(ac) {
   const reason = classifyInterestingAircraft(ac);
   const out = reason ? { ...ac, isSpecial: true, specialReason: reason } : ac;
-  const reg = String(ac.r || "").trim().toUpperCase();
-  const callsign = String(ac.flight || "").trim().toUpperCase();
-  if (FLYING_BULLS_REGISTRATIONS.has(reg) || FLYING_BULLS_BY_COMPACT.has(callsign)) {
+  if (flyingBullsReg(ac)) {
     return { ...out, isFlyingBulls: true, isSpecial: true, specialReason: out.specialReason || "Flying Bulls" };
   }
   const classic = classicMatch(ac);
@@ -2540,6 +2572,25 @@ const FLYING_BULLS_NAMES = {
   "D-HUDM": "Bo 105S \"Media\"",
   "OE-XFB": "Eurocopter EC135 T2",
   "N69KL": "Sukhoi Su-29",
+  "OE-GFB": "Cessna 560XL Citation Excel",
+  "OE-GRB": "Cessna 560XL Citation XLS+",
+  "OE-GDM": "Cessna 560 Citation Encore+",
+  "OE-IDM": "Dassault Falcon 900EX",
+  "OE-LVM": "Dassault Falcon 8X",
+  "OE-FAA": "HondaJet HA-420 Elite",
+  "N497RB": "Beechcraft Super King Air 300LW",
+  "N869RB": "Sikorsky S-58",
+  "OE-CRB": "Extra 300LP",
+  "N133EH": "MBB Bo 105 CBS-4",
+  "N154EH": "MBB Bo 105 CBS-4",
+  "N544AR": "Zivko Edge 540",
+  "N806CR": "Corvus Racer 540",
+  "N806PB": "Zivko Edge 540 V3",
+  "N26AM": "Extra 300LC",
+  "OK-FBA": "XtremeAir XA42",
+  "OK-FBB": "XtremeAir XA42",
+  "OK-FBC": "XtremeAir XA42",
+  "OK-FBD": "XtremeAir XA42",
 };
 
 // Registrierung ohne Bindestrich -> Registrierung (Rufzeichen wie "OEEFB")
@@ -2741,11 +2792,10 @@ async function checkForFlyingBulls(env, aircraft) {
   const regDbMismatch = new Set();
   for (const ac of aircraft) {
     const dbReg = String(ac.r || "").trim().toUpperCase();
-    const callsign = String(ac.flight || "").trim().toUpperCase();
-    let reg = FLYING_BULLS_REGISTRATIONS.has(dbReg) ? dbReg : null;
-    if (!reg && callsign) reg = FLYING_BULLS_BY_COMPACT.get(callsign) || null;
+    const reg = flyingBullsReg(ac);
     if (!reg) continue;
-    if (reg !== dbReg) regDbMismatch.add(reg);
+    // Datenbank führt eine andere Kennung (dann ist auch der Typ von dort falsch)
+    if (dbReg && reg !== dbReg) regDbMismatch.add(reg);
     // Eintrag mit Position bevorzugen, falls die Maschine doppelt auftaucht
     if (!byReg.has(reg) || Number.isFinite(Number(ac.lat))) byReg.set(reg, ac);
   }
@@ -2770,7 +2820,7 @@ async function checkForFlyingBulls(env, aircraft) {
     const lon = Number.isFinite(Number(ac.lon)) ? Number(ac.lon) : null;
     const existing = byRegStored.get(reg);
     // Bei falscher Datenbank-Zuordnung ist auch der Typ von dort falsch
-    const type = (regDbMismatch.has(reg) ? FLYING_BULLS_NAMES[reg] || existing?.type : String(ac.t || "").trim()) || "Flugzeug";
+    const type = (regDbMismatch.has(reg) ? FLYING_BULLS_NAMES[reg] || existing?.type : String(ac.t || "").trim() || FLYING_BULLS_NAMES[reg] || existing?.type) || "Flugzeug";
     const callsign = String(ac.flight || "").trim() || reg;
 
     const isNewFlight = !existing || existing.airborne === false;
@@ -2972,7 +3022,7 @@ function classicMatch(ac) {
   const reg = String(ac.r || "").trim().toUpperCase() || known?.reg || "";
   const callsign = String(ac.flight || "").trim().toUpperCase();
   // Flying Bulls laufen über die eigene Erkennung, nicht doppelt melden
-  if (FLYING_BULLS_REGISTRATIONS.has(reg) || FLYING_BULLS_BY_COMPACT.has(callsign)) return null;
+  if (FLYING_BULLS_REGISTRATIONS.has(reg) || flyingBullsReg(ac)) return null;
   const watch = CLASSIC_WATCH_BY_HEX.get(hex) || CLASSIC_WATCH_BY_REG.get(reg) || CLASSIC_WATCH_BY_COMPACT.get(callsign) || null;
   // Typ aus den Live-Daten, sonst aus der Datenbank (falls "t" fehlt)
   const type = (String(ac.t || "").trim().toUpperCase() || known?.type || "");
