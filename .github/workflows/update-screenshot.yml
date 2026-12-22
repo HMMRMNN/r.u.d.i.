@@ -132,7 +132,17 @@ jobs:
                   # 30s-Timeout, obwohl die eigentlichen Daten längst da waren.
                   # domcontentloaded + der explizite Ready-Check unten (auf die
                   # Flugdaten, nicht auf Fotos) reicht und ist robust.
-                  page.goto(url, wait_until="domcontentloaded", timeout=30000)
+                  response = page.goto(url, wait_until="domcontentloaded", timeout=30000)
+
+                  # Fehlerseiten nie aufs Display: Am 22.12.2026 war GitHub
+                  # Pages kurz abgeschaltet, der Lauf hat die 404-Seite von
+                  # GitHub fotografiert und als screen.bmp eingespielt. Ohne
+                  # 2xx-Status wird dieses Display übersprungen -- das zuletzt
+                  # gute Bild bleibt stehen, es wird nichts committet.
+                  if response is None or not response.ok:
+                      status = response.status if response is not None else "keine Antwort"
+                      browser.close()
+                      raise RuntimeError(f"Seite nicht geladen (HTTP {status}): {url}")
 
                   # Explizit auf fertig geladene Web-Fonts warten (Work Sans /
                   # Roboto Mono via Google Fonts) -- "networkidle" allein
