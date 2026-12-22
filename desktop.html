@@ -479,6 +479,13 @@
   .fb-chip-route { font-size: 13px; color: var(--ink); margin-top: 4px; }
   .fb-pill { font-family: var(--mono); font-size: 9px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-soft); }
   .fb-pill.airborne { color: var(--brick); }
+  /* Klassiker-Seite: gleiche Chips, Sonderfarbe statt Rot */
+  .fb-chip.cl.airborne { box-shadow: 4px 0 0 var(--vintage) inset; }
+  .fb-chip.cl.airborne.selected { box-shadow: 4px 0 0 var(--vintage) inset, 0 0 0 1.5px var(--ink) inset; }
+  .fb-pill.cl.airborne { color: var(--vintage); }
+  .classics-table tr[data-cl] { cursor: pointer; }
+  .classics-table tr[data-cl]:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+  .classics-table tr.selected td:first-child { box-shadow: 3px 0 0 var(--vintage) inset; }
   .fb-aircraft-cell { display: flex; gap: 10px; align-items: center; }
   /* ---- Übersicht: Kacheln mit Grafik + Webcam ---- */
   .ov-st { display: inline-flex; align-items: center; gap: 6px; font-family: var(--mono); font-size: 11px; letter-spacing: .04em; text-transform: uppercase; white-space: nowrap; color: var(--ink); }
@@ -775,6 +782,7 @@
         <button class="nav-item" data-page="flightradar">Flugradar</button>
         <button class="nav-item" data-page="military">Militärflugzeuge</button>
         <button class="nav-item" data-page="flyingbulls">Flying Bulls</button>
+        <button class="nav-item" data-page="klassiker">Klassiker</button>
       </nav>
       <nav class="head-col">
         <span class="tiny">Wetter &amp; Natur</span>
@@ -928,17 +936,50 @@
           <p class="panel-label">Archiv · abgeschlossene Flüge</p>
           <div id="fbArchive"><div class="empty-note">Lädt…</div></div>
         </div>
+        <p class="footer-note">Flugdaten: <a href="https://adsb.lol" target="_blank" rel="noopener">adsb.lol</a>, bereitgestellt unter der <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">Open Database License (ODbL) 1.0</a>. Das daraus erstellte Flug-Archiv steht ebenfalls unter der ODbL; ältere Flüge zum Teil aus dem OpenSky Network.</p>
+      </section>
+
+      <!-- ======================= KLASSIKER ======================= -->
+      <!-- Eigene Seite (auf Nutzerwunsch, 22.12.2026): gleiche Darstellung wie
+           die Flying Bulls, Daten aus dem Klassiker-Radar des Workers -->
+      <section class="page" id="page-klassiker">
+        <div class="page-head">
+          <div class="entry-title"><span class="spaced">Klassiker</span><span class="caption">05</span></div>
+          <div class="intro">
+            <div class="c4"><h1 class="t-head">Klassiker</h1><p class="t-sub">Warbirds &amp; Oldtimer · <span id="clZoneSub">275 km</span> um Grassau</p></div>
+            <div class="c5 caption"><p>Welche alten Maschinen gerade im Umkreis fliegen, ihr letzter Flug, Statistik und alle abgeschlossenen Flüge.</p></div>
+            <div class="push caption"><span id="klassikerStamp">Stand: lädt…</span></div>
+          </div>
+        </div>
+        <div class="fb-layout">
+          <div class="panel live-map-shell fb-map-shell">
+            <div id="clMap" class="live-map"></div>
+            <div class="live-map-legend" id="clMapLegend">Lädt…</div>
+          </div>
+          <div class="panel fb-status-wrap">
+            <p class="panel-label">Maschinen · aktuell &amp; zuletzt</p>
+            <p class="pg-note" style="margin:-6px 0 10px;">Maschine antippen: ihr letzter Flug auf der Karte.</p>
+            <div class="flight-strip" id="clStatusList"><div class="empty-note">Lädt…</div></div>
+          </div>
+        </div>
+        <div class="grid overview-grid" id="clStats" style="margin-top:18px;">
+          <div class="panel stat-card"><p class="panel-label">Statistik</p><div class="empty-note">Lädt…</div></div>
+        </div>
+        <div class="panel" style="margin-top:18px;">
+          <p class="panel-label">Archiv · abgeschlossene Flüge</p>
+          <div id="clArchive"><div class="empty-note">Lädt…</div></div>
+        </div>
         <div class="panel" style="margin-top:18px;" id="classicsPanel">
           <p class="panel-label">Klassiker-Radar</p>
           <div class="empty-note">Lädt…</div>
         </div>
-        <p class="footer-note">Flugdaten: <a href="https://adsb.lol" target="_blank" rel="noopener">adsb.lol</a>, bereitgestellt unter der <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">Open Database License (ODbL) 1.0</a>. Das daraus erstellte Flug-Archiv steht ebenfalls unter der ODbL; ältere Flüge zum Teil aus dem OpenSky Network.</p>
+        <p class="footer-note">Flugdaten: <a href="https://adsb.lol" target="_blank" rel="noopener">adsb.lol</a>, bereitgestellt unter der <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">Open Database License (ODbL) 1.0</a>; ältere Spuren zum Teil aus dem OpenSky Network. Typen und Kennungen aus der Flugzeugdatenbank von adsb.lol/tar1090 (Mictronics).</p>
       </section>
 
       <!-- ======================= WETTER ======================= -->
       <section class="page" id="page-weather">
         <div class="page-head">
-          <div class="entry-title"><span class="spaced">Wetter</span><span class="caption">05</span></div>
+          <div class="entry-title"><span class="spaced">Wetter</span><span class="caption">06</span></div>
           <div class="intro">
             <div class="c4"><h1 class="t-head">Wetter</h1><p class="t-sub">Open-Meteo · Grassau</p></div>
             <div class="c5 caption"><p>Aktuelle Lage, 24-Stunden-Verlauf, 7-Tage-Vorhersage, Sonne und Luftqualität.</p></div>
@@ -977,7 +1018,7 @@
       <!-- ======================= WETTERLAGE & FRONTEN ======================= -->
       <section class="page" id="page-wetterlage">
         <div class="page-head">
-          <div class="entry-title"><span class="spaced">Wetterlage &amp; Fronten</span><span class="caption">06</span></div>
+          <div class="entry-title"><span class="spaced">Wetterlage &amp; Fronten</span><span class="caption">07</span></div>
           <div class="intro">
             <div class="c4"><h1 class="t-head">Wetterlage &amp; Fronten</h1><p class="t-sub">Deutscher Wetterdienst · Open-Meteo</p></div>
             <div class="c5 caption"><p>Hoch- und Tiefdruckgebiete, Warm- und Kaltfronten über Europa: die aktuelle Analyse und was in den nächsten Tagen heranzieht.</p></div>
@@ -1013,7 +1054,7 @@
       <!-- ======================= WEBCAM STAFFN-ALM ======================= -->
       <section class="page" id="page-webcam">
         <div class="page-head">
-          <div class="entry-title"><span class="spaced">Webcam Staffn-Alm</span><span class="caption">11</span></div>
+          <div class="entry-title"><span class="spaced">Webcam Staffn-Alm</span><span class="caption">12</span></div>
           <div class="intro">
             <div class="c4"><h1 class="t-head">Webcam Staffn-Alm</h1><p class="t-sub">terra-hd Fotowebcam</p></div>
             <div class="c5 caption"><p>Blick von der Staffn-Alm ins Achental mit Marquartstein, Hochgern und Hochfelln. Neues Bild alle 15 Minuten.</p></div>
@@ -1029,7 +1070,7 @@
       <!-- ======================= WEBCAM ZEPPELINHÖHE ======================= -->
       <section class="page" id="page-webcamZeppelin">
         <div class="page-head">
-          <div class="entry-title"><span class="spaced">Webcam Zeppelinhöhe</span><span class="caption">12</span></div>
+          <div class="entry-title"><span class="spaced">Webcam Zeppelinhöhe</span><span class="caption">13</span></div>
           <div class="intro">
             <div class="c4"><h1 class="t-head">Webcam Zeppelinhöhe</h1><p class="t-sub">terra-hd Fotowebcam</p></div>
             <div class="c5 caption"><p>Blick von der Zeppelinhöhe über Grassau im Achental, im Hintergrund das Bergener Moos.</p></div>
@@ -1045,7 +1086,7 @@
       <!-- ======================= WEBCAM REIFINGER SEE ======================= -->
       <section class="page" id="page-webcamReifinger">
         <div class="page-head">
-          <div class="entry-title"><span class="spaced">Webcam Reifinger See</span><span class="caption">13</span></div>
+          <div class="entry-title"><span class="spaced">Webcam Reifinger See</span><span class="caption">14</span></div>
           <div class="intro">
             <div class="c4"><h1 class="t-head">Webcam Reifinger See</h1><p class="t-sub">terra-hd Fotowebcam</p></div>
             <div class="c5 caption"><p>Blick über den Reifinger See nach Südosten ins Achental, im Hintergrund der Schnappen.</p></div>
@@ -1061,7 +1102,7 @@
       <!-- ======================= CHIEMSEE ======================= -->
       <section class="page" id="page-chiemsee">
         <div class="page-head">
-          <div class="entry-title"><span class="spaced">Chiemsee</span><span class="caption">07</span></div>
+          <div class="entry-title"><span class="spaced">Chiemsee</span><span class="caption">08</span></div>
           <div class="intro">
             <div class="c4"><h1 class="t-head">Chiemsee</h1><p class="t-sub">GKD Bayern · Open-Meteo</p></div>
             <div class="c5 caption"><p>Wassertemperatur, Pegelstand, Bade-Bedingungen und der Wind auf dem See.</p></div>
@@ -1081,7 +1122,7 @@
       <!-- ======================= GLEITSCHIRM ======================= -->
       <section class="page" id="page-paragliding">
         <div class="page-head">
-          <div class="entry-title"><span class="spaced">Gleitschirm</span><span class="caption">08</span></div>
+          <div class="entry-title"><span class="spaced">Gleitschirm</span><span class="caption">09</span></div>
           <div class="intro">
             <div class="c4"><h1 class="t-head">Gleitschirm &amp; Segelflug</h1><p class="t-sub">Startplätze · Thermik · Strecke</p></div>
             <div class="c5 caption"><p>Startplatz-Ampel für die nächsten Tage mit Paraglidable-Ausblick auf der Karte, Live-Wind, Thermik und Strecke, Emagramm und Wetterberichte rund um Grassau.</p></div>
@@ -1135,7 +1176,7 @@
       <!-- ======================= SCHNEE ======================= -->
       <section class="page" id="page-snow">
         <div class="page-head">
-          <div class="entry-title"><span class="spaced">Schneebericht</span><span class="caption">09</span></div>
+          <div class="entry-title"><span class="spaced">Schneebericht</span><span class="caption">10</span></div>
           <div class="intro">
             <div class="c4"><h1 class="t-head">Schneebericht</h1><p class="t-sub">Skitour &amp; Freeride</p></div>
             <div class="c5 caption"><p>Lawinenlage der Warndienste Bayern und Tirol, Tourenwetter am Berg, Messstationen und Schneehöhen rund um Grassau.</p></div>
@@ -1162,7 +1203,7 @@
       <!-- ======================= WARNUNGEN ======================= -->
       <section class="page" id="page-warnings">
         <div class="page-head">
-          <div class="entry-title"><span class="spaced">Wetterwarnung</span><span class="caption">10</span></div>
+          <div class="entry-title"><span class="spaced">Wetterwarnung</span><span class="caption">11</span></div>
           <div class="intro">
             <div class="c4"><h1 class="t-head">Wetterwarnung</h1><p class="t-sub">DWD · Landkreis Traunstein</p></div>
             <div class="c5 caption"><p>Amtliche DWD-Warnungen für den Landkreis Traunstein.</p></div>
@@ -1175,7 +1216,7 @@
       <!-- ======================= PIZZA ======================= -->
       <section class="page" id="page-pizza">
         <div class="page-head">
-          <div class="entry-title"><span class="spaced">Pizza-Bilanz</span><span class="caption">14</span></div>
+          <div class="entry-title"><span class="spaced">Pizza-Bilanz</span><span class="caption">15</span></div>
           <div class="intro">
             <div class="c4"><h1 class="t-head">Pizza-Bilanz</h1><p class="t-sub">Rennrad · intervals.icu</p></div>
             <div class="c5 caption"><p>Was die Radfahrten diesen Monat verbrannt haben, umgerechnet in Pizzastücke.</p></div>
@@ -1188,7 +1229,7 @@
       <!-- ======================= TRAINING ======================= -->
       <section class="page" id="page-training">
         <div class="page-head">
-          <div class="entry-title"><span class="spaced">Training</span><span class="caption">15</span></div>
+          <div class="entry-title"><span class="spaced">Training</span><span class="caption">16</span></div>
           <div class="intro">
             <div class="c4"><h1 class="t-head">Training</h1><p class="t-sub">intervals.icu</p></div>
             <div class="c5 caption"><p>Radfahrten, Distanzen und der Fortschritt zum Jahresziel.</p></div>
@@ -1216,7 +1257,7 @@
       <!-- ======================= HEIZÖL ======================= -->
       <section class="page" id="page-heizoel">
         <div class="page-head">
-          <div class="entry-title"><span class="spaced">Heizöl</span><span class="caption">16</span></div>
+          <div class="entry-title"><span class="spaced">Heizöl</span><span class="caption">17</span></div>
           <div class="intro">
             <div class="c4"><h1 class="t-head">Heizöl</h1><p class="t-sub">Tank · Verbrauch · Preise</p></div>
             <div class="c5 caption"><p>Füllstand und Verbrauch aus deinen Messungen, Hochrechnung bis der Tank leer ist, und aktuelle Heizölpreise für Grassau (83224).</p></div>
@@ -1286,7 +1327,7 @@
       <!-- ======================= STROM ======================= -->
       <section class="page" id="page-strom">
         <div class="page-head">
-          <div class="entry-title"><span class="spaced">Strom</span><span class="caption">17</span></div>
+          <div class="entry-title"><span class="spaced">Strom</span><span class="caption">18</span></div>
           <div class="intro">
             <div class="c4"><h1 class="t-head">Strom</h1><p class="t-sub">Zähler · Verbrauch · Kosten</p></div>
             <div class="c5 caption"><p>Verbrauch und Kosten aus deinen Zählerständen (HT und NT getrennt), je Ablesezeitraum und je Monat, mit Hochrechnung für den laufenden Monat.</p></div>
@@ -1393,7 +1434,8 @@
       });
       if (pageId === "flightradar") loadFlightRadar();
       // Militär und Übersicht beim erneuten Besuch frisch (adsb.lol live)
-      if ((pageId === "military" || pageId === "overview") && pageLoaders[pageId]?.loaded && !forceRefresh) pageLoaders[pageId].fn();
+      // Live-Seiten beim erneuten Aufruf frisch laden (Flying Bulls und Klassiker seit 22.12.2026)
+      if (["military", "overview", "flyingbulls", "klassiker"].includes(pageId) && pageLoaders[pageId]?.loaded && !forceRefresh) pageLoaders[pageId].fn();
       if (pageLoaders[pageId] && (forceRefresh || !pageLoaders[pageId].loaded)) {
         pageLoaders[pageId].loaded = true;
         pageLoaders[pageId].fn();
@@ -1801,7 +1843,7 @@
 
     // Spur + Start/Ziel des ausgewählten Flugzeugs -- für den Flugradar und
     // (auf Nutzerwunsch, 21.12.2026) genauso für die Militärkarte.
-    const routeSeq = { radar: 0, mil: 0, fb: 0 };
+    const routeSeq = { radar: 0, mil: 0, fb: 0, cl: 0 };
     async function drawSelectedRoute(item, target = null) {
       const t = target || { key: "radar", layer: liveMapRoute, legend: "#liveMap ~ .live-map-legend" };
       const seq = ++routeSeq[t.key];
@@ -3908,7 +3950,12 @@
         D.fb = { air: air.length, types: air.map((a) => `${a.type}${where(a)}`), airSince: since.length ? Math.min(...since) : null, last: last ? last.landedAt : null, lastType: last ? last.type : null };
       }
       // Oldtimer/Warbirds gerade in der Luft im Umkreis des Klassiker-Radars
-      if (R.cl) { D.classics = (R.cl.entries || []).filter((e) => e.active && e.pos); D.classicsZoneKm = R.cl.zoneKm || null; }
+      if (R.cl) {
+        D.classics = (R.cl.entries || []).filter((e) => e.active && e.pos);
+        D.classicsZoneKm = R.cl.zoneKm || null;
+        const ended = (R.cl.entries || []).filter((e) => !e.active && e.end?.at).sort((a, b) => b.end.at - a.end.at)[0];
+        D.clLast = ended ? { name: ended.name || ended.type || ended.reg, reg: ended.reg, at: ended.end.at } : null;
+      }
       if (R.oil) {
         const c = heizoelCalc(R.oil);
         if (c.rate) D.oil = { days: hzDays(hzToday(), c.linEmpty), empty: c.linEmpty, reorder: c.linReorder, reorderDays: c.linReorder ? hzDays(hzToday(), c.linReorder) : null,
@@ -3977,15 +4024,25 @@
           sub: `${D.planes150} bis 150 km · ${D.special} besondere${vinText ? `, davon ${vinText}` : ""}`,
           status: vinText ? ["vintage", v.fb && v.cl ? "Flying Bulls & Oldtimer" : v.fb ? "Flying Bulls" : "Oldtimer"] : null });
       }
-      if (D.fb || D.classics) {
-        // Flying Bulls und Oldtimer im Umkreis des Klassiker-Radars (auf Nutzerwunsch, 22.12.2026)
-        const fbAir = D.fb ? D.fb.air : 0, cl = D.classics || [];
-        const clText = cl.map((e) => `${(e.name || e.type || "").replace(/^(North American|Messerschmitt|Bücker|Antonow|de Havilland|Boeing-|Jakowlew) /, "")} ${e.reg || ""} (${e.pos.distKm} km ${e.pos.dir || ""})`.replace(/\s+/g, " ").trim());
-        const parts = [fbAir ? `Flying Bulls ${D.fb.types.join(", ")}` : null, cl.length ? `Oldtimer ${clText.join(", ")}` : null].filter(Boolean);
-        S.push({ key: "fb", cat: "Flying Bulls & Oldtimer", value: fbAir + cl.length, unit: "", goto: "flyingbulls",
-          text: parts.length ? `In der Luft: ${parts.join("; ")}.`.replace(/(\w)-(\w)/g, "$1-\u2060$2").replace(/(\d) km ([NSOW]{0,2})/g, (m, d, dir) => `${d}\u00a0km${dir ? `\u00a0${dir}` : ""}`) : "Flying Bulls am Boden, kein Oldtimer im Umkreis.",
-          sub: fbAir && D.fb.airSince ? `Flying Bulls gestartet ${fbRelative(D.fb.airSince)}` : D.fb && D.fb.last ? `Flying Bulls zuletzt ${fbRelative(D.fb.last)} (${D.fb.lastType})` : `Oldtimer: ${D.classicsZoneKm || 275}-km-Umkreis um Grassau`,
-          status: fbAir || cl.length ? st("vintage", "in der Luft") : null });
+      // Kennungen wie D-FOBY nicht am Bindestrich, Abstände nicht vor "km" umbrechen
+      const keepTogether = (t) => t.replace(/(\w)-(\w)/g, "$1-\u2060$2").replace(/(\d) km ([NSOW]{0,2})/g, (m, d, dir) => `${d}\u00a0km${dir ? `\u00a0${dir}` : ""}`);
+      if (D.fb) {
+        // Flying Bulls: alle Red-Bull-Maschinen (eigene Seite)
+        const fbAir = D.fb.air;
+        S.push({ key: "fb", cat: "Flying Bulls", value: fbAir, unit: "", goto: "flyingbulls",
+          text: fbAir ? keepTogether(`In der Luft: ${D.fb.types.join(", ")}.`) : "Flying Bulls am Boden.",
+          sub: fbAir && D.fb.airSince ? `gestartet ${fbRelative(D.fb.airSince)}` : D.fb.last ? `zuletzt geflogen ${fbRelative(D.fb.last)} (${D.fb.lastType})` : "noch keine Flüge erfasst",
+          status: fbAir ? st("vintage", "in der Luft") : null });
+      }
+      if (D.classics) {
+        // Klassiker: Warbirds und Oldtimer im Umkreis des Klassiker-Radars (eigene Seite)
+        const cl = D.classics;
+        const short = (t) => String(t || "").replace(/^(North American|Messerschmitt|Bücker|Antonow|de Havilland|Boeing-|Jakowlew) /, "");
+        const clText = cl.map((e) => `${short(e.name || e.type)} ${e.reg || ""} (${e.pos.distKm} km ${e.pos.dir || ""})`.replace(/\s+/g, " ").trim());
+        S.push({ key: "cl", cat: "Klassiker", value: cl.length, unit: "", goto: "klassiker",
+          text: cl.length ? keepTogether(`In der Luft: ${clText.join(", ")}.`) : "Gerade kein Oldtimer im Umkreis.",
+          sub: D.clLast ? `zuletzt ${short(D.clLast.name)} ${fbRelative(D.clLast.at)}` : `${D.classicsZoneKm || 275}-km-Umkreis um Grassau`,
+          status: cl.length ? st("vintage", "in der Luft") : null });
       }
       if (D.bike) S.push({ key: "bike", cat: "Rennrad", value: ovNf(D.bike.year), unit: "km", goto: "training",
         text: D.bike.goal ? `${Math.round((D.bike.year / D.bike.goal) * 100)} % vom Jahresziel.` : "Kilometer dieses Jahr.",
@@ -4009,8 +4066,8 @@
     // Startseite: Kacheln in unterschiedlicher Größe, jede Zahl mit kurzer
     // Aussage und eigener kleiner Grafik (Verlauf, Skala, Füllstand, Ziel),
     // dazu eine Webcam. Farbe nur als Statuspunkt mit Wort.
-    const OV_LABEL = { temp: "Wetter", pg: "Gleitschirm", aval: "Lawinen", snow: "Skigebiet Kössen", wind: "Chiemsee", oil: "Heizöl", bike: "Rennrad", ride: "Letzte Fahrt", pglive: "Gleitschirm Live", air: "Luftraum", fb: "Flying Bulls & Oldtimer", warn: "Warnungen" };
-    const OV_GOTO = { temp: "weather", pg: "paragliding", aval: "snow", snow: "snow", wind: "chiemsee", oil: "heizoel", bike: "training", ride: "training", pglive: "paragliding", air: "flightradar", fb: "flyingbulls", warn: "warnings" };
+    const OV_LABEL = { temp: "Wetter", pg: "Gleitschirm", aval: "Lawinen", snow: "Skigebiet Kössen", wind: "Chiemsee", oil: "Heizöl", bike: "Rennrad", ride: "Letzte Fahrt", pglive: "Gleitschirm Live", air: "Luftraum", fb: "Flying Bulls", cl: "Klassiker", warn: "Warnungen" };
+    const OV_GOTO = { temp: "weather", pg: "paragliding", aval: "snow", snow: "snow", wind: "chiemsee", oil: "heizoel", bike: "training", ride: "training", pglive: "paragliding", air: "flightradar", fb: "flyingbulls", cl: "klassiker", warn: "warnings" };
     const OV_CAMS = [
       { id: "grassau-zeppelin", name: "Zeppelinhöhe", page: "webcamZeppelin" },
       { id: "staffn", name: "Staffn-Alm", page: "webcam" },
@@ -4104,6 +4161,7 @@
           ${tile(3, "ride", "", "", true)}
           ${tile(6, "air", "", airViz, true)}
           ${tile(3, "fb", "", "", true)}
+          ${tile(3, "cl", "", "", true)}
           ${tile(3, "warn", "", "", true)}
         </div>`;
       ovBindGoto(root);
@@ -4191,97 +4249,125 @@
       return d && d.found && Array.isArray(d.path) && d.path.length > 1 ? d : null;
     }
 
-    async function fbRefineTracks(shown, seq) {
+    // Karte mit Live-Spur und letztem Flug, gemeinsam für Flying Bulls und
+    // Klassiker (auf Nutzerwunsch, 22.12.2026: gleiche Darstellung). ctx:
+    // map/layers (Leaflet), legendSel, seqKey (routeSeq), selected/keyOf
+    // (Auswahl), color/swatch (Maschinen in der Luft), liveText(n), noneText,
+    // onReset, home/homeZoom. Einträge: reg, type (Symbol), label (Name),
+    // airborne, lat/lon, altitudeM, track, takeoffAt, landedAt, lastSeenAt,
+    // path, origin, destination, hex; startLabel/endLabel für die Marken.
+    const trackStartTip = (a) => `${a.startLabel || "Start"}${a.origin ? `: ${escapeHtml(a.origin)}` : ""}`;
+    const trackEndTip = (a) => `${a.endLabel || "Landung"}${a.destination ? `: ${escapeHtml(a.destination)}` : ""}`;
+
+    async function trackMapRefine(ctx, shown, seq) {
       if (!shown.length) return;
       const results = await Promise.all(shown.map((x) => fbFetchTrack(x.a).then((d) => ({ ...x, d }), () => ({ ...x, d: null }))));
-      if (seq !== routeSeq.fb) return; // inzwischen neu gezeichnet
+      if (seq !== routeSeq[ctx.seqKey]) return; // inzwischen neu gezeichnet
       const bounds = [];
-      for (const { a, layers, d } of results) {
+      for (const { a, layers, marker, d } of results) {
         if (!d) continue;
-        layers.forEach((l) => fbMapLayers.removeLayer(l));
+        layers.forEach((l) => ctx.layers.removeLayer(l));
         const pts = d.path.map((p) => ({ pos: [p.lat, p.lon], alt: p.onGround ? 0 : p.altM }));
         const lastT = (d.path[d.path.length - 1].t || 0) * 1000;
         if (a.airborne && Number.isFinite(a.lat) && Number.isFinite(a.lon) && (a.lastSeenAt || 0) > lastT) pts.push({ pos: [a.lat, a.lon], alt: a.altitudeM });
-        drawAltitudeSegments(pts, fbMapLayers);
+        // Spur frischer als die gespeicherte Position: Symbol ans Spurende
+        else if (a.airborne && marker) marker.setLatLng(pts[pts.length - 1].pos);
+        drawAltitudeSegments(pts, ctx.layers);
         if (!a.airborne) {
-          L.circleMarker(pts[0].pos, { radius: 5, color: "#2f8a55", fillColor: "#2f8a55", fillOpacity: 1 }).bindTooltip(`Start${a.origin ? `: ${escapeHtml(a.origin)}` : ""}`).addTo(fbMapLayers);
-          L.circleMarker(pts[pts.length - 1].pos, { radius: 5, color: "#d6452f", fillColor: "#d6452f", fillOpacity: 1 }).bindTooltip(`Landung${a.destination ? `: ${escapeHtml(a.destination)}` : ""}`).addTo(fbMapLayers);
+          L.circleMarker(pts[0].pos, { radius: 5, color: "#2f8a55", fillColor: "#2f8a55", fillOpacity: 1 }).bindTooltip(trackStartTip(a)).addTo(ctx.layers);
+          L.circleMarker(pts[pts.length - 1].pos, { radius: 5, color: "#d6452f", fillColor: "#d6452f", fillOpacity: 1 }).bindTooltip(trackEndTip(a)).addTo(ctx.layers);
         }
         bounds.push(...pts.map((p) => p.pos));
       }
       if (!bounds.length) return;
-      document.querySelectorAll("#fbMapLegend .fb-notrack").forEach((el) => el.remove());
-      setTrackLegend(true, "#fbMapLegend");
-      if (bounds.length > 1) fbMap.fitBounds(bounds, { padding: [40, 40], maxZoom: 11 });
+      document.querySelectorAll(`${ctx.legendSel} .fb-notrack`).forEach((el) => el.remove());
+      setTrackLegend(true, ctx.legendSel);
+      if (bounds.length > 1) ctx.map.fitBounds(bounds, { padding: [40, 40], maxZoom: 11 });
     }
 
-    function renderFbMap(aircraft, lastFlight) {
-      initFbMap();
-      fbMapLayers.clearLayers();
-      const seq = ++routeSeq.fb;
-      const legend = document.getElementById("fbMapLegend");
-      const airborne = aircraft.filter((a) => a.airborne && Number.isFinite(a.lat) && Number.isFinite(a.lon));
+    function trackMapRender(ctx, items, lastFlight) {
+      ctx.layers.clearLayers();
+      const seq = ++routeSeq[ctx.seqKey];
+      const legend = document.querySelector(ctx.legendSel);
+      const airborne = items.filter((a) => a.airborne && Number.isFinite(a.lat) && Number.isFinite(a.lon));
       const bounds = [];
       const shown = []; // grobe Strecken, die durch die feine Spur ersetzt werden
-      const sel = fbSelected ? aircraft.find((a) => a.reg === fbSelected) : null;
+      const sel = ctx.selected ? items.find((a) => ctx.keyOf(a) === ctx.selected) : null;
       const reset = ` <button type="button" class="fb-map-reset" data-fb-reset>alle zeigen</button>`;
+      const nameOf = (a) => `${a.label || a.type} ${a.reg}`;
       const pathOf = (a) => (a.path || []).filter((p) => Number.isFinite(p.lat) && Number.isFinite(p.lon)).map((p) => [p.lat, p.lon]);
-      const plane = (a) => L.marker([a.lat, a.lon], { icon: planeDivIcon(a, "#d6452f", false, true) })
-        .bindTooltip(`${a.type} · ${a.reg}`, { direction: "top", offset: [0, -12] }).addTo(fbMapLayers);
-      // gelandeter Flug: grobe Strecke schwarz mit Start (grün) und Landung (rot)
+      const plane = (a) => L.marker([a.lat, a.lon], { icon: planeDivIcon(a, ctx.color, false, true) })
+        .bindTooltip(escapeHtml(`${a.label || a.type} · ${a.reg}`), { direction: "top", offset: [0, -12] }).addTo(ctx.layers);
+      // gelandeter Flug: grobe Strecke schwarz mit Start (grün) und Ende (rot)
       const landed = (a, pts) => {
         const layers = [
-          L.polyline(pts, { color: "#000000", weight: 2.5, opacity: 0.8 }).addTo(fbMapLayers),
-          L.circleMarker(pts[0], { radius: 5, color: "#2f8a55", fillColor: "#2f8a55", fillOpacity: 1 }).bindTooltip(`Start${a.origin ? `: ${escapeHtml(a.origin)}` : ""}`).addTo(fbMapLayers),
-          L.circleMarker(pts[pts.length - 1], { radius: 5, color: "#d6452f", fillColor: "#d6452f", fillOpacity: 1 }).bindTooltip(`Landung${a.destination ? `: ${escapeHtml(a.destination)}` : ""}`).addTo(fbMapLayers),
+          L.polyline(pts, { color: "#000000", weight: 2.5, opacity: 0.8 }).addTo(ctx.layers),
+          L.circleMarker(pts[0], { radius: 5, color: "#2f8a55", fillColor: "#2f8a55", fillOpacity: 1 }).bindTooltip(trackStartTip(a)).addTo(ctx.layers),
+          L.circleMarker(pts[pts.length - 1], { radius: 5, color: "#d6452f", fillColor: "#d6452f", fillOpacity: 1 }).bindTooltip(trackEndTip(a)).addTo(ctx.layers),
         ];
         shown.push({ a, layers });
         bounds.push(...pts);
       };
-      // in der Luft: grobe Strecke rot, Symbol an der aktuellen Position
+      // in der Luft: grobe Strecke in der Live-Farbe, Symbol an der aktuellen Position
       const live = (a) => {
         const pts = pathOf(a);
-        const layers = pts.length > 1 ? [L.polyline(pts, { color: "#d6452f", weight: 2.5, opacity: 0.6 }).addTo(fbMapLayers)] : [];
-        plane(a);
-        shown.push({ a, layers });
+        const layers = pts.length > 1 ? [L.polyline(pts, { color: ctx.color, weight: 2.5, opacity: 0.6 }).addTo(ctx.layers)] : [];
+        const marker = plane(a);
+        shown.push({ a, layers, marker });
         bounds.push(...pts, [a.lat, a.lon]);
+      };
+      // ohne gespeicherte Strecke: letzte Position, feine Spur wird gesucht
+      const noPath = (a, prefix, when) => {
+        const pts = pathOf(a);
+        const last = pts[pts.length - 1] || (Number.isFinite(a.lat) && Number.isFinite(a.lon) ? [a.lat, a.lon] : null);
+        const layers = last ? [L.circleMarker(last, { radius: 5, color: "#000", fillColor: "#000", fillOpacity: 1 }).bindTooltip("letzte Position").addTo(ctx.layers)] : [];
+        if (last) bounds.push(last);
+        shown.push({ a, layers });
+        return `<i class="fb-legend-txt">${prefix}: <b style="color:var(--ink)">${escapeHtml(nameOf(a))}</b>, ${when}<i class="fb-notrack"> · keine Strecke gespeichert</i></i>`;
       };
 
       if (sel) {
         const pts = pathOf(sel);
-        const name = `<b style="color:var(--ink)">${escapeHtml(`${sel.type} ${sel.reg}`)}</b>`;
+        const name = `<b style="color:var(--ink)">${escapeHtml(nameOf(sel))}</b>`;
         // andere Maschinen in der Luft bleiben als Punkt sichtbar
-        airborne.filter((a) => a.reg !== sel.reg).forEach(plane);
+        airborne.filter((a) => ctx.keyOf(a) !== ctx.selected).forEach(plane);
         if (sel.airborne && Number.isFinite(sel.lat) && Number.isFinite(sel.lon)) {
           live(sel);
-          legend.innerHTML = `<span><span class="legend-swatch" style="background:var(--brick)"></span><i class="fb-legend-txt">Live: ${name}, gestartet ${fbTime(sel.takeoffAt)}</i>${reset}</span>`;
+          legend.innerHTML = `<span><span class="legend-swatch" style="background:${ctx.swatch}"></span><i class="fb-legend-txt">Live: ${name}, gestartet ${fbTime(sel.takeoffAt)}</i>${reset}</span>`;
         } else if (pts.length > 1) {
           landed(sel, pts);
           legend.innerHTML = `<span><i class="fb-legend-txt">Letzter Flug: ${name}, ${fbDate(sel.takeoffAt)} ${fbTime(sel.takeoffAt)}–${sel.landedAt ? fbTime(sel.landedAt) : "?"}</i>${reset}</span>`;
         } else {
-          const last = pts[0] || (Number.isFinite(sel.lat) && Number.isFinite(sel.lon) ? [sel.lat, sel.lon] : null);
-          const layers = last ? [L.circleMarker(last, { radius: 5, color: "#000", fillColor: "#000", fillOpacity: 1 }).bindTooltip("letzte Position").addTo(fbMapLayers)] : [];
-          if (last) bounds.push(last);
-          shown.push({ a: sel, layers });
-          legend.innerHTML = `<span><i class="fb-legend-txt">Letzter Flug: ${name}, ${sel.takeoffAt ? `${fbDate(sel.takeoffAt)} ${fbTime(sel.takeoffAt)}` : "Zeit unbekannt"}<i class="fb-notrack"> · keine Strecke gespeichert</i></i>${reset}</span>`;
+          legend.innerHTML = `<span>${noPath(sel, "Letzter Flug", sel.takeoffAt ? `${fbDate(sel.takeoffAt)} ${fbTime(sel.takeoffAt)}` : "Zeit unbekannt")}${reset}</span>`;
         }
       } else if (airborne.length) {
         airborne.forEach(live);
-        legend.innerHTML = `<span><span class="legend-swatch" style="background:var(--brick)"></span>Live · ${airborne.length} in der Luft</span>`;
-      } else if (lastFlight && Array.isArray(lastFlight.path) && lastFlight.path.length > 1) {
+        legend.innerHTML = `<span><span class="legend-swatch" style="background:${ctx.swatch}"></span>${ctx.liveText(airborne.length)}</span>`;
+      } else if (lastFlight && pathOf(lastFlight).length > 1) {
         landed(lastFlight, pathOf(lastFlight));
-        legend.innerHTML = `<span>Keine live · letzte Strecke: <b style="color:var(--ink)">${escapeHtml(`${lastFlight.type} ${lastFlight.reg}`)}</b>, ${fbDate(lastFlight.takeoffAt)} ${fbTime(lastFlight.takeoffAt)}–${fbTime(lastFlight.landedAt)}</span>`;
+        legend.innerHTML = `<span>Keine live · letzte Strecke: <b style="color:var(--ink)">${escapeHtml(nameOf(lastFlight))}</b>, ${fbDate(lastFlight.takeoffAt)} ${fbTime(lastFlight.takeoffAt)}–${fbTime(lastFlight.landedAt)}</span>`;
+      } else if (lastFlight && lastFlight.hex && ctx.lastWithoutPath) {
+        legend.innerHTML = `<span>${noPath(lastFlight, "Keine live · letzter Flug", `${fbDate(lastFlight.takeoffAt)} ${fbTime(lastFlight.takeoffAt)}`)}</span>`;
       } else {
-        legend.textContent = "Keine Flying Bulls in der Luft";
+        legend.textContent = ctx.noneText;
       }
 
       const resetBtn = legend.querySelector("[data-fb-reset]");
-      if (resetBtn) resetBtn.addEventListener("click", () => fbSelect(null));
-      if (bounds.length > 1) fbMap.fitBounds(bounds, { padding: [40, 40], maxZoom: 11 });
-      else if (bounds.length === 1) fbMap.setView(bounds[0], 10);
-      else fbMap.setView([47.7933, 13.0043], 7);
-      requestAnimationFrame(() => fbMap.invalidateSize());
-      fbRefineTracks(shown, seq);
+      if (resetBtn) resetBtn.addEventListener("click", ctx.onReset);
+      if (bounds.length > 1) ctx.map.fitBounds(bounds, { padding: [40, 40], maxZoom: 11 });
+      else if (bounds.length === 1) ctx.map.setView(bounds[0], 10);
+      else ctx.map.setView(ctx.home || [47.7933, 13.0043], ctx.homeZoom || 7);
+      requestAnimationFrame(() => ctx.map.invalidateSize());
+      trackMapRefine(ctx, shown, seq);
+    }
+
+    function renderFbMap(aircraft, lastFlight) {
+      initFbMap();
+      trackMapRender({
+        map: fbMap, layers: fbMapLayers, legendSel: "#fbMapLegend", seqKey: "fb", selected: fbSelected, keyOf: (a) => a.reg,
+        color: "#d6452f", swatch: "var(--brick)", liveText: (n) => `Live · ${n} in der Luft`, noneText: "Keine Flying Bulls in der Luft",
+        onReset: () => fbSelect(null),
+      }, aircraft, lastFlight);
     }
 
     function renderFbStatus(aircraft) {
@@ -4363,31 +4449,166 @@
       if (archive.status === "fulfilled") renderFbArchive(flights);
       else document.getElementById("fbArchive").innerHTML = `<div class="empty-note">Archiv gerade nicht verfügbar.</div>`;
       if (stampEl) stampEl.textContent = `Stand: ${fbTime(Date.now())} Uhr`;
-      loadClassics();
     }
 
-    // Klassiker-Radar: alte Flugzeuge, die im Umkreis um Grassau (zoneKm)
-    // gestartet oder eingeflogen sind, dazu die Beobachtungsliste und die
-    // bekannten Maschinen aus der Datenbank. Daten: /classics (adsb.lol, ODbL).
-    async function loadClassics() {
-      const el = document.getElementById("classicsPanel");
-      let data;
-      try {
-        data = await fetchJson(`${RUDI_WORKER}/classics`);
-      } catch (e) {
-        el.innerHTML = `<p class="panel-label">Klassiker-Radar</p><div class="empty-note">Gerade nicht verfügbar.</div>`;
+    // ---------------------------------------------------------------
+    // Klassiker (eigene Seite, auf Nutzerwunsch 22.12.2026): gleiche
+    // Darstellung wie die Flying Bulls -- Karte mit feiner Spur, Leiste mit
+    // dem letzten Flug je Maschine, Statistik, Archiv. Daten: Klassiker-Radar
+    // des Workers (/classics, /classics/archive; adsb.lol, ODbL), Umkreis
+    // zoneKm um Grassau.
+    // ---------------------------------------------------------------
+    let clMap = null, clMapLayers = null, clZoneCircle = null;
+    let clSelected = null;
+    let clData = { entries: [], flights: [], total: 0, zoneKm: 275 };
+    const CL_HOME = [47.7756, 12.4552];
+    const clKeyOf = (e) => e.key || e.reg || e.hex;
+    const clVisitId = (e) => `${clKeyOf(e)}:${e.since || e.startedAt || e.firstSeen || 0}`;
+    const clStartLabel = (kind) => (kind === "entry" ? "Einflug" : kind === "seen" ? "Erfasst" : "Start");
+    const clEndLabel = (reason) => (reason === "left" ? "Umkreis verlassen" : "Ende");
+    const clCatLabel = { watch: "Beobachtet", warbird: "Warbird", oldtimer: "Oldtimer" };
+
+    function initClMap() {
+      if (clMap) return;
+      clMap = L.map("clMap", { attributionControl: true, zoomControl: true }).setView(CL_HOME, 6);
+      L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}", { maxZoom: 16, attribution: "Tiles &copy; Esri" }).addTo(clMap);
+      L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}", { maxZoom: 16 }).addTo(clMap);
+      // Umkreis des Klassiker-Radars zur Orientierung
+      clZoneCircle = L.circle(CL_HOME, { radius: clData.zoneKm * 1000, color: "#000", weight: 1, opacity: 0.35, dashArray: "4 4", fill: false, interactive: false }).addTo(clMap);
+      clMapLayers = L.layerGroup().addTo(clMap);
+    }
+
+    // Eintrag des Klassiker-Radars (je Maschine der letzte bzw. laufende
+    // Besuch) in der Form der Flying-Bulls-Karte; Spur notfalls aus dem Archiv
+    function clItem(e) {
+      const rec = clData.flights.find((r) => r.id === clVisitId(e));
+      return {
+        key: clKeyOf(e), reg: e.reg || e.hex || "?", type: e.type || "", label: e.name || e.type || "Klassiker", hex: e.hex || null, cat: e.cat,
+        airborne: Boolean(e.active && e.pos), lat: e.pos?.lat, lon: e.pos?.lon, altitudeM: e.pos?.altM ?? null, track: e.pos?.track ?? null,
+        speedKmh: e.pos?.gsKmh ?? null, distKm: e.pos?.distKm ?? null, dir: e.pos?.dir || "",
+        takeoffAt: e.startedAt || e.since || null, landedAt: e.active ? null : e.end?.at || null, lastSeenAt: e.lastSeen || null,
+        origin: e.origin || null, destination: e.active ? null : e.end?.text || null, endReason: e.active ? null : e.end?.reason || null,
+        startLabel: clStartLabel(e.kind), endLabel: clEndLabel(e.end?.reason),
+        path: (e.path && e.path.length ? e.path : rec?.path) || [], photoUrl: e.photoUrl || rec?.photoUrl || null,
+        minKm: e.minKm ?? null, visits: e.visits || 0,
+      };
+    }
+    // Archiv-Eintrag (abgeschlossener Flug) in derselben Form
+    function clFlightItem(r) {
+      return {
+        key: r.key, reg: r.reg || r.hex || "?", type: r.type || "", label: r.name || r.type || "Klassiker", hex: r.hex || null, airborne: false,
+        takeoffAt: r.startedAt || r.since || null, landedAt: r.endAt || null, lastSeenAt: r.endAt || null,
+        origin: r.origin || null, destination: r.endText || null, endReason: r.endReason || null,
+        startLabel: clStartLabel(r.kind), endLabel: clEndLabel(r.endReason), path: r.path || [], photoUrl: r.photoUrl || null, minKm: r.minKm ?? null,
+      };
+    }
+    const clActiveIds = () => new Set(clData.entries.filter((e) => e.active).map(clVisitId));
+    // abgeschlossene Flüge: ohne den Besuch, der gerade wieder läuft
+    const clDoneFlights = () => { const act = clActiveIds(); return clData.flights.filter((r) => !act.has(r.id)); };
+
+    function renderClMap() {
+      initClMap();
+      clZoneCircle.setRadius(clData.zoneKm * 1000);
+      const last = clDoneFlights()[0];
+      trackMapRender({
+        map: clMap, layers: clMapLayers, legendSel: "#clMapLegend", seqKey: "cl", selected: clSelected, keyOf: (a) => a.key,
+        color: VINTAGE_COLOR, swatch: "var(--vintage)", liveText: (n) => `Live · ${n} ${n === 1 ? "Klassiker" : "Klassiker"} in der Luft`,
+        noneText: "Gerade kein Klassiker in der Luft", onReset: () => clSelect(null), home: CL_HOME, homeZoom: 6, lastWithoutPath: true,
+      }, clData.entries.map(clItem), last ? clFlightItem(last) : null);
+    }
+
+    function clSelect(key, { scroll = false } = {}) {
+      clSelected = key && key !== clSelected ? key : null;
+      document.querySelectorAll("#clStatusList .fb-chip").forEach((c) => {
+        const on = c.dataset.key === clSelected;
+        c.classList.toggle("selected", on);
+        c.setAttribute("aria-pressed", String(on));
+      });
+      document.querySelectorAll("#classicsPanel tr[data-cl]").forEach((r) => r.classList.toggle("selected", r.dataset.cl === clSelected));
+      renderClMap();
+      // Telefon/iPad hochkant oder Klick in der Tabelle weiter unten: zur Karte
+      if (clSelected && (scroll || window.matchMedia("(max-width: 1100px)").matches)) {
+        document.getElementById("clMap").scrollIntoView({ behavior: "smooth", block: "center" });
+      }
+    }
+
+    function renderClStatus(items) {
+      const list = document.getElementById("clStatusList");
+      if (!items.length) { list.innerHTML = `<div class="empty-note">Noch keine alte Maschine im Umkreis erfasst. Der Worker sucht tagsüber alle 2 Minuten.</div>`; return; }
+      const shown = items.slice(0, 12);
+      list.innerHTML = shown.map((a) => {
+        const when = a.airborne
+          ? [a.distKm != null ? `${a.distKm} km ${escapeHtml(a.dir)}` : null, a.altitudeM != null ? `${a.altitudeM.toLocaleString("de-DE")} m` : null, a.speedKmh != null ? `${a.speedKmh} km/h` : null].filter(Boolean).join(" · ")
+          : `${fbDate(a.takeoffAt)} ${fbTime(a.takeoffAt)}–${a.landedAt ? fbTime(a.landedAt) : "?"} · ${fbRelative(a.landedAt || a.takeoffAt)}`;
+        const on = a.key === clSelected;
+        const pill = a.airborne ? "● In der Luft" : a.endReason === "left" ? "Umkreis verlassen" : "Gelandet";
+        return `<div class="flight-chip fb-chip cl ${a.airborne ? "airborne" : ""}${on ? " selected" : ""}" role="button" tabindex="0" aria-pressed="${on}" data-key="${escapeHtml(a.key)}" title="Letzten Flug auf der Karte zeigen">
+          ${fbPhoto(a.photoUrl, a.label)}
+          <div class="flight-chip-body">
+            <div class="flight-chip-id">${escapeHtml(a.label)} <span style="color:var(--ink-soft); font-weight:400;">${escapeHtml(a.reg)}</span></div>
+            <div class="fb-pill cl ${a.airborne ? "airborne" : ""}">${pill}</div>
+            <div class="fb-chip-route">${fbRoute(a)}</div>
+            <div class="flight-chip-meta">${when}</div>
+          </div>
+        </div>`;
+      }).join("") + (items.length > shown.length ? `<p class="pg-note" style="margin:8px 2px 0;">${items.length - shown.length} weitere in der Liste unten.</p>` : "");
+      list.querySelectorAll(".fb-chip").forEach((chip) => {
+        chip.addEventListener("click", () => clSelect(chip.dataset.key));
+        chip.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); clSelect(chip.dataset.key); } });
+      });
+    }
+
+    function renderClStats(flights, total) {
+      const el = document.getElementById("clStats");
+      if (!flights.length) {
+        el.innerHTML = `<div class="panel stat-card"><p class="panel-label">Statistik</p><div class="empty-note">Sammelt sich mit jedem abgeschlossenen Flug.</div></div>`;
         return;
       }
+      const mins = (f) => Math.max(0, Math.round(((f.endAt || 0) - (f.startedAt || f.since || f.endAt || 0)) / 60000));
+      const sum = flights.reduce((t, f) => t + mins(f), 0);
+      const d30 = flights.filter((f) => (f.endAt || 0) >= Date.now() - 30 * 86400000);
+      const byName = new Map();
+      flights.forEach((f) => { const k = f.name || f.type || "?"; const x = byName.get(k) || { n: 0, regs: new Set() }; x.n += 1; if (f.reg) x.regs.add(f.reg); byName.set(k, x); });
+      const top = [...byName.entries()].sort((a, b) => b[1].n - a[1].n)[0];
+      const card = (label, value, meta) => `<div class="panel stat-card"><p class="panel-label">${label}</p><div class="stat-value">${value}</div><p class="stat-meta">${meta}</p></div>`;
+      el.innerHTML = [
+        card("Flüge gesamt", total.toLocaleString("de-DE"), "im Archiv"),
+        card("Flugzeit gesamt", `${Math.floor(sum / 60)}<span class="stat-unit">h</span> ${sum % 60}<span class="stat-unit">min</span>`, flights.length < total ? `letzte ${flights.length} Flüge` : "alle Flüge"),
+        card("Letzte 30 Tage", `${d30.length}<span class="stat-unit"> Flüge</span>`, formatDuration(d30.reduce((t, f) => t + mins(f), 0))),
+        card("Am häufigsten", top ? escapeHtml(top[0]) : "–", top ? `${top[1].n} ${top[1].n === 1 ? "Flug" : "Flüge"} · ${[...top[1].regs].slice(0, 3).map(escapeHtml).join(", ")}` : ""),
+      ].join("");
+    }
+
+    function renderClArchive(flights) {
+      const el = document.getElementById("clArchive");
+      if (!flights.length) { el.innerHTML = `<div class="empty-note">Noch keine abgeschlossenen Klassiker-Flüge im Archiv.</div>`; return; }
+      el.innerHTML = `<table class="flight-table"><thead><tr><th>Datum</th><th>Flugzeug</th><th>Verlauf</th><th style="text-align:right">Zeit</th><th style="text-align:right">Dauer</th><th style="text-align:right;white-space:nowrap">am nächsten</th></tr></thead><tbody>
+        ${flights.slice(0, 50).map((f) => `<tr>
+          <td class="mono">${fbDate(f.startedAt || f.since)}</td>
+          <td><div class="fb-aircraft-cell">${fbPhoto(f.photoUrl, f.name || f.type || "", "small")}<span>${escapeHtml(f.name || f.type || "?")} <span class="mono" style="color:var(--ink-soft); font-size:11px;">${escapeHtml(f.reg || f.hex || "")}</span></span></div></td>
+          <td>${fbRoute({ origin: f.origin, destination: f.endText })}</td>
+          <td class="mono" style="text-align:right">${fbTime(f.startedAt || f.since)}–${fbTime(f.endAt)}</td>
+          <td class="mono" style="text-align:right">${formatDuration(Math.max(0, Math.round(((f.endAt || 0) - (f.startedAt || f.since || 0)) / 60000)))}</td>
+          <td class="mono" style="text-align:right">${f.minKm != null ? `${f.minKm} km` : "–"}</td>
+        </tr>`).join("")}
+      </tbody></table>`;
+    }
+
+    // Alle erfassten Maschinen, Beobachtungsliste, bekannte Maschinen aus der
+    // Datenbank und die Regeln des Klassiker-Radars
+    function renderClassics(data) {
+      const el = document.getElementById("classicsPanel");
+      if (!data) { el.innerHTML = `<p class="panel-label">Klassiker-Radar</p><div class="empty-note">Gerade nicht verfügbar.</div>`; return; }
       const zoneKm = data.zoneKm || 275;
-      const catLabel = { watch: "Beobachtet", warbird: "Warbird", oldtimer: "Oldtimer" };
       const when = (ms) => (ms ? new Date(ms).toLocaleString("de-DE", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" }) : "–");
       const rows = (data.entries || []).map((e) => {
         const live = e.active && e.pos ? ` <span class="tour-tag good">in der Luft · ${e.pos.distKm} km ${escapeHtml(e.pos.dir || "")}</span>` : "";
         const story = [e.origin, e.end?.text || e.destination].filter(Boolean).join(" → ");
-        return `<tr>
+        const key = clKeyOf(e);
+        return `<tr data-cl="${escapeHtml(key)}" tabindex="0" title="Letzten Flug auf der Karte zeigen"${key === clSelected ? ' class="selected"' : ""}>
           <td><b>${escapeHtml(e.reg || e.hex || "?")}</b>${live}</td>
           <td>${escapeHtml(e.name || e.type || "")}</td>
-          <td><span class="tour-tag">${catLabel[e.cat] || ""}</span></td>
+          <td><span class="tour-tag">${clCatLabel[e.cat] || ""}</span></td>
           <td style="white-space:nowrap">${when(e.lastSeen)}</td>
           <td class="num-cell" data-label="Flüge">${e.visits ?? e.sightings ?? 1}</td>
           <td class="num-cell" data-label="am nächsten" style="white-space:nowrap">${Number.isFinite(e.closestKm ?? e.pos?.distKm) ? `${e.closestKm ?? e.pos.distKm} km` : "–"}</td>
@@ -4400,13 +4621,43 @@
       (data.known || []).forEach((k) => { if (!byType.has(k.name)) byType.set(k.name, { cat: k.cat, regs: [] }); byType.get(k.name).regs.push(k.reg); });
       const groups = [...byType.entries()].sort((a, b) => (a[1].cat === b[1].cat ? b[1].regs.length - a[1].regs.length : a[1].cat === "warbird" ? -1 : 1));
       const knownHtml = groups.length ? `<details style="margin-top:10px;"><summary class="pg-note" style="cursor:pointer">Bekannt, noch nicht im Umkreis gesehen: ${(data.known || []).length} von ${data.knownTotal || 0} Maschinen aus der Datenbank (${groups.length} Typen)</summary>
-          <div class="classics-known">${groups.map(([name, g]) => `<div><b>${escapeHtml(name)}</b> <span class="tour-tag">${catLabel[g.cat] || ""}</span> <small>${g.regs.length}</small><p>${g.regs.map(escapeHtml).join(" · ")}</p></div>`).join("")}</div></details>` : "";
-      el.innerHTML = `<p class="panel-label">Klassiker im ${zoneKm}-km-Umkreis · ${(data.entries || []).length} erfasst</p>
+          <div class="classics-known">${groups.map(([name, g]) => `<div><b>${escapeHtml(name)}</b> <span class="tour-tag">${clCatLabel[g.cat] || ""}</span> <small>${g.regs.length}</small><p>${g.regs.map(escapeHtml).join(" · ")}</p></div>`).join("")}</div></details>` : "";
+      el.innerHTML = `<p class="panel-label">Alle erfassten Maschinen · ${(data.entries || []).length} im ${zoneKm}-km-Umkreis</p>
         ${rows ? `<table class="flight-table classics-table"><thead><tr><th>Kennung</th><th>Typ</th><th>Art</th><th>zuletzt</th><th style="text-align:right">Flüge</th><th style="text-align:right;white-space:nowrap">am nächsten</th><th>Verlauf</th></tr></thead><tbody>${rows}</tbody></table>`
           : `<div class="empty-note">Noch keine alte Maschine im Umkreis erfasst. Der Worker sucht tagsüber alle 2 Minuten.</div>`}
         ${unseen.length ? `<p class="pg-note" style="margin-top:10px;">Beobachtet, aber noch nicht im Umkreis gesehen: ${unseen.map((w) => `<span title="${escapeHtml(w.note || "")}">${escapeHtml(w.reg)} (${escapeHtml(w.name)})</span>`).join(" · ")}</p>` : ""}
         ${knownHtml}
         <p class="pg-note" style="margin-top:6px;">Telegram-Meldung, wenn ein Warbird, eine An-2 oder ein anderer Oldtimer im Umkreis von ${zoneKm} km um Grassau startet (egal wohin) oder von außen in den Umkreis einfliegt, jeweils mit Kurs und wann er Grassau am nächsten kommt. Starts und Flüge weiter weg bleiben still. „am nächsten“: kleinster gemessener Abstand zu Grassau. Abfrage tagsüber alle 2 Minuten; Typen und Kennungen aus der Flugzeugdatenbank von adsb.lol/tar1090 (Mictronics).</p>`;
+      el.querySelectorAll("tr[data-cl]").forEach((row) => {
+        row.addEventListener("click", () => clSelect(row.dataset.cl, { scroll: true }));
+        row.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); clSelect(row.dataset.cl, { scroll: true }); } });
+      });
+    }
+
+    async function loadKlassiker() {
+      const stampEl = document.getElementById("klassikerStamp");
+      const [cls, arch] = await Promise.allSettled([
+        fetchJson(`${RUDI_WORKER}/classics`),
+        fetchJson(`${RUDI_WORKER}/classics/archive?limit=300`),
+      ]);
+      const data = cls.status === "fulfilled" ? cls.value : null;
+      const archive = arch.status === "fulfilled" ? arch.value : null;
+      clData = { entries: data ? data.entries || [] : [], flights: archive ? archive.flights || [] : [], total: archive ? archive.total || 0 : 0, zoneKm: data?.zoneKm || archive?.zoneKm || 275 };
+      document.getElementById("clZoneSub").textContent = `${clData.zoneKm} km`;
+      if (clSelected && !clData.entries.some((e) => clKeyOf(e) === clSelected)) clSelected = null;
+      const items = clData.entries.map(clItem)
+        .sort((a, b) => (a.airborne !== b.airborne ? (a.airborne ? -1 : 1) : (b.lastSeenAt || 0) - (a.lastSeenAt || 0)));
+      if (data) renderClStatus(items);
+      else document.getElementById("clStatusList").innerHTML = `<div class="empty-note">Daten gerade nicht verfügbar.</div>`;
+      renderClMap();
+      const done = clDoneFlights();
+      if (archive) { renderClStats(done, Math.max(0, clData.total - (clData.flights.length - done.length))); renderClArchive(done); }
+      else {
+        document.getElementById("clArchive").innerHTML = `<div class="empty-note">Archiv gerade nicht verfügbar.</div>`;
+        document.getElementById("clStats").innerHTML = `<div class="panel stat-card"><p class="panel-label">Statistik</p><div class="empty-note">Gerade nicht verfügbar.</div></div>`;
+      }
+      renderClassics(data);
+      if (stampEl) stampEl.textContent = `Stand: ${fbTime(Date.now())} Uhr`;
     }
 
     // ---------------------------------------------------------------
@@ -5582,6 +5833,7 @@
     }
 
     pageLoaders.flyingbulls = { loaded: false, fn: loadFlyingBulls };
+    pageLoaders.klassiker = { loaded: false, fn: loadKlassiker };
     pageLoaders.wetterlage = { loaded: false, fn: loadWetterlage };
     pageLoaders.webcam = { loaded: false, fn: loadWebcam };
     pageLoaders.webcamZeppelin = { loaded: false, fn: loadWebcamZeppelin };
