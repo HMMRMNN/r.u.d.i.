@@ -293,6 +293,9 @@ export default {
         // Live-/Letzter-Flug-Zustand für flyingbulls.html -- siehe dort.
         case "/flyingbulls/status":
           return await handleFlyingBullsStatus(request, env);
+        // Prüfansicht der OGN-Ergänzung (Blaník), nur lesend
+        case "/flyingbulls/ogn":
+          return await handleFlyingBullsOgn(request);
 
         case "/flyingbulls/archive":
           return await handleFlyingBullsArchive(request, env);
@@ -328,7 +331,7 @@ export default {
           return jsonResponse(
             {
               error: "Not found",
-              endpoints: ["/paraglidable", "/holfuy", "/paragliders", "/flights/aircraft", "/flights/route", "/flights/track", "/flights/airline-logo", "/flights/identify", "/flights/silhouette", "/avalanche", "/snow/stations", "/route", "/route/override", "/route/schedule", "/displays", "/displays/remove", "/location", "/channels", "/channels/remove", "/channels/reset", "/training", "/training/goal", "/pizza", "/heizoel", "/heizoel/preise", "/flightalert", "/flightalert/check", "/flyingbulls/status", "/flyingbulls/archive", "/flyingbulls/backfill", "/flyingbulls/archive/import", "/training/debug", "/refresh", "/health"],
+              endpoints: ["/paraglidable", "/holfuy", "/paragliders", "/flights/aircraft", "/flights/route", "/flights/track", "/flights/airline-logo", "/flights/identify", "/flights/silhouette", "/avalanche", "/snow/stations", "/route", "/route/override", "/route/schedule", "/displays", "/displays/remove", "/location", "/channels", "/channels/remove", "/channels/reset", "/training", "/training/goal", "/pizza", "/heizoel", "/heizoel/preise", "/flightalert", "/flightalert/check", "/flyingbulls/status", "/flyingbulls/ogn", "/flyingbulls/archive", "/flyingbulls/backfill", "/flyingbulls/archive/import", "/training/debug", "/refresh", "/health"],
             },
             404,
             request
@@ -2485,6 +2488,10 @@ const FLYING_BULLS_REGISTRATIONS = new Set([
   // DC-6 (heute OE-LDM), laut Register inzwischen bei Zipline.
   "N869RB", "OE-CRB", "N133EH", "N154EH", "N544AR", "N806CR", "N806PB", "N26AM",
   "OK-FBA", "OK-FBB", "OK-FBC", "OK-FBD",
+  // Red Bull Blanix Aerobatic Team: zwei LET L-13 Blaník (OE-0739 The Flying
+  // Bulls GmbH, OE-5733 Red Bull). Segelflugzeuge senden meist nur FLARM,
+  // deshalb zusätzlich das Open Glider Network (fetchFlyingBullsOgn).
+  "OE-0739", "OE-5733",
 ]);
 
 // Hexcodes der Flotte für die feine Flugspur (adsb.lol/OpenSky) auf der
@@ -2591,6 +2598,8 @@ const FLYING_BULLS_NAMES = {
   "OK-FBB": "XtremeAir XA42",
   "OK-FBC": "XtremeAir XA42",
   "OK-FBD": "XtremeAir XA42",
+  "OE-0739": "LET L-13 Blaník",
+  "OE-5733": "LET L-13 Blaník",
 };
 
 // Registrierung ohne Bindestrich -> Registrierung (Rufzeichen wie "OEEFB")
@@ -2778,6 +2787,76 @@ function describeFlightPoint(lat, lon, altM, onGround, maxKm = 3) {
   const alt = info.onGround ? "am Boden" : info.altM !== null ? `${info.altM.toLocaleString("de-DE")} m` : null;
   info.text = info.at ? place : `${km} km ${info.dir} von ${place}${alt ? `, ${alt}` : ""}`;
   return info;
+}
+
+// Segelflugzeuge der Flotte (Blaník) senden meist nur FLARM, kein ADS-B --
+// adsb.lol sieht sie nicht. Deshalb zusätzlich das Open Glider Network (wie
+// Gleitschirm Live), tagsüber, 150 km um Grassau, nur Kennungen der Flotte.
+// Ergebnis im Format der adsb.lol-Liste; "am Boden" unter 40 km/h.
+const FLYING_BULLS_OGN_KM = 150;
+const FLYING_BULLS_OGN_MIN_KMH = 40;
+async function fetchFlyingBullsOgn(diag = null) {
+  const cacheKey = new Request("https://rudi-cache.internal/ogn/flyingbulls/v1");
+  if (!diag) {
+    try {
+      const hit = await caches.default.match(cacheKey);
+      if (hit) return await hit.json();
+    } catch {}
+  }
+  const latDelta = FLYING_BULLS_OGN_KM / 111;
+  const lonDelta = FLYING_BULLS_OGN_KM / (111 * Math.cos((GRASSAU_CENTER.lat * Math.PI) / 180));
+  const url = `http://live.glidernet.org/lxml.php?a=0&b=${(GRASSAU_CENTER.lat + latDelta).toFixed(3)}&c=${(GRASSAU_CENTER.lat - latDelta).toFixed(3)}&d=${(GRASSAU_CENTER.lon + lonDelta).toFixed(3)}&e=${(GRASSAU_CENTER.lon - lonDelta).toFixed(3)}&z=2`;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 8000);
+  let xml;
+  try {
+    const response = await fetch(url, {
+      headers: { Accept: "text/xml", "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36" },
+      signal: controller.signal,
+    });
+    if (!response.ok) throw new Error(`OGN HTTP ${response.status}`);
+    xml = await response.text();
+  } finally {
+    clearTimeout(timer);
+  }
+  const berlinNow = new Date(new Date().toLocaleString("en-US", { timeZone: "Europe/Berlin" }));
+  const nowSec = berlinNow.getHours() * 3600 + berlinNow.getMinutes() * 60 + berlinNow.getSeconds();
+  const markers = xml.match(/<m a="[^"]*"\/>/g) || [];
+  const out = [];
+  for (const raw of markers) {
+    const parts = ((raw.match(/a="([^"]*)"/) || [])[1] || "").split(",");
+    if (parts.length < 11) continue;
+    // Feld 3 Registrierung bzw. Geräte-ID, Feld 2 Kürzel (siehe parseOgnMarkers)
+    const reg = [parts[3], parts[2]].map((x) => FLYING_BULLS_BY_COMPACT.get(String(x || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, ""))).find(Boolean);
+    if (!reg) continue;
+    const lat = Number(parts[0]), lon = Number(parts[1]), altM = Number(parts[4]), speedKmh = Number(parts[7]);
+    const tm = String(parts[5] || "").match(/^(\d{2}):(\d{2}):(\d{2})$/);
+    if (!Number.isFinite(lat) || !Number.isFinite(lon) || !tm) continue;
+    let age = nowSec - (Number(tm[1]) * 3600 + Number(tm[2]) * 60 + Number(tm[3]));
+    if (age < -3600) age += 86400;
+    if (age > MAX_AGE_SECONDS || age < -60) continue;
+    const flying = Number.isFinite(speedKmh) && speedKmh >= FLYING_BULLS_OGN_MIN_KMH;
+    out.push({ hex: "", r: reg, flight: reg.replace(/-/g, ""), t: "", lat, lon,
+      alt_baro: flying && Number.isFinite(altM) ? Math.round(altM / 0.3048) : "ground",
+      gs: Number.isFinite(speedKmh) ? Math.round(speedKmh / 1.852) : null, source: "ogn", seen_pos: Math.max(0, age) });
+  }
+  if (diag) Object.assign(diag, { url, markers: markers.length, matches: out });
+  try {
+    await caches.default.put(cacheKey, new Response(JSON.stringify(out), { headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=90" } }));
+  } catch {}
+  return out;
+}
+
+// Prüfansicht (nur lesend): wie viele OGN-Positionen im Umkreis, welche davon
+// zur Flotte gehören
+async function handleFlyingBullsOgn(request) {
+  const diag = {};
+  try {
+    await fetchFlyingBullsOgn(diag);
+    return jsonResponse({ ok: true, radiusKm: FLYING_BULLS_OGN_KM, markers: diag.markers, matches: diag.matches, source: "Open Glider Network (live.glidernet.org)" }, 200, request);
+  } catch (error) {
+    return jsonResponse({ ok: false, error: errorMessage(error) }, 200, request);
+  }
 }
 
 // Telegram-Meldung nur im Umkreis von 150 km um Grassau (auf Nutzerwunsch,
@@ -3318,9 +3397,19 @@ async function checkForInterestingFlight(env) {
     }
   }
 
-  // Nutzt dieselben, schon abgerufenen Flugzeugdaten -- kein separater
-  // Abruf/keine zusätzliche Last nötig.
-  await checkForFlyingBulls(env, aircraft);
+  // Nutzt dieselben, schon abgerufenen Flugzeugdaten, dazu tagsüber das
+  // Open Glider Network für die Segelflugzeuge der Flotte (Blaník)
+  let fbAircraft = aircraft;
+  const berlinHour = Number(new Date().toLocaleString("en-GB", { hour: "2-digit", hour12: false, timeZone: "Europe/Berlin" }));
+  if (berlinHour >= ADSB_LOL_REGION_HOURS[0] && berlinHour < ADSB_LOL_REGION_HOURS[1]) {
+    try {
+      const ogn = await fetchFlyingBullsOgn();
+      if (ogn.length) fbAircraft = [...aircraft, ...ogn];
+    } catch (error) {
+      logEvent("flyingbulls_ogn_failed", { error: errorMessage(error) });
+    }
+  }
+  await checkForFlyingBulls(env, fbAircraft);
 
   // Klassiker-Radar (alte Flugzeuge rund um Grassau), eigener try/catch:
   // ein Fehler hier darf den Flugzeug-Alarm nicht verhindern.
