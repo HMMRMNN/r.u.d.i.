@@ -473,6 +473,11 @@
   .fb-status-wrap { display: flex; flex-direction: column; }
   .fb-photo { width: 56px; height: 40px; object-fit: cover; border-radius: .4rem; background: var(--bg); flex-shrink: 0; }
   .fb-photo.small { width: 44px; height: 30px; }
+  /* Icon statt Foto: Flugzeugform des Typs; liegt unter dem Foto */
+  .fb-icon { display: flex; align-items: center; justify-content: center; padding: 4px; box-sizing: border-box; background: var(--bg); color: var(--ink); }
+  .fb-icon svg { width: 100%; height: 100%; }
+  .fb-photo-wrap { position: relative; flex-shrink: 0; display: inline-flex; }
+  .fb-photo-wrap > img.fb-photo { position: absolute; inset: 0; }
   .fb-chip { cursor: pointer; align-items: flex-start; }
   /* In der Luft: rote Umrandung statt Balken links (auf Nutzerwunsch 22.12.2026);
      ausgewählt und in der Luft: dickere rote Umrandung */
@@ -1737,8 +1742,8 @@
       [/^(A30|A31[0]|A33|A35|B76|B77|B78|MD11|DC10|IL86|A3ST|BLCF)/, "heavy2"],
       [/^(A400|C130|C30J|P3|L188|AN12|C160|DC4|DC6|DC7|L049|C121)/, "turboprop4"],
       [/^(EUFI|F16|F15|F18|FA18|F22|F35|F5|TOR|MIR|RFAL|GRIF|JAS|A10|HAWK|T38|L39|M346|ALPJ|M2000|SU2|SU3|MG29|AJET|TUCA|PC21)/, "fighter"],
-      [/^(EC|B105|BO10|BK1|H47|H53|H64|H60|H72|UH1|V22|H1[2-9]|H16|H17|AS3|AS5|AS6|A1[0-6]9|A13|AW|B06|B04|B05|B12|B42|B43|BK17|NH90|S76|S92|R22|R44|R66|UH|H60|MI8|EXPL|CABR|G2CA|HUCO|LYNX|PUMA|SUPU|TIGR|ALO|A109|A119|A139|A169|A189)/, "heli"],
-      [/^(GLID|ASK|ASW|ASH|ASG|DG|LS[0-9]|DISC|DUOD|NIMB|VENT|ARCP|JS1|JS3|SZD|G10|G102|G103|G109|STEM|TAUR|SF25)/, "glider"],
+      [/^(EC|B105|BO10|BK1|H47|H53|H64|H60|H72|UH1|V22|H1[2-9]|H16|H17|AS3|AS5|AS6|A1[0-6]9|A13|AW|B06|B04|B05|B12|B42|B43|BK17|NH90|S76|S92|R22|R44|R66|UH|H60|MI8|EXPL|CABR|G2CA|HUCO|LYNX|PUMA|SUPU|TIGR|ALO|A109|A119|A139|A169|A189|S55|S58|S61|S64|SYCA|B47|H269|H500)/, "heli"],
+      [/^(GLID|ASK|ASW|ASH|ASG|DG|LS[0-9]|DISC|DUOD|NIMB|VENT|ARCP|JS1|JS3|SZD|G10|G102|G103|G109|STEM|TAUR|SF25|L13|L23|BLAN)/, "glider"],
       [/^(B350|DH8|AT4|AT7|SF34|D328|B190|BE20|BE30|BE9|BE99|C212|DHC6|L410|P180|SW4|JS3|JS4|F50|AN26|CN35|C295|SB20|E120)/, "turboprop"],
       [/^(C25|C50|C51|C52|C55|C56|C65|C68|C70|C75|LJ|GLF|GL5|GL6|GL7|GLEX|FA[0-9]|F2TH|F900|CL3|CL6|E50P|E55P|E545|E550|PRM1|H25|PC24|HDJT|BE40|G150|G200|G280|ASTR|SBR|EA50|SF50)/, "bizjet"],
       [/^(B25|P38|DA42|DA62|PA34|PA31|PA44|BE55|BE58|BE76|C310|C340|C414|C421|P68|TECM|AC50|AC68|PA23|PA30)/, "lighttwin"],
@@ -4200,8 +4205,20 @@
       if (h < 48) return `vor ${h} Std`;
       return `vor ${Math.floor(h / 24)} Tagen`;
     }
-    function fbPhoto(url, alt, cls = "") {
-      return url ? `<img class="fb-photo ${cls}" src="${escapeHtml(url)}" alt="${escapeHtml(alt)}" loading="lazy" onerror="this.remove()">` : "";
+    // Flugzeugform als Icon (dieselben tar1090-Formen wie die Kartensymbole,
+    // für jeden Typ vorhanden, notfalls über die Flugzeugklasse)
+    function aircraftIconSvg(type) {
+      const { shape } = aircraftShape({ type });
+      if (!shape) return `<svg viewBox="0 0 24 24"><path fill="currentColor" d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z"/></svg>`;
+      const paths = shape.path.map((d) => `<path fill="currentColor" d="${d}"/>`).join("");
+      return `<svg viewBox="${shape.viewBox}"${shape.noAspect ? ' preserveAspectRatio="none"' : ""}><g${shape.transform ? ` transform="${shape.transform}"` : ""}>${paths}</g></svg>`;
+    }
+    // Foto der Maschine; ohne Foto (oder wenn es nicht lädt) ein Icon ihres
+    // Typs (auf Nutzerwunsch, 22.12.2026)
+    function fbPhoto(url, alt, cls = "", type = "") {
+      const icon = `<span class="fb-photo fb-icon ${cls}" aria-hidden="true">${aircraftIconSvg(type)}</span>`;
+      if (!url) return icon;
+      return `<span class="fb-photo-wrap ${cls}">${icon}<img class="fb-photo ${cls}" src="${escapeHtml(url)}" alt="${escapeHtml(alt)}" loading="lazy" onerror="this.remove()"></span>`;
     }
     function fbRoute(item) {
       return [item.origin, item.destination].filter(Boolean).map(escapeHtml).join(" → ") || "Route unbekannt";
@@ -4388,7 +4405,7 @@
           : `${fbDate(a.takeoffAt)} ${fbTime(a.takeoffAt)}–${a.landedAt ? fbTime(a.landedAt) : "?"} · ${fbRelative(a.landedAt || a.takeoffAt)}`;
         const on = a.reg === fbSelected;
         return `<div class="flight-chip fb-chip ${a.airborne ? "airborne" : ""}${on ? " selected" : ""}" role="button" tabindex="0" aria-pressed="${on}" data-reg="${escapeHtml(a.reg)}" title="Letzten Flug auf der Karte zeigen">
-          ${fbPhoto(a.photoUrl, a.type)}
+          ${fbPhoto(a.photoUrl, a.type, "", a.type)}
           <div class="flight-chip-body">
             <div class="flight-chip-id">${escapeHtml(a.type)} <span style="color:var(--ink-soft); font-weight:400;">${escapeHtml(a.reg)}</span></div>
             <div class="fb-pill ${a.airborne ? "airborne" : ""}">${a.airborne ? "● In der Luft" : "Gelandet"}</div>
@@ -4425,7 +4442,7 @@
       el.innerHTML = `<table class="flight-table"><thead><tr><th>Datum</th><th>Flugzeug</th><th>Route</th><th style="text-align:right">Zeit</th><th style="text-align:right">Dauer</th></tr></thead><tbody>
         ${flights.map((f) => `<tr>
           <td class="mono">${fbDate(f.takeoffAt)}</td>
-          <td><div class="fb-aircraft-cell">${fbPhoto(f.photoUrl, f.type, "small")}<span>${escapeHtml(f.type)} <span class="mono" style="color:var(--ink-soft); font-size:11px;">${escapeHtml(f.reg)}</span></span></div></td>
+          <td><div class="fb-aircraft-cell">${fbPhoto(f.photoUrl, f.type, "small", f.type)}<span>${escapeHtml(f.type)} <span class="mono" style="color:var(--ink-soft); font-size:11px;">${escapeHtml(f.reg)}</span></span></div></td>
           <td>${fbRoute(f)}</td>
           <td class="mono" style="text-align:right">${fbTime(f.takeoffAt)}–${fbTime(f.landedAt)}</td>
           <td class="mono" style="text-align:right">${formatDuration(Math.round((f.landedAt - f.takeoffAt) / 60000))}</td>
@@ -4557,7 +4574,7 @@
         const on = a.key === clSelected;
         const pill = a.airborne ? "● In der Luft" : a.endReason === "left" ? "Umkreis verlassen" : "Gelandet";
         return `<div class="flight-chip fb-chip cl ${a.airborne ? "airborne" : ""}${on ? " selected" : ""}" role="button" tabindex="0" aria-pressed="${on}" data-key="${escapeHtml(a.key)}" title="Letzten Flug auf der Karte zeigen">
-          ${fbPhoto(a.photoUrl, a.label)}
+          ${fbPhoto(a.photoUrl, a.label, "", a.type)}
           <div class="flight-chip-body">
             <div class="flight-chip-id">${escapeHtml(a.label)} <span style="color:var(--ink-soft); font-weight:400;">${escapeHtml(a.reg)}</span></div>
             <div class="fb-pill cl ${a.airborne ? "airborne" : ""}">${pill}</div>
@@ -4599,7 +4616,7 @@
       el.innerHTML = `<table class="flight-table"><thead><tr><th>Datum</th><th>Flugzeug</th><th>Verlauf</th><th style="text-align:right">Zeit</th><th style="text-align:right">Dauer</th><th style="text-align:right;white-space:nowrap">am nächsten</th></tr></thead><tbody>
         ${flights.slice(0, 50).map((f) => `<tr>
           <td class="mono">${fbDate(f.startedAt || f.since)}</td>
-          <td><div class="fb-aircraft-cell">${fbPhoto(f.photoUrl, f.name || f.type || "", "small")}<span>${escapeHtml(f.name || f.type || "?")} <span class="mono" style="color:var(--ink-soft); font-size:11px;">${escapeHtml(f.reg || f.hex || "")}</span></span></div></td>
+          <td><div class="fb-aircraft-cell">${fbPhoto(f.photoUrl, f.name || f.type || "", "small", f.type)}<span>${escapeHtml(f.name || f.type || "?")} <span class="mono" style="color:var(--ink-soft); font-size:11px;">${escapeHtml(f.reg || f.hex || "")}</span></span></div></td>
           <td>${fbRoute({ origin: f.origin, destination: f.endText })}</td>
           <td class="mono" style="text-align:right">${fbTime(f.startedAt || f.since)}–${fbTime(f.endAt)}</td>
           <td class="mono" style="text-align:right">${formatDuration(Math.max(0, Math.round(((f.endAt || 0) - (f.startedAt || f.since || 0)) / 60000)))}</td>
