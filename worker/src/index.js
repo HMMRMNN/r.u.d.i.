@@ -2495,6 +2495,9 @@ const FLYING_BULLS_REGISTRATIONS = new Set([
   // Bulls GmbH, OE-5733 Red Bull). Segelflugzeuge senden meist nur FLARM,
   // deshalb zusätzlich das Open Glider Network (fetchFlyingBullsOgn).
   "OE-0739", "OE-5733",
+  // Offizielles Foto des Blanix-Teams auf flyingbulls.at (2024): die beiden
+  // Blaník tragen OE-0758 und OE-0759 (die älteren Kennungen bleiben drin)
+  "OE-0758", "OE-0759",
 ]);
 
 // Hexcodes der Flotte für die feine Flugspur (adsb.lol/OpenSky) auf der
@@ -2603,6 +2606,8 @@ const FLYING_BULLS_NAMES = {
   "OK-FBD": "XtremeAir XA42",
   "OE-0739": "LET L-13 Blaník",
   "OE-5733": "LET L-13 Blaník",
+  "OE-0758": "LET L-13 Blaník",
+  "OE-0759": "LET L-13 Blaník",
 };
 
 // Registrierung ohne Bindestrich -> Registrierung (Rufzeichen wie "OEEFB")
@@ -2674,6 +2679,19 @@ const FLYING_BULLS_PHOTOS = {
   "D-HUDM": "https://www.flyingbulls.at/static_processed/8980a7f762b652e09cf85c3b9667c77d/00_header_bo_105_s_the_flying_bulls_photo_by_zajcmaster.jpg", // Bo 105S "Media"
   "OE-XFB": "https://www.flyingbulls.at/static_processed/42024b5c2899a5da47ee63f7c89d7687/00_header_eurocopter_ec135_the_flying_bulls.jpg", // Eurocopter EC135 T2
   "N69KL": "https://upload.wikimedia.org/wikipedia/commons/c/c2/Sukhoi_Su-29_%28cn_90-04%2C_N69KL%29_2018-07-08_Andre_Gerwing_Collection_ID_016578.jpg", // Sukhoi Su-29 -- keine Seite auf flyingbulls.at, Wikimedia-Fallback
+  // Ergänzt 22.12.2026 (auf Nutzerwunsch "Bilder für die Red-Bull-Jets"): nur
+  // offizielle Bilder von flyingbulls.at, kleine Fassung (static_processed,
+  // 640 px, ohne Hotlink-Schutz geprüft). Ohne Bild zeigt die Seite ein Icon
+  // des Typs; Wikimedia Commons hatte zu den Jets keine passenden Fotos.
+  "OE-FAA": "https://www.flyingbulls.at/static_processed/2e227181cb2cdefd22b82a094b036461/00_header_hondajet_ha-420_elite_the_flying_bulls_philip_platzer.jpg", // HondaJet HA-420 Elite (Story "Neues Mitglied", Foto © Philip Platzer, flyingbulls.at)
+  "OE-0758": "https://www.flyingbulls.at/static_processed/28d61604e65ea875d79443657eb832d5/00_header_blanix_photo_by_luidolt_werner.jpg", // Blanix-Team (Foto © Werner Luidolt, flyingbulls.at)
+  "OE-0759": "https://www.flyingbulls.at/static_processed/28d61604e65ea875d79443657eb832d5/00_header_blanix_photo_by_luidolt_werner.jpg", // Blanix-Team (Foto © Werner Luidolt, flyingbulls.at)
+  "OE-0739": "https://www.flyingbulls.at/static_processed/28d61604e65ea875d79443657eb832d5/00_header_blanix_photo_by_luidolt_werner.jpg", // Blaník, Foto des Blanix-Teams
+  "OE-5733": "https://www.flyingbulls.at/static_processed/28d61604e65ea875d79443657eb832d5/00_header_blanix_photo_by_luidolt_werner.jpg", // Blaník, Foto des Blanix-Teams
+  "OK-FBA": "https://www.flyingbulls.at/static_processed/0c6ce14c71f142a6ced788ea9b2100ff/00_header_czech_aerobatics_team.jpg", // Red Bull Aerobatic Team, XtremeAir XA42 (flyingbulls.at/friends)
+  "OK-FBB": "https://www.flyingbulls.at/static_processed/0c6ce14c71f142a6ced788ea9b2100ff/00_header_czech_aerobatics_team.jpg", // Red Bull Aerobatic Team
+  "OK-FBC": "https://www.flyingbulls.at/static_processed/0c6ce14c71f142a6ced788ea9b2100ff/00_header_czech_aerobatics_team.jpg", // Red Bull Aerobatic Team
+  "OK-FBD": "https://www.flyingbulls.at/static_processed/0c6ce14c71f142a6ced788ea9b2100ff/00_header_czech_aerobatics_team.jpg", // Red Bull Aerobatic Team
 };
 
 // Obergrenze für flyingbulls:archive (siehe checkForFlyingBulls) -- bei
