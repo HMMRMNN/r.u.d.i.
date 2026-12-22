@@ -293,6 +293,9 @@ export default {
         // Live-/Letzter-Flug-Zustand für flyingbulls.html -- siehe dort.
         case "/flyingbulls/status":
           return await handleFlyingBullsStatus(request, env);
+        // Prüfansicht der OGN-Ergänzung (Blaník), nur lesend
+        case "/flyingbulls/ogn":
+          return await handleFlyingBullsOgn(request);
 
         case "/flyingbulls/archive":
           return await handleFlyingBullsArchive(request, env);
@@ -328,7 +331,7 @@ export default {
           return jsonResponse(
             {
               error: "Not found",
-              endpoints: ["/paraglidable", "/holfuy", "/paragliders", "/flights/aircraft", "/flights/route", "/flights/track", "/flights/airline-logo", "/flights/identify", "/flights/silhouette", "/avalanche", "/snow/stations", "/route", "/route/override", "/route/schedule", "/displays", "/displays/remove", "/location", "/channels", "/channels/remove", "/channels/reset", "/training", "/training/goal", "/pizza", "/heizoel", "/heizoel/preise", "/flightalert", "/flightalert/check", "/flyingbulls/status", "/flyingbulls/archive", "/flyingbulls/backfill", "/flyingbulls/archive/import", "/training/debug", "/refresh", "/health"],
+              endpoints: ["/paraglidable", "/holfuy", "/paragliders", "/flights/aircraft", "/flights/route", "/flights/track", "/flights/airline-logo", "/flights/identify", "/flights/silhouette", "/avalanche", "/snow/stations", "/route", "/route/override", "/route/schedule", "/displays", "/displays/remove", "/location", "/channels", "/channels/remove", "/channels/reset", "/training", "/training/goal", "/pizza", "/heizoel", "/heizoel/preise", "/flightalert", "/flightalert/check", "/flyingbulls/status", "/flyingbulls/ogn", "/flyingbulls/archive", "/flyingbulls/backfill", "/flyingbulls/archive/import", "/training/debug", "/refresh", "/health"],
             },
             404,
             request
@@ -2393,7 +2396,6 @@ const HELICOPTER_TYPE_PATTERN = /^(EC1|EC2|EC3|EC4|H60|H64|H65|AS3|AS5|A109|A139
 function classifyInterestingAircraft(ac) {
   const type = String(ac.t || "").toUpperCase();
   const callsign = String(ac.flight || "").trim().toUpperCase();
-  const registration = String(ac.r || "").trim().toUpperCase();
   const prefix = callsign.slice(0, 3);
   const isHelicopter = HELICOPTER_TYPE_PATTERN.test(type);
 
@@ -2418,7 +2420,7 @@ function classifyInterestingAircraft(ac) {
   // zu pflegen -- eine einzige Quelle der Wahrheit für "besonders",
   // die sowohl der Flugzeug-Alarm als auch der Stern in A.L.V.I.N.
   // nutzen (siehe handleFlightProxy für die Stern-Anreicherung).
-  if (FLYING_BULLS_REGISTRATIONS.has(registration) || FLYING_BULLS_BY_COMPACT.has(callsign)) {
+  if (flyingBullsReg(ac)) {
     return "Flying Bulls";
   }
 
@@ -2458,13 +2460,38 @@ function projectPosition(lat, lon, trackDeg, groundSpeedKt, minutesAhead) {
 // serverseitig für die Benachrichtigungsprüfung.
 const FLYING_BULLS_REGISTRATIONS = new Set([
   "OE-CKW", "OE-ADM", "OE-AMM", "F-AYSB", "N991DM", "OE-EDM", "OE-EAS",
-  "OE-LDM", "N996DM", "OE-ARN", "OE-ARO", "N50429", "N68RW", "N25Y",
+  "OE-LDM", "OE-ARN", "OE-ARO", "N50429", "N68RW", "N25Y",
   "N6123C", "OE-EFB", "F-AZSB", "OE-EMM", "OE-ERB", "OE-FSE", "OE-EMD",
   "OE-FAS", "OE-FRB", "OE-FDM", "D-ICDM", "OE-XTV", "N11FX", "OE-XDM",
   "OE-XSY", "D-HSDM", "D-HTDM", "D-HUDM", "OE-XFB", "N69KL",
   // Neu (Flotten-Seite flyingbulls.at, Stand 19.12.2026): Aérospatiale
   // SA.316B Alouette III, Baujahr 1966, ex Bundesheer
   "OE-XKF",
+  // Jets und Reisemaschinen (auf Nutzerwunsch, 22.12.2026; Betreiber laut
+  // Fotodatenbanken abpic/airhistory/JetPhotos/Flightradar24, HondaJet auch
+  // auf flyingbulls.at): Citation Excel OE-GFB (The Flying Bulls GmbH),
+  // Citation XLS+ OE-GRB (Red Bull, 10/2025), Citation Encore+ OE-GDM
+  // (The Flying Bulls GmbH), Falcon 900EX OE-IDM (Red Bull), Falcon 8X
+  // OE-LVM (The Flying Bulls), HondaJet Elite OE-FAA, King Air 300LW N497RB
+  // (Red Bull, 08/2025; vom Nutzer auf dem Vorfeld gesehen). Nicht dabei:
+  // OE-IRB (Sparfell/Lauda), OE-FFB (GlobeAir), OE-XRB (Heliservice).
+  "OE-GFB", "OE-GRB", "OE-GDM", "OE-IDM", "OE-LVM", "OE-FAA", "N497RB",
+  // Alle Maschinen, die zu Red Bull gehören (auf Nutzerwunsch, 22.12.2026):
+  // Sikorsky S-58 N869RB (ex D-HAUG, Flying Bulls; key.aero/scramble.nl),
+  // Extra 300LP OE-CRB (The Flying Bulls), Bo 105 N133EH/N154EH (Red Bull
+  // North America, FAA-Register), Air-Race-Maschinen über denselben US-
+  // Treuhänder wie die Bulls-Flotte (tar1090-db: 12 Maschinen, 9 davon
+  // bekannte Bulls): Edge 540 N544AR (Hangar-7), Corvus Racer N806CR und
+  // Edge 540 N806PB (Besenyei), Extra 300LC N26AM (McLeod, Red Bull 2024),
+  // dazu das Red Bull Aerobatic Team (ex Flying Bulls Aerobatics Team,
+  // Jaroměř, vier XtremeAir XA42). N996DM ist raus: frühere Kennung der
+  // DC-6 (heute OE-LDM), laut Register inzwischen bei Zipline.
+  "N869RB", "OE-CRB", "N133EH", "N154EH", "N544AR", "N806CR", "N806PB", "N26AM",
+  "OK-FBA", "OK-FBB", "OK-FBC", "OK-FBD",
+  // Red Bull Blanix Aerobatic Team: zwei LET L-13 Blaník (OE-0739 The Flying
+  // Bulls GmbH, OE-5733 Red Bull). Segelflugzeuge senden meist nur FLARM,
+  // deshalb zusätzlich das Open Glider Network (fetchFlyingBullsOgn).
+  "OE-0739", "OE-5733",
 ]);
 
 // Hexcodes der Flotte für die feine Flugspur (adsb.lol/OpenSky) auf der
@@ -2477,8 +2504,22 @@ const FLYING_BULLS_HEX = {
   "OE-XSY": "44066e", "OE-LDM": "4406bc", "OE-FRB": "4407f4", "OE-FAS": "4407f5", "OE-ARO": "440861",
   "OE-XTV": "440886", "OE-ARN": "4408a7", "OE-ADM": "4408e8", "OE-ERB": "440b85", "OE-EMM": "440c2f",
   "OE-FSE": "440c8f", "N11FX": "a02a6d", "N25Y": "a2574b", "N50429": "a64b8c", "N6123C": "a7f8f0",
-  "N68RW": "a9026a", "N69KL": "a92949", "N991DM": "add6b1", "N996DM": "ade944", "OE-EFB": "440d1e",
+  "N68RW": "a9026a", "N69KL": "a92949", "N991DM": "add6b1", "OE-EFB": "440d1e",
+  "OE-GFB": "4403a2", "OE-GDM": "4407c0", "OE-IDM": "4400c7", "OE-LVM": "440d9e", "OE-FAA": "440a11",
+  "N497RB": "a62b92", "N869RB": "abf1bf", "OE-CRB": "440383", "N133EH": "a086c2", "N154EH": "a0d977",
+  "N544AR": "a6e6d8", "N806CR": "aaf869", "N806PB": "aaf96e", "N26AM": "a27cb0", "OK-FBA": "49d30f",
 };
+// Hexcode -> Registrierung: erkennt die Flotte auch, wenn die Datenbank
+// hinter den Live-Daten die Kennung nicht oder falsch führt
+const FLYING_BULLS_BY_HEX = new Map(Object.entries(FLYING_BULLS_HEX).map(([reg, hex]) => [hex, reg]));
+// Registrierung einer Flying-Bulls-Maschine: Kennung, Rufzeichen oder Hexcode
+function flyingBullsReg(ac) {
+  const dbReg = String(ac.r || "").trim().toUpperCase();
+  if (FLYING_BULLS_REGISTRATIONS.has(dbReg)) return dbReg;
+  const callsign = String(ac.flight || "").trim().toUpperCase();
+  if (callsign && FLYING_BULLS_BY_COMPACT.has(callsign)) return FLYING_BULLS_BY_COMPACT.get(callsign);
+  return FLYING_BULLS_BY_HEX.get(String(ac.hex || "").trim().toLowerCase()) || null;
+}
 const withFlyingBullsHex = (item) => (item && !item.hex && FLYING_BULLS_HEX[item.reg] ? { ...item, hex: FLYING_BULLS_HEX[item.reg] } : item);
 
 // Anreicherung für Flugradar, Militärseite und Übersicht: "besonders"
@@ -2488,9 +2529,7 @@ const withFlyingBullsHex = (item) => (item && !item.hex && FLYING_BULLS_HEX[item
 function enrichAircraft(ac) {
   const reason = classifyInterestingAircraft(ac);
   const out = reason ? { ...ac, isSpecial: true, specialReason: reason } : ac;
-  const reg = String(ac.r || "").trim().toUpperCase();
-  const callsign = String(ac.flight || "").trim().toUpperCase();
-  if (FLYING_BULLS_REGISTRATIONS.has(reg) || FLYING_BULLS_BY_COMPACT.has(callsign)) {
+  if (flyingBullsReg(ac)) {
     return { ...out, isFlyingBulls: true, isSpecial: true, specialReason: out.specialReason || "Flying Bulls" };
   }
   const classic = classicMatch(ac);
@@ -2540,6 +2579,27 @@ const FLYING_BULLS_NAMES = {
   "D-HUDM": "Bo 105S \"Media\"",
   "OE-XFB": "Eurocopter EC135 T2",
   "N69KL": "Sukhoi Su-29",
+  "OE-GFB": "Cessna 560XL Citation Excel",
+  "OE-GRB": "Cessna 560XL Citation XLS+",
+  "OE-GDM": "Cessna 560 Citation Encore+",
+  "OE-IDM": "Dassault Falcon 900EX",
+  "OE-LVM": "Dassault Falcon 8X",
+  "OE-FAA": "HondaJet HA-420 Elite",
+  "N497RB": "Beechcraft Super King Air 300LW",
+  "N869RB": "Sikorsky S-58",
+  "OE-CRB": "Extra 300LP",
+  "N133EH": "MBB Bo 105 CBS-4",
+  "N154EH": "MBB Bo 105 CBS-4",
+  "N544AR": "Zivko Edge 540",
+  "N806CR": "Corvus Racer 540",
+  "N806PB": "Zivko Edge 540 V3",
+  "N26AM": "Extra 300LC",
+  "OK-FBA": "XtremeAir XA42",
+  "OK-FBB": "XtremeAir XA42",
+  "OK-FBC": "XtremeAir XA42",
+  "OK-FBD": "XtremeAir XA42",
+  "OE-0739": "LET L-13 Blaník",
+  "OE-5733": "LET L-13 Blaník",
 };
 
 // Registrierung ohne Bindestrich -> Registrierung (Rufzeichen wie "OEEFB")
@@ -2729,6 +2789,83 @@ function describeFlightPoint(lat, lon, altM, onGround, maxKm = 3) {
   return info;
 }
 
+// Segelflugzeuge der Flotte (Blaník) senden meist nur FLARM, kein ADS-B --
+// adsb.lol sieht sie nicht. Deshalb zusätzlich das Open Glider Network (wie
+// Gleitschirm Live), tagsüber, 150 km um Grassau, nur Kennungen der Flotte.
+// Ergebnis im Format der adsb.lol-Liste; "am Boden" unter 40 km/h.
+const FLYING_BULLS_OGN_KM = 150;
+const FLYING_BULLS_OGN_MIN_KMH = 40;
+async function fetchFlyingBullsOgn(diag = null) {
+  const cacheKey = new Request("https://rudi-cache.internal/ogn/flyingbulls/v1");
+  if (!diag) {
+    try {
+      const hit = await caches.default.match(cacheKey);
+      if (hit) return await hit.json();
+    } catch {}
+  }
+  const latDelta = FLYING_BULLS_OGN_KM / 111;
+  const lonDelta = FLYING_BULLS_OGN_KM / (111 * Math.cos((GRASSAU_CENTER.lat * Math.PI) / 180));
+  const url = `http://live.glidernet.org/lxml.php?a=0&b=${(GRASSAU_CENTER.lat + latDelta).toFixed(3)}&c=${(GRASSAU_CENTER.lat - latDelta).toFixed(3)}&d=${(GRASSAU_CENTER.lon + lonDelta).toFixed(3)}&e=${(GRASSAU_CENTER.lon - lonDelta).toFixed(3)}&z=2`;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 8000);
+  let xml;
+  try {
+    const response = await fetch(url, {
+      headers: { Accept: "text/xml", "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36" },
+      signal: controller.signal,
+    });
+    if (!response.ok) throw new Error(`OGN HTTP ${response.status}`);
+    xml = await response.text();
+  } finally {
+    clearTimeout(timer);
+  }
+  const berlinNow = new Date(new Date().toLocaleString("en-US", { timeZone: "Europe/Berlin" }));
+  const nowSec = berlinNow.getHours() * 3600 + berlinNow.getMinutes() * 60 + berlinNow.getSeconds();
+  const markers = xml.match(/<m a="[^"]*"\/>/g) || [];
+  const out = [];
+  for (const raw of markers) {
+    const parts = ((raw.match(/a="([^"]*)"/) || [])[1] || "").split(",");
+    if (parts.length < 11) continue;
+    // Feld 3 Registrierung bzw. Geräte-ID, Feld 2 Kürzel (siehe parseOgnMarkers)
+    const reg = [parts[3], parts[2]].map((x) => FLYING_BULLS_BY_COMPACT.get(String(x || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, ""))).find(Boolean);
+    if (!reg) continue;
+    const lat = Number(parts[0]), lon = Number(parts[1]), altM = Number(parts[4]), speedKmh = Number(parts[7]);
+    const tm = String(parts[5] || "").match(/^(\d{2}):(\d{2}):(\d{2})$/);
+    if (!Number.isFinite(lat) || !Number.isFinite(lon) || !tm) continue;
+    let age = nowSec - (Number(tm[1]) * 3600 + Number(tm[2]) * 60 + Number(tm[3]));
+    if (age < -3600) age += 86400;
+    if (age > MAX_AGE_SECONDS || age < -60) continue;
+    const flying = Number.isFinite(speedKmh) && speedKmh >= FLYING_BULLS_OGN_MIN_KMH;
+    out.push({ hex: "", r: reg, flight: reg.replace(/-/g, ""), t: "", lat, lon,
+      alt_baro: flying && Number.isFinite(altM) ? Math.round(altM / 0.3048) : "ground",
+      gs: Number.isFinite(speedKmh) ? Math.round(speedKmh / 1.852) : null, source: "ogn", seen_pos: Math.max(0, age) });
+  }
+  if (diag) Object.assign(diag, { url, markers: markers.length, matches: out });
+  try {
+    await caches.default.put(cacheKey, new Response(JSON.stringify(out), { headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=90" } }));
+  } catch {}
+  return out;
+}
+
+// Prüfansicht (nur lesend): wie viele OGN-Positionen im Umkreis, welche davon
+// zur Flotte gehören
+async function handleFlyingBullsOgn(request) {
+  const diag = {};
+  try {
+    await fetchFlyingBullsOgn(diag);
+    return jsonResponse({ ok: true, radiusKm: FLYING_BULLS_OGN_KM, markers: diag.markers, matches: diag.matches, source: "Open Glider Network (live.glidernet.org)" }, 200, request);
+  } catch (error) {
+    return jsonResponse({ ok: false, error: errorMessage(error) }, 200, request);
+  }
+}
+
+// Telegram-Meldung nur im Umkreis von 150 km um Grassau (auf Nutzerwunsch,
+// 22.12.2026, mit den Jets und dem Kunstflugteam in der Liste): Start im
+// Umkreis, sonst sobald die Maschine in den Umkreis einfliegt. Verfolgt
+// (Status, Archiv, Flying-Bulls-Seite) wird weiter das ganze Suchgebiet.
+const FLYING_BULLS_NOTIFY_KM = 150;
+const fbDistKm = (lat, lon) => (Number.isFinite(lat) && Number.isFinite(lon) ? haversineKm(GRASSAU_CENTER.lat, GRASSAU_CENTER.lon, lat, lon) : Infinity);
+
 async function checkForFlyingBulls(env, aircraft) {
   requireKv(env);
 
@@ -2741,11 +2878,10 @@ async function checkForFlyingBulls(env, aircraft) {
   const regDbMismatch = new Set();
   for (const ac of aircraft) {
     const dbReg = String(ac.r || "").trim().toUpperCase();
-    const callsign = String(ac.flight || "").trim().toUpperCase();
-    let reg = FLYING_BULLS_REGISTRATIONS.has(dbReg) ? dbReg : null;
-    if (!reg && callsign) reg = FLYING_BULLS_BY_COMPACT.get(callsign) || null;
+    const reg = flyingBullsReg(ac);
     if (!reg) continue;
-    if (reg !== dbReg) regDbMismatch.add(reg);
+    // Datenbank führt eine andere Kennung (dann ist auch der Typ von dort falsch)
+    if (dbReg && reg !== dbReg) regDbMismatch.add(reg);
     // Eintrag mit Position bevorzugen, falls die Maschine doppelt auftaucht
     if (!byReg.has(reg) || Number.isFinite(Number(ac.lat))) byReg.set(reg, ac);
   }
@@ -2770,7 +2906,7 @@ async function checkForFlyingBulls(env, aircraft) {
     const lon = Number.isFinite(Number(ac.lon)) ? Number(ac.lon) : null;
     const existing = byRegStored.get(reg);
     // Bei falscher Datenbank-Zuordnung ist auch der Typ von dort falsch
-    const type = (regDbMismatch.has(reg) ? FLYING_BULLS_NAMES[reg] || existing?.type : String(ac.t || "").trim()) || "Flugzeug";
+    const type = (regDbMismatch.has(reg) ? FLYING_BULLS_NAMES[reg] || existing?.type : String(ac.t || "").trim() || FLYING_BULLS_NAMES[reg] || existing?.type) || "Flugzeug";
     const callsign = String(ac.flight || "").trim() || reg;
 
     const isNewFlight = !existing || existing.airborne === false;
@@ -2812,27 +2948,33 @@ async function checkForFlyingBulls(env, aircraft) {
       // "else"-Zweig unten und FLYING_BULLS_PATH_MAX_POINTS.
       const path = lat !== null && lon !== null ? [{ lat, lon, t: now }] : [];
 
+      const near = Math.min(fbDistKm(lat, lon), fbDistKm(firstPoint.lat, firstPoint.lon)) <= FLYING_BULLS_NOTIFY_KM;
       byRegStored.set(reg, {
         reg, hex: /^[0-9a-f]{6}$/.test(hex) ? hex : existing?.hex || FLYING_BULLS_HEX[reg] || null,
         type, callsign, origin, destination, originInfo, landingInfo: null, photoUrl,
         airborne: true, lat, lon, altitudeM, speedKmh, track, path,
         takeoffAt: now, lastSeenAt: now, landedAt: null, missingSinceMs: null,
+        notified: near,
       });
       changed = true;
 
-      try {
-        await sendTelegram(env, {
-          title: "Flying Bulls in der Luft ✈️",
-          body: [
-            `${type} (${reg}, ${callsign}) ist gerade in der Luft.`,
-            originInfo ? (originInfo.at ? `Gestartet in ${originInfo.text}.` : `Erstmals erfasst ${originInfo.text}.`) : null,
-            "Live verfolgen: https://hmmrmnn.github.io/r.u.d.i./flyingbulls.html",
-            "(Daten: adsb.lol, ODbL)",
-          ].filter(Boolean).join(" "),
-        });
-        logEvent("flyingbulls_notified", { registration: reg, type, origin, destination });
-      } catch (error) {
-        logEvent("flyingbulls_notify_failed", { error: errorMessage(error) });
+      if (!near) {
+        logEvent("flyingbulls_far", { registration: reg, km: Math.round(fbDistKm(lat, lon)) });
+      } else {
+        try {
+          await sendTelegram(env, {
+            title: "Flying Bulls in der Luft ✈️",
+            body: [
+              `${type} (${reg}, ${callsign}) ist gerade in der Luft.`,
+              originInfo ? (originInfo.at ? `Gestartet in ${originInfo.text}.` : `Erstmals erfasst ${originInfo.text}.`) : null,
+              "Live verfolgen: https://hmmrmnn.github.io/r.u.d.i./flyingbulls.html",
+              "(Daten: adsb.lol, ODbL)",
+            ].filter(Boolean).join(" "),
+          });
+          logEvent("flyingbulls_notified", { registration: reg, type, origin, destination });
+        } catch (error) {
+          logEvent("flyingbulls_notify_failed", { error: errorMessage(error) });
+        }
       }
     } else {
       // Additiv (auf Nutzerwunsch, "Flugstrecke"): laufende Positions-
@@ -2846,11 +2988,33 @@ async function checkForFlyingBulls(env, aircraft) {
         : prevPath;
 
       const liveHex = String(ac.hex || "").trim().toLowerCase().replace(/^~/, "");
+      // notified === false: Flug außerhalb des Umkreises begonnen, noch nicht
+      // gemeldet (ältere Einträge ohne das Feld gelten als gemeldet)
+      let notified = existing.notified;
+      const km = fbDistKm(lat, lon);
+      if (notified === false && km <= FLYING_BULLS_NOTIFY_KM) {
+        notified = true;
+        try {
+          const o = existing.originInfo;
+          await sendTelegram(env, {
+            title: "Flying Bulls im Umkreis ✈️",
+            body: [
+              `${type} (${reg}, ${callsign}) fliegt jetzt ${Math.round(km)} km ${airfieldCompass(GRASSAU_CENTER.lat, GRASSAU_CENTER.lon, lat, lon)} von Grassau${Number.isFinite(altitudeM) ? `, ${altitudeM.toLocaleString("de-DE")} m` : ""}.`,
+              o ? (o.at ? `Gestartet in ${o.text}.` : `Erstmals erfasst ${o.text}.`) : null,
+              "Live verfolgen: https://hmmrmnn.github.io/r.u.d.i./flyingbulls.html",
+              "(Daten: adsb.lol, ODbL)",
+            ].filter(Boolean).join(" "),
+          });
+          logEvent("flyingbulls_notified", { registration: reg, type, entered: Math.round(km) });
+        } catch (error) {
+          logEvent("flyingbulls_notify_failed", { error: errorMessage(error) });
+        }
+      }
       byRegStored.set(reg, {
         ...existing, hex: /^[0-9a-f]{6}$/.test(liveHex) ? liveHex : existing.hex || FLYING_BULLS_HEX[reg] || null,
         type, callsign, airborne: true,
         lat, lon, altitudeM, speedKmh, track, lastSeenAt: now,
-        missingSinceMs: null, path,
+        missingSinceMs: null, path, notified,
       });
       changed = true;
     }
@@ -2972,7 +3136,7 @@ function classicMatch(ac) {
   const reg = String(ac.r || "").trim().toUpperCase() || known?.reg || "";
   const callsign = String(ac.flight || "").trim().toUpperCase();
   // Flying Bulls laufen über die eigene Erkennung, nicht doppelt melden
-  if (FLYING_BULLS_REGISTRATIONS.has(reg) || FLYING_BULLS_BY_COMPACT.has(callsign)) return null;
+  if (FLYING_BULLS_REGISTRATIONS.has(reg) || flyingBullsReg(ac)) return null;
   const watch = CLASSIC_WATCH_BY_HEX.get(hex) || CLASSIC_WATCH_BY_REG.get(reg) || CLASSIC_WATCH_BY_COMPACT.get(callsign) || null;
   // Typ aus den Live-Daten, sonst aus der Datenbank (falls "t" fehlt)
   const type = (String(ac.t || "").trim().toUpperCase() || known?.type || "");
@@ -3233,9 +3397,19 @@ async function checkForInterestingFlight(env) {
     }
   }
 
-  // Nutzt dieselben, schon abgerufenen Flugzeugdaten -- kein separater
-  // Abruf/keine zusätzliche Last nötig.
-  await checkForFlyingBulls(env, aircraft);
+  // Nutzt dieselben, schon abgerufenen Flugzeugdaten, dazu tagsüber das
+  // Open Glider Network für die Segelflugzeuge der Flotte (Blaník)
+  let fbAircraft = aircraft;
+  const berlinHour = Number(new Date().toLocaleString("en-GB", { hour: "2-digit", hour12: false, timeZone: "Europe/Berlin" }));
+  if (berlinHour >= ADSB_LOL_REGION_HOURS[0] && berlinHour < ADSB_LOL_REGION_HOURS[1]) {
+    try {
+      const ogn = await fetchFlyingBullsOgn();
+      if (ogn.length) fbAircraft = [...aircraft, ...ogn];
+    } catch (error) {
+      logEvent("flyingbulls_ogn_failed", { error: errorMessage(error) });
+    }
+  }
+  await checkForFlyingBulls(env, fbAircraft);
 
   // Klassiker-Radar (alte Flugzeuge rund um Grassau), eigener try/catch:
   // ein Fehler hier darf den Flugzeug-Alarm nicht verhindern.
