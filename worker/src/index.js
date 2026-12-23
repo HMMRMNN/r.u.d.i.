@@ -1,5 +1,5 @@
 import { AIRFIELDS } from "./airfields.js";
-import { CLASSIC_TYPES, CLASSIC_WATCH } from "./classics.js";
+import { CLASSIC_TYPES, CLASSIC_WATCH, CLASSIC_NOT } from "./classics.js";
 import { CLASSIC_KNOWN } from "./classics-known.js";
 /**
  * R.U.D.I. Worker Platform
@@ -3219,8 +3219,19 @@ const CLASSIC_WATCH_BY_REG = new Map(CLASSIC_WATCH.map((w) => [w.reg, w]));
 const CLASSIC_WATCH_BY_HEX = new Map(CLASSIC_WATCH.filter((w) => w.hex).map((w) => [w.hex, w]));
 const CLASSIC_WATCH_BY_COMPACT = new Map(CLASSIC_WATCH.map((w) => [w.reg.replace(/-/g, ""), w]));
 
+// Neu vergebene Kennzeichen, die die Datenbank noch als Klassiker führt
+// (classics.js, CLASSIC_NOT): weder melden noch listen
+const CLASSIC_NOT_HEX = new Set(CLASSIC_NOT.map((n) => n.hex).filter(Boolean));
+const CLASSIC_NOT_REG = new Set(CLASSIC_NOT.map((n) => n.reg).filter(Boolean));
+const classicExcluded = (hex, reg) => CLASSIC_NOT_HEX.has(String(hex || "").toLowerCase()) || CLASSIC_NOT_REG.has(String(reg || "").toUpperCase());
+
+// Ultraleicht-Kennzeichen (D-M…) mit dem Typcode eines echten Klassikers sind
+// Nachbauten: eine echte Bü 131, Bf 108 oder Bf 109 ist zu schwer für die
+// UL-Klasse. Die Datenbank führt sie unter demselben Typcode wie die Originale.
+const classicName = (reg, name) => (/^D-M/.test(String(reg || "").toUpperCase()) ? `${name} (Ultraleicht-Nachbau)` : name);
+
 // Bekannte Klassiker aus der Datenbank (classics-known.js), per Hexcode
-const CLASSIC_KNOWN_BY_HEX = new Map(CLASSIC_KNOWN.map(([reg, hex, type]) => [hex, { reg, type }]));
+const CLASSIC_KNOWN_BY_HEX = new Map(CLASSIC_KNOWN.filter(([reg, hex]) => !classicExcluded(hex, reg)).map(([reg, hex, type]) => [hex, { reg, type }]));
 
 function classicMatch(ac) {
   const hex = String(ac.hex || "").trim().toLowerCase().replace(/^~/, "");
@@ -3229,16 +3240,22 @@ function classicMatch(ac) {
   const callsign = String(ac.flight || "").trim().toUpperCase();
   // Flying Bulls laufen über die eigene Erkennung, nicht doppelt melden
   if (FLYING_BULLS_REGISTRATIONS.has(reg) || flyingBullsReg(ac)) return null;
+  // Kennzeichen neu vergeben: auch dann still, wenn adsb.lol den alten Typ liefert
+  if (classicExcluded(hex, reg)) return null;
   const watch = CLASSIC_WATCH_BY_HEX.get(hex) || CLASSIC_WATCH_BY_REG.get(reg) || CLASSIC_WATCH_BY_COMPACT.get(callsign) || null;
-  // Typ aus den Live-Daten, sonst aus der Datenbank (falls "t" fehlt)
-  const type = (String(ac.t || "").trim().toUpperCase() || known?.type || "");
-  const classic = CLASSIC_TYPES[type] || (known ? CLASSIC_TYPES[known.type] : null) || null;
+  // Typ aus den Live-Daten, nur wenn "t" fehlt (oder "ZZZZ" = kein Typ
+  // zugeordnet) aus der Datenbank. Liefert adsb.lol einen anderen Typ als die
+  // Liste (Kennzeichen neu vergeben), gilt der Live-Typ -- vorher gewann hier
+  // der Listen-Typ.
+  const liveType = String(ac.t || "").trim().toUpperCase();
+  const type = (liveType && liveType !== "ZZZZ" ? liveType : known?.type) || liveType || "";
+  const classic = CLASSIC_TYPES[type] || null;
   if (!watch && !classic) return null;
   const key = watch ? watch.reg : reg || hex;
   if (!key) return null;
   return {
     key, reg: watch ? watch.reg : reg || null, hex: hex || null, type, callsign: callsign || null,
-    name: watch ? watch.name : classic[0], cat: watch ? "watch" : classic[1], note: watch ? watch.note : null,
+    name: watch ? watch.name : classicName(reg, classic[0]), cat: watch ? "watch" : classic[1], note: watch ? watch.note : null,
   };
 }
 
@@ -3302,6 +3319,12 @@ async function checkForClassics(env, aircraft, source = null) {
   const seenKeys = new Set();
   const notifications = [];
   const archiveAdds = [];
+  // Neu vergebene Kennzeichen (CLASSIC_NOT): frühere Einträge aus Zustand und
+  // Archiv entfernen (passiert einmal, danach gibt es keine mehr)
+  let excludedRemoved = false;
+  for (const [k, e] of Object.entries(state)) {
+    if (classicExcluded(e.hex, e.reg || k)) { delete state[k]; mustSave = true; excludedRemoved = true; }
+  }
 
   for (const ac of aircraft) {
     const m = classicMatch(ac);
@@ -3440,11 +3463,11 @@ async function checkForClassics(env, aircraft, source = null) {
     }
     await env.RUDI_KV.put("classics:state", JSON.stringify(state));
   }
-  if (archiveAdds.length) {
+  if (archiveAdds.length || excludedRemoved) {
     // Fortgesetzter Besuch (gleiche Etappe) ersetzt seinen älteren Eintrag
     const archive = (await env.RUDI_KV.get("classics:archive", "json")) || [];
     const ids = new Set(archiveAdds.map((r) => r.id));
-    const merged = [...archiveAdds, ...archive.filter((r) => !ids.has(r.id))]
+    const merged = [...archiveAdds, ...archive.filter((r) => !ids.has(r.id) && !classicExcluded(r.hex, r.reg || r.key))]
       .sort((a, b) => (b.endAt || 0) - (a.endAt || 0)).slice(0, CLASSIC_ARCHIVE_MAX);
     await env.RUDI_KV.put("classics:archive", JSON.stringify(merged));
   }
@@ -3482,7 +3505,7 @@ async function checkForClassics(env, aircraft, source = null) {
 async function handleClassicsArchive(request, env) {
   requireKv(env);
   const limit = Math.min(CLASSIC_ARCHIVE_MAX, Math.max(1, Number(new URL(request.url).searchParams.get("limit")) || 50));
-  const archive = (await env.RUDI_KV.get("classics:archive", "json")) || [];
+  const archive = ((await env.RUDI_KV.get("classics:archive", "json")) || []).filter((r) => !classicExcluded(r.hex, r.reg || r.key));
   // Fotos, die erst nach dem Flug gefunden wurden, aus dem Zustand ergänzen
   const state = (await env.RUDI_KV.get("classics:state", "json")) || {};
   // Grobe Spur nur für die 25 neuesten Flüge (Karte), sonst bleibt die Antwort klein
@@ -3497,16 +3520,23 @@ async function handleClassics(request, env) {
   // Nur Maschinen, die im Umkreis waren (Einträge aus einem früheren,
   // größeren Radar weiter draußen fallen weg)
   const entries = Object.values(state)
+    .filter((e) => !classicExcluded(e.hex, e.reg || e.key))
     .filter((e) => e.visits || e.active || (e.pos?.distKm ?? Infinity) <= CLASSIC_ZONE_KM)
     .sort((a, b) => (b.lastSeen || 0) - (a.lastSeen || 0));
   const seen = new Set(entries.flatMap((e) => [e.reg, e.key].filter(Boolean)));
+  // Bekannte Klassiker aus der Datenbank, ohne Doppelungen: Maschinen der
+  // Beobachtungsliste und der Flying Bulls stehen schon dort, neu vergebene
+  // Kennzeichen (CLASSIC_NOT) gar nicht
+  const knownList = CLASSIC_KNOWN.filter(([reg, hex]) => !classicExcluded(hex, reg) &&
+    !CLASSIC_WATCH_BY_REG.has(reg) && !CLASSIC_WATCH_BY_HEX.has(hex) &&
+    !FLYING_BULLS_REGISTRATIONS.has(reg) && !FLYING_BULLS_BY_HEX.has(hex));
   return jsonResponse({
     zoneKm: CLASSIC_ZONE_KM,
     lastRun: meta,
     watch: CLASSIC_WATCH.map(({ reg, name, note, source }) => ({ reg, name, note, source, seen: seen.has(reg) })),
     // Bekannte Klassiker aus der Datenbank, die noch nicht im Umkreis waren
-    known: CLASSIC_KNOWN.filter(([reg]) => !seen.has(reg)).map(([reg, hex, type]) => ({ reg, hex, type, name: CLASSIC_TYPES[type]?.[0] || type, cat: CLASSIC_TYPES[type]?.[1] || "oldtimer" })),
-    knownTotal: CLASSIC_KNOWN.length,
+    known: knownList.filter(([reg]) => !seen.has(reg)).map(([reg, hex, type]) => ({ reg, hex, type, name: classicName(reg, CLASSIC_TYPES[type]?.[0] || type), cat: CLASSIC_TYPES[type]?.[1] || "oldtimer" })),
+    knownTotal: knownList.length,
     entries,
     ...ADSB_LOL_ATTRIBUTION,
   }, 200, request);

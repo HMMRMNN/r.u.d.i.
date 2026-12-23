@@ -4,7 +4,13 @@
 // (github.com/wiedehopf/tar1090-db, Mictronics), Stand 19.12.2026.
 // Eintrag: [Kennung, Hexcode (wie gefunkt), ICAO-Typcode].
 // Dient als "bekannt, noch nicht gesehen"-Liste und zur Zuordnung per Hexcode.
-// Die Datenbank ist nicht in jedem Fall aktuell (Abstürze, Verkäufe).
+// Die Datenbank ist nicht in jedem Fall aktuell (Abstürze, Verkäufe, neu
+// vergebene Kennzeichen). Geprüft am 23.12.2026 gegen die aktuelle Datenbank:
+// keine doppelten Kennzeichen oder Hexcodes; wo der Hexcode nach fester Regel
+// aus dem Kennzeichen folgt (D-C/E/F/G/H/I, HB-, teils HA-), passt er bei
+// allen Einträgen. Herausgenommen: D-EDSM (Kennzeichen neu
+// vergeben, siehe CLASSIC_NOT in classics.js). Ultraleicht-Kennzeichen (D-M…)
+// mit Klassiker-Typcode sind Nachbauten und werden so benannt (index.js).
 export const CLASSIC_KNOWN = [
   ["HA-PPJ", "47292b", "ALO2"],
   ["HA-PPS", "472934", "ALO2"],
@@ -216,7 +222,6 @@ export const CLASSIC_KNOWN = [
   ["D-EDNU", "3d0dfa", "DO27"],
   ["D-EDNW", "3d0dfc", "DO27"],
   ["D-EDPZ", "3d0e33", "DO27"],
-  ["D-EDSM", "3d0e74", "DO27"],
   ["D-EEAF", "3d0f3d", "DO27"],
   ["D-EEPJ", "3d10c7", "DO27"],
   ["D-EEPN", "3d10cb", "DO27"],

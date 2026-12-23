@@ -145,3 +145,18 @@ export const CLASSIC_WATCH = [
     source: "Flugmuseum Messerschmitt, de.wikipedia.org",
   },
 ];
+
+// Keine Klassiker, obwohl die Datenbank es behauptet (Doppelbelegung eines
+// Kennzeichens): In Deutschland und der Schweiz ergibt sich der Hexcode aus
+// dem Kennzeichen, nicht aus dem Flugzeug (tar1090-db: D-C/E/F/G/H/I und HB-
+// zu 99,6-100 % nach fester Regel, z.B. D-EDSA..D-EDSW = 3d0e68..3d0e7e).
+// Wird ein Kennzeichen neu vergeben, sendet das neue Flugzeug denselben
+// Hexcode, und die Datenbank führt weiter den alten Typ. Solche Maschinen
+// werden weder gemeldet noch gelistet, auch wenn adsb.lol den alten Typ liefert.
+export const CLASSIC_NOT = [
+  {
+    reg: "D-EDSM", hex: "3d0e74",
+    note: "Datenbank: Dornier Do 27. Laut Nutzer (23.12.2026) fliegt unter D-EDSM ein anderes Flugzeug; die Do 27 dieses Kennzeichens (Werknummer 279) führt die Wracks-und-Relikte-Liste als abgestellt in Manching.",
+    source: "Hinweis Nutzer, spottingmode.com (Wrecks and Relics, Germany)",
+  },
+];
