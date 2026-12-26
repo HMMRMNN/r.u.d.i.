@@ -614,20 +614,25 @@ async function handleFlightProxy(request, env, subpath) {
    (2075m) und plausibler Steigrate (+1.4 m/s):
      47.406620,12.241720,...,2075,...,7,Wildkogel,...
 
-   Feld-Reihenfolge im "a"-Attribut (Komma-getrennt), soweit
-   verifiziert:
+   Feld-Reihenfolge im "a"-Attribut (Komma-getrennt), VERIFIZIERT am
+   26.12.2026 am Quellcode der offiziellen Live-Karte (github.com/
+   glidernet/ogn-live, ogn.js: lat, lon, cn, ps, alt, tim, ddf, track,
+   speed, vz, typ, rec, fid, crc):
      0: Breitengrad
      1: Längengrad
      2: Kürzel/Wettbewerbsnummer
      3: Geräte-ID/Registrierung
-     4: Höhe in Metern         -- VERIFIZIERT
-     5: Uhrzeit (HH:MM:SS)
-     6: unklar (evtl. Kurs*10 o.ä.)
-     7: unklar (evtl. Geschwindigkeit)
-     8: unklar (evtl. Richtung)
-     9: Steigrate in m/s        -- VERIFIZIERT
-     10: Flugzeugtyp-Code       -- VERIFIZIERT (7 = Gleitschirm)
+     4: Höhe in Metern
+     5: Uhrzeit (HH:MM:SS) in der Zeitzone, die die Abfrage mit "z"
+        bestellt (z = Stunden Versatz zu UTC; wir schicken z=0)
+     6: Sekunden seit der letzten Position ("ddf"; die Karte wertet
+        < 600 als online)
+     7: Kurs in Grad
+     8: Geschwindigkeit in km/h
+     9: Steigrate in m/s
+     10: Flugzeugtyp-Code (7 = Gleitschirm)
      11: Empfangsstation (Name)
+     12: FLARM-/Geräte-ID
 
    EHRLICHER VORBEHALT: Bei einigen Trackern (u.a. mehrere an
    bekannten Gleitschirm-Startplätzen wie Kitzbühel) wurden Typ-Codes
@@ -658,19 +663,14 @@ const MAX_PILOTS_SHOWN = 10;
 // eine Geschwindigkeits-Schwelle, die deutlich zuverlässiger zwischen
 // "fliegt" und "steht/liegt im Auto" unterscheidet.
 //
-// EHRLICHER HINWEIS zur Feldbedeutung: Der offizielle OGN-Server-Code
-// ist laut deren eigenem GitHub "not yet public" -- keine offizielle
-// Doku für die genaue Feldreihenfolge gefunden. Die Zuordnung "Feld 7
-// = Geschwindigkeit in km/h" stützt sich auf den Abgleich beider
-// echten Beispieldatensätze, die wir haben: ein geparktes Flugzeug in
-// Löchgau zeigt dort exakt 0, ein fliegendes bei Moosburg zeigt 103
-// (plausibel für ein Fluggerät in der Luft). Nicht offiziell
-// bestätigt -- falls sich nach dem Live-Test zeigt, dass das nicht
-// stimmt, muss hier nachjustiert werden.
+// Geschwindigkeit steht in Feld 8 (km/h). Bis 26.12.2026 wurde hier
+// Feld 7 gelesen -- das ist der Kurs in Grad (die zwei Beispiele, auf
+// die sich die alte Zuordnung stützte, 0 und 103, waren Kurswinkel).
+// Der Am-Boden-Filter war damit Zufall: Kurs unter 8 Grad = "am Boden".
 const MIN_AIRBORNE_SPEED_KMH = 8;
 
-// Nur Datensätze, deren eigene Zeitangabe wirklich frisch ist --
-// siehe ausführlichen Hinweis in parseOgnMarkers().
+// Nur Positionen, die höchstens 10 Minuten alt sind (Feld 6, wie die
+// OGN-Karte selbst) -- siehe ognAgeSeconds().
 const MAX_AGE_SECONDS = 10 * 60;
 
 // Koordinaten VERIFIZIERT (25.08.2026, geofinder.ch bzw. Wikipedia für
@@ -704,23 +704,35 @@ function bearingDeg(lat1, lon1, lat2, lon2) {
   return ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360;
 }
 
+// Zahl aus einem OGN-Feld; leeres Feld = unbekannt (nicht 0)
+const ognNum = (v) => (v === undefined || String(v).trim() === "" ? NaN : Number(v));
+
+// Alter einer OGN-Position in Sekunden. Feld 6 ("ddf") rechnet der OGN-
+// Server selbst aus, unabhängig von jeder Zeitzone. Fehlt es, zählt die
+// Uhrzeit aus Feld 5: Sie kommt in der Zeitzone, die die Abfrage mit "z"
+// bestellt -- wir schicken z=0, also UTC.
+//
+// Vorgeschichte (Fix 26.12.2026, nach Nutzer-Meldung "zwei Gleitschirme in
+// der Luft, aber nicht angezeigt"): Die Abfragen schickten z=2 (UTC+2) und
+// rechneten mit Berliner Zeit. Im Sommer (MESZ = UTC+2) passte das zufällig
+// -- daher die Diagnose vom 27.08.2026 "OGN liefert Berliner Zeit" --, seit
+// der Zeitumstellung am 25.10.2026 lag jede Position eine Stunde "in der
+// Zukunft" und wurde verworfen (gemessen: 15:06 UTC, OGN-Zeit 17:06).
+function ognAgeSeconds(parts) {
+  const ddf = ognNum(parts[6]);
+  if (Number.isFinite(ddf) && ddf >= 0) return Math.round(ddf);
+  const tm = String(parts[5] || "").match(/^(\d{2}):(\d{2}):(\d{2})$/);
+  if (!tm) return null;
+  const now = new Date();
+  const nowSec = now.getUTCHours() * 3600 + now.getUTCMinutes() * 60 + now.getUTCSeconds();
+  let age = nowSec - (Number(tm[1]) * 3600 + Number(tm[2]) * 60 + Number(tm[3]));
+  if (age < -3600) age += 86400; // Mitternacht (Uhrzeit ohne Datum)
+  return age;
+}
+
 function parseOgnMarkers(xml) {
   const rows = [];
   const matches = xml.match(/<m a="[^"]*"\/>/g) || [];
-
-  // WICHTIG (Fix 27.08.2026, verifiziert per Debug-Vergleich: Server-
-  // Zeit 10:16 UTC vs. OGN-Zeitstempel 12:16 -- exakt 2h Differenz):
-  // OGN gibt die Uhrzeit in mitteleuropäischer Zeit (CEST/CET) an,
-  // NICHT in UTC wie ursprünglich angenommen. Vorher wurde "jetzt" in
-  // UTC berechnet, wodurch alle Datensätze fälschlich als "aus der
-  // Zukunft" erschienen und über die Sicherheitsprüfung unten (< -60s)
-  // rausgeworfen wurden -- das war der eigentliche Grund für "keine
-  // Piloten trotz sichtbarer Aktivität". Jetzt korrekt in Berlin-Zeit
-  // berechnet, wie an anderen Stellen im Projekt auch schon (siehe
-  // Screenshot-Zeitstempel-Fix von früher).
-  const berlinNow = new Date(new Date().toLocaleString("en-US", { timeZone: "Europe/Berlin" }));
-  const nowUtcSeconds =
-    berlinNow.getHours() * 3600 + berlinNow.getMinutes() * 60 + berlinNow.getSeconds();
 
   for (const raw of matches) {
     const attr = raw.match(/a="([^"]*)"/);
@@ -729,13 +741,13 @@ function parseOgnMarkers(xml) {
     const parts = attr[1].split(",");
     if (parts.length < 11) continue;
 
-    const lat = Number(parts[0]);
-    const lon = Number(parts[1]);
-    const altitude = Number(parts[4]);
-    const speedKmh = Number(parts[7]);
-    const climbRate = Number(parts[9]);
+    const lat = ognNum(parts[0]);
+    const lon = ognNum(parts[1]);
+    const altitude = ognNum(parts[4]);
+    const trackDeg = ognNum(parts[7]);
+    const speedKmh = ognNum(parts[8]);
+    const climbRate = ognNum(parts[9]);
     const typeCode = parseInt(parts[10], 10);
-    const timeStr = parts[5] || "";
 
     if (!Number.isFinite(lat) || !Number.isFinite(lon)) continue;
     // Siehe Kommentar oben -- erfasst Typ 7 direkt und mit Flag-Bit (23).
@@ -744,18 +756,10 @@ function parseOgnMarkers(xml) {
     // WICHTIG (Fix 26.08.2026, nach Nutzer-Meldung: Piloten wurden
     // angezeigt, obwohl abends um 20 Uhr nachweislich niemand mehr in
     // der Luft war): OGN's eigenes "online/offline"-Flag (Parameter
-    // "a") ist offenbar großzügiger als gedacht -- vermutlich eine
-    // mehrstündige statt eine minütliche Karenzzeit. Verlässlicher:
-    // die Zeitangabe in JEDEM Datensatz selbst prüfen (Feld 5, bereits
-    // verifiziert) und alles verwerfen, was nicht wirklich frisch ist.
-    const timeMatch = timeStr.match(/^(\d{2}):(\d{2}):(\d{2})$/);
-    if (!timeMatch) continue;
-
-    const recordSeconds = Number(timeMatch[1]) * 3600 + Number(timeMatch[2]) * 60 + Number(timeMatch[3]);
-    let ageSeconds = nowUtcSeconds - recordSeconds;
-    if (ageSeconds < -3600) ageSeconds += 86400; // Mitternacht-Wrap (Zeit ist UTC, ohne Datum)
-
-    if (ageSeconds > MAX_AGE_SECONDS || ageSeconds < -60) continue;
+    // "a") ist großzügiger als gedacht. Verlässlicher: das Alter JEDER
+    // Position selbst prüfen und alles verwerfen, was nicht frisch ist.
+    const ageSeconds = ognAgeSeconds(parts);
+    if (ageSeconds == null || ageSeconds > MAX_AGE_SECONDS || ageSeconds < -60) continue;
 
     rows.push({
       lat,
@@ -763,6 +767,7 @@ function parseOgnMarkers(xml) {
       callsign: parts[2] || parts[3] || "?",
       altitude: Number.isFinite(altitude) ? Math.round(altitude) : null,
       speedKmh: Number.isFinite(speedKmh) ? Math.round(speedKmh) : null,
+      trackDeg: Number.isFinite(trackDeg) ? Math.round(trackDeg) : null,
       climbRate: Number.isFinite(climbRate) ? climbRate : null,
       receiver: parts[11] || null,
       ageSeconds,
@@ -1309,7 +1314,9 @@ async function handleParagliders(request, env) {
   // steuert laut OGN-API-Doku, ob auch OFFLINE-Tracker mitgeliefert
   // werden. Mit a=1 zeigten wir vermutlich veraltete/nicht mehr aktive
   // Tracker, die die echte Live-Karte korrekt ausblendet.
-  const url = `http://live.glidernet.org/lxml.php?a=0&b=${latMax}&c=${latMin}&d=${lonMax}&e=${lonMin}&z=2`;
+  // z=0: Uhrzeiten in UTC (z ist der Zeitzonen-Versatz in Stunden, siehe
+  // ognAgeSeconds -- bis 26.12.2026 stand hier z=2).
+  const url = `http://live.glidernet.org/lxml.php?a=0&b=${latMax}&c=${latMin}&d=${lonMax}&e=${lonMin}&z=0`;
 
   try {
     const response = await fetch(url, {
@@ -1338,8 +1345,10 @@ async function handleParagliders(request, env) {
         const typeCode = parseInt(parts[10], 10);
         if (Number.isNaN(typeCode) || typeCode % 16 !== 7) return null;
         return {
-          timeStr: parts[5] || null,
-          speedRaw: parts[7] || null,
+          timeStrUtc: parts[5] || null,
+          ageSecondsRaw: parts[6] || null,
+          trackRaw: parts[7] || null,
+          speedRaw: parts[8] || null,
           altitude: parts[4] || null,
         };
       })
@@ -2817,7 +2826,7 @@ function describeFlightPoint(lat, lon, altM, onGround, maxKm = 3) {
 const FLYING_BULLS_OGN_KM = 275;
 const FLYING_BULLS_OGN_MIN_KMH = 40;
 async function fetchFlyingBullsOgn(diag = null) {
-  const cacheKey = new Request("https://rudi-cache.internal/ogn/flyingbulls/v1");
+  const cacheKey = new Request("https://rudi-cache.internal/ogn/flyingbulls/v2");
   if (!diag) {
     try {
       const hit = await caches.default.match(cacheKey);
@@ -2826,7 +2835,8 @@ async function fetchFlyingBullsOgn(diag = null) {
   }
   const latDelta = FLYING_BULLS_OGN_KM / 111;
   const lonDelta = FLYING_BULLS_OGN_KM / (111 * Math.cos((GRASSAU_CENTER.lat * Math.PI) / 180));
-  const url = `http://live.glidernet.org/lxml.php?a=0&b=${(GRASSAU_CENTER.lat + latDelta).toFixed(3)}&c=${(GRASSAU_CENTER.lat - latDelta).toFixed(3)}&d=${(GRASSAU_CENTER.lon + lonDelta).toFixed(3)}&e=${(GRASSAU_CENTER.lon - lonDelta).toFixed(3)}&z=2`;
+  // z=0: Uhrzeiten in UTC (siehe ognAgeSeconds)
+  const url = `http://live.glidernet.org/lxml.php?a=0&b=${(GRASSAU_CENTER.lat + latDelta).toFixed(3)}&c=${(GRASSAU_CENTER.lat - latDelta).toFixed(3)}&d=${(GRASSAU_CENTER.lon + lonDelta).toFixed(3)}&e=${(GRASSAU_CENTER.lon - lonDelta).toFixed(3)}&z=0`;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 8000);
   let xml;
@@ -2840,8 +2850,6 @@ async function fetchFlyingBullsOgn(diag = null) {
   } finally {
     clearTimeout(timer);
   }
-  const berlinNow = new Date(new Date().toLocaleString("en-US", { timeZone: "Europe/Berlin" }));
-  const nowSec = berlinNow.getHours() * 3600 + berlinNow.getMinutes() * 60 + berlinNow.getSeconds();
   const markers = xml.match(/<m a="[^"]*"\/>/g) || [];
   const out = [];
   for (const raw of markers) {
@@ -2850,12 +2858,12 @@ async function fetchFlyingBullsOgn(diag = null) {
     // Feld 3 Registrierung bzw. Geräte-ID, Feld 2 Kürzel (siehe parseOgnMarkers)
     const reg = [parts[3], parts[2]].map((x) => FLYING_BULLS_BY_COMPACT.get(String(x || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, ""))).find(Boolean);
     if (!reg) continue;
-    const lat = Number(parts[0]), lon = Number(parts[1]), altM = Number(parts[4]), speedKmh = Number(parts[7]);
-    const tm = String(parts[5] || "").match(/^(\d{2}):(\d{2}):(\d{2})$/);
-    if (!Number.isFinite(lat) || !Number.isFinite(lon) || !tm) continue;
-    let age = nowSec - (Number(tm[1]) * 3600 + Number(tm[2]) * 60 + Number(tm[3]));
-    if (age < -3600) age += 86400;
-    if (age > MAX_AGE_SECONDS || age < -60) continue;
+    // Geschwindigkeit in Feld 8 (km/h), Feld 7 ist der Kurs -- Belegung
+    // siehe Kopf der Gleitschirm-Abfrage; Alter siehe ognAgeSeconds
+    const lat = ognNum(parts[0]), lon = ognNum(parts[1]), altM = ognNum(parts[4]), speedKmh = ognNum(parts[8]);
+    if (!Number.isFinite(lat) || !Number.isFinite(lon)) continue;
+    const age = ognAgeSeconds(parts);
+    if (age == null || age > MAX_AGE_SECONDS || age < -60) continue;
     const flying = Number.isFinite(speedKmh) && speedKmh >= FLYING_BULLS_OGN_MIN_KMH;
     out.push({ hex: "", r: reg, flight: reg.replace(/-/g, ""), t: "", lat, lon,
       alt_baro: flying && Number.isFinite(altM) ? Math.round(altM / 0.3048) : "ground",
