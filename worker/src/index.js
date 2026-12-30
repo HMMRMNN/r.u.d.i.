@@ -673,6 +673,23 @@ const MIN_AIRBORNE_SPEED_KMH = 8;
 // OGN-Karte selbst) -- siehe ognAgeSeconds().
 const MAX_AGE_SECONDS = 10 * 60;
 
+// Vario im Auto (auf Nutzerwunsch, 30.12.2026): gemessen am selben Tag ein
+// "Gleitschirm" mit 76 km/h in 558 m, 3,6 km südlich von Grassau auf
+// Talboden-Höhe, danach keine Position mehr. Unter 700 m und schneller als
+// 55 km/h gilt ein Tracker deshalb nicht als Gleitschirm. Beide Schwellen
+// sind gewählt, nicht gemessen: Der Talboden rund um Grassau liegt bei etwa
+// 500-650 m, ein Schirm im Landeanflug ist langsam.
+const PARAGLIDER_CAR_MIN_SPEED_KMH = 55;
+const PARAGLIDER_CAR_MAX_ALT_M = 700;
+
+// OGN-Abfrage (auf Nutzerwunsch, 30.12.2026; gemessen am selben Tag: 4 von
+// 9 Abrufen hingen 25-30 s ohne Antwort): höchstens 8 s warten wie bei der
+// Blaník-Abfrage, Ergebnis 30 s zwischenspeichern. Fällt OGN aus, gilt das
+// letzte Ergebnis (höchstens 5 Minuten alt) mit nachgerechnetem Alter.
+const PARAGLIDER_OGN_TIMEOUT_MS = 8000;
+const PARAGLIDER_CACHE_SECONDS = 30;
+const PARAGLIDER_STALE_MAX_SECONDS = 5 * 60;
+
 // Koordinaten VERIFIZIERT (25.08.2026, geofinder.ch bzw. Wikipedia für
 // Unterberghorn/Kössen) -- keine Schätzungen mehr.
 const KNOWN_LAUNCH_SITES = [
@@ -1318,12 +1335,26 @@ async function handleParagliders(request, env) {
   // ognAgeSeconds -- bis 26.12.2026 stand hier z=2).
   const url = `http://live.glidernet.org/lxml.php?a=0&b=${latMax}&c=${latMin}&d=${lonMax}&e=${lonMin}&z=0`;
 
+  // Zwischenspeicher (siehe PARAGLIDER_CACHE_SECONDS): frisch für alle
+  // Seiten, "last" als Ersatz, wenn OGN hängt. Die Diagnose fragt immer live.
+  const freshKey = new Request("https://rudi-cache.internal/ogn/paragliders/v1");
+  const lastKey = new Request("https://rudi-cache.internal/ogn/paragliders/last/v1");
+  if (!debug) {
+    try {
+      const hit = await caches.default.match(freshKey);
+      if (hit) return jsonResponse(await hit.json(), 200, request);
+    } catch {}
+  }
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), PARAGLIDER_OGN_TIMEOUT_MS);
   try {
     const response = await fetch(url, {
       headers: {
         Accept: "text/xml",
         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
       },
+      signal: controller.signal,
     });
 
     if (!response.ok) {
@@ -1356,35 +1387,49 @@ async function handleParagliders(request, env) {
 
     const parsed = parseOgnMarkers(xml);
 
-    const pilots = parsed
-      // Nochmal hart auf den Radius filtern -- die Bounding Box ist ein
-      // Rechteck, das an den Ecken über den eigentlichen Kreis hinausragt.
+    // Nochmal hart auf den Radius filtern -- die Bounding Box ist ein
+    // Rechteck, das an den Ecken über den eigentlichen Kreis hinausragt.
+    const inRadius = parsed
       .map((p) => ({
         ...p,
         distanceKm: Math.round(haversineKm(GRASSAU_CENTER.lat, GRASSAU_CENTER.lon, p.lat, p.lon) * 10) / 10,
         bearingDeg: Math.round(bearingDeg(GRASSAU_CENTER.lat, GRASSAU_CENTER.lon, p.lat, p.lon)),
       }))
-      .filter((p) => p.distanceKm <= PARAGLIDER_RADIUS_KM)
-      // "Am Boden" rausfiltern: über Geschwindigkeit statt Höhe (siehe
-      // ausführlicher Hinweis bei MIN_AIRBORNE_SPEED_KMH oben) -- ein
-      // geparkter/liegender Tracker zeigt ~0 km/h, ein tatsächlich
-      // fliegender Gleitschirm so gut wie nie, selbst kurz nach dem
-      // Start. speedKmh == null (Feld fehlt/unklar) wird NICHT
-      // ausgeschlossen, um bei fehlendem Wert nicht versehentlich
-      // echte Piloten rauszuwerfen.
-      .filter((p) => p.speedKmh == null || p.speedKmh >= MIN_AIRBORNE_SPEED_KMH)
+      .filter((p) => p.distanceKm <= PARAGLIDER_RADIUS_KM);
+    // "Am Boden" rausfiltern: über Geschwindigkeit statt Höhe (siehe
+    // ausführlicher Hinweis bei MIN_AIRBORNE_SPEED_KMH oben) -- ein
+    // geparkter/liegender Tracker zeigt ~0 km/h, ein tatsächlich
+    // fliegender Gleitschirm so gut wie nie, selbst kurz nach dem
+    // Start. speedKmh == null (Feld fehlt/unklar) wird NICHT
+    // ausgeschlossen, um bei fehlendem Wert nicht versehentlich
+    // echte Piloten rauszuwerfen.
+    const airborne = inRadius.filter((p) => p.speedKmh == null || p.speedKmh >= MIN_AIRBORNE_SPEED_KMH);
+    // Vario im Auto: Autotempo am Talboden (siehe PARAGLIDER_CAR_MIN_SPEED_KMH)
+    const isCar = (p) => p.speedKmh != null && p.speedKmh > PARAGLIDER_CAR_MIN_SPEED_KMH &&
+      p.altitude != null && p.altitude < PARAGLIDER_CAR_MAX_ALT_M;
+    const pilots = airborne
+      .filter((p) => !isCar(p))
       // Nächste zuerst (nicht mehr nach Höhe sortiert), dann auf die
       // angefragten Top 10 begrenzen.
       .sort((a, b) => a.distanceKm - b.distanceKm)
       .slice(0, MAX_PILOTS_SHOWN);
 
+    const body = {
+      center: GRASSAU_CENTER,
+      radiusKm: PARAGLIDER_RADIUS_KM,
+      launchSites: KNOWN_LAUNCH_SITES,
+      pilots,
+      fetchedAt: new Date().toISOString(),
+    };
+    try {
+      const cached = (maxAge) => new Response(JSON.stringify(body), { headers: { "Content-Type": "application/json", "Cache-Control": `public, max-age=${maxAge}` } });
+      await caches.default.put(freshKey, cached(PARAGLIDER_CACHE_SECONDS));
+      await caches.default.put(lastKey, cached(PARAGLIDER_STALE_MAX_SECONDS));
+    } catch {}
+
     return jsonResponse(
       {
-        center: GRASSAU_CENTER,
-        radiusKm: PARAGLIDER_RADIUS_KM,
-        launchSites: KNOWN_LAUNCH_SITES,
-        pilots,
-        fetchedAt: new Date().toISOString(),
+        ...body,
         ...(debug && {
           debug: {
             rawMarkerCountFromOgn: rawMarkerCount,
@@ -1392,7 +1437,9 @@ async function handleParagliders(request, env) {
             paragliderCandidateRawValues: paragliderCandidates,
             currentServerTimeUtc: new Date().toISOString(),
             afterAllOwnFilters_beforeRadius: parsed.length,
-            afterRadiusFilter: pilots.length,
+            afterRadiusFilter: inRadius.length,
+            afterGroundFilter: airborne.length,
+            carFiltered: airborne.filter(isCar).map((p) => ({ callsign: p.callsign, speedKmh: p.speedKmh, altitude: p.altitude, distanceKm: p.distanceKm })),
             queryUrl: url,
           },
         }),
@@ -1401,11 +1448,29 @@ async function handleParagliders(request, env) {
       request
     );
   } catch (error) {
+    // OGN hängt oder liefert einen Fehler: letztes gutes Ergebnis, sofern
+    // höchstens 5 Minuten alt; das Alter jeder Position wird nachgerechnet,
+    // was dann älter als 10 Minuten ist, fällt weg
+    try {
+      const last = await caches.default.match(lastKey);
+      if (last) {
+        const prev = await last.json();
+        const staleSeconds = Math.max(0, Math.round((Date.now() - Date.parse(prev.fetchedAt)) / 1000));
+        if (Number.isFinite(staleSeconds) && staleSeconds <= PARAGLIDER_STALE_MAX_SECONDS) {
+          const pilots = (prev.pilots || [])
+            .map((p) => ({ ...p, ageSeconds: (p.ageSeconds ?? 0) + staleSeconds }))
+            .filter((p) => p.ageSeconds <= MAX_AGE_SECONDS);
+          return jsonResponse({ ...prev, pilots, stale: true, staleSeconds, staleReason: errorMessage(error) }, 200, request);
+        }
+      }
+    } catch {}
     return jsonResponse(
       { error: "OGN nicht erreichbar", detail: errorMessage(error) },
       502,
       request
     );
+  } finally {
+    clearTimeout(timer);
   }
 }
 
@@ -2652,55 +2717,67 @@ const FLYING_BULLS_BY_COMPACT = new Map([
 // bekommen entsprechend dasselbe Foto. Bei kaputtem Link entfernt sich
 // das Bild in flyingbulls.html selbst (onerror="this.remove()"), kein
 // Ausfall.
+// UMGESTELLT 30.12.2026 (Nutzer-Meldung "Hier fehlen die Bilder"):
+// flyingbulls.at hat die Website umgebaut (Nuxt + Directus). Die bisherigen
+// static_processed-Adressen liefern seitdem statt eines Bildes eine JSON-
+// Fehlermeldung (HTTP 200, statusCode 500, "Unexpected token u in JSON"),
+// auch mit den Parametern, die die Seite selbst anhängt. Neue Quelle: die
+// Bilder der Flotten-Seite unter www.flyingbulls.at/assets/<Kennung>?width=640
+// (JPEG, 14-82 KB, geprüft mit Referer der Desktop-Seite), zugeordnet über
+// den Dateinamen bzw. das Flottenfoto der Maschine; Teams und HondaJet siehe
+// unten.
 const FLYING_BULLS_PHOTOS = {
-  "OE-CKW": "https://www.flyingbulls.at/static_processed/6c1e07c53f18c396fe18868d672916cd/00_header_aviat_husky_the_flying_bulls.jpg", // Aviat Husky
-  "OE-ADM": "https://www.flyingbulls.at/static_processed/8bf7f313ffde0e597e233ba246fc9d2a/00_header_beech_t-34_mentor_the_flying_bulls.jpg", // Beechcraft T-34A Mentor
-  "OE-AMM": "https://www.flyingbulls.at/static_processed/44ab6dc19eb704dc278c0b3698c0bf81/00_header_pt-17_stearman_the_flying_bulls.jpg", // Boeing-Stearman Model 75
-  "F-AYSB": "https://www.flyingbulls.at/static_processed/64121612eedf2bc01157231718945867/flyingbulls_26__c_mirja_geh_1191.jpg", // Canadair Sabre Mk.6
-  "N991DM": "https://www.flyingbulls.at/static_processed/6e4c05b8a7c613304afefa3443802f30/00_header_cessna_337_skymaster_push_pull_the_flying_bulls_photo_by_maciej_szamalek_new_1.jpg", // Cessna 337D Super Skymaster
-  "OE-EDM": "https://www.flyingbulls.at/static_processed/6fe2159bb5bee1e5af38439d491a8858/00_header_cessna_208_amphibian_caravan_the_flying_bulls_photo_by_mirja_geh.jpg", // Cessna 208 Caravan I (Amphibium)
-  "OE-EAS": "https://www.flyingbulls.at/static_processed/48e0f42c68af3db85f8482280e55e0ae/00_header_chance_vought_f4u-4_corsair_the_flying_bulls.jpg", // Chance Vought F4U-4 Corsair
-  "OE-LDM": "https://www.flyingbulls.at/static_processed/8996acdae76bcdc698a4a8e4fb8cc415/00_header_douglas_dc-6b_the_flying_bulls.jpg", // Douglas DC-6B
-  "N996DM": "https://www.flyingbulls.at/static_processed/8996acdae76bcdc698a4a8e4fb8cc415/00_header_douglas_dc-6b_the_flying_bulls.jpg", // Douglas DC-6B (ex-US-Kennung derselben Maschine wie OE-LDM)
-  "OE-ARN": "https://www.flyingbulls.at/static_processed/acdcd8a1f3b7eab2b47f0e5d2a93e91d/00_header_extra_330lx_the_flying_bulls.jpg", // Extra EA-300LX
-  "OE-ARO": "https://www.flyingbulls.at/static_processed/acdcd8a1f3b7eab2b47f0e5d2a93e91d/00_header_extra_330lx_the_flying_bulls.jpg", // Extra EA-300LX
-  "N50429": "https://www.flyingbulls.at/static_processed/64e34a40298b5ef380b842e8f1f66110/00_header_fairchild_pt-19_m_the_flying_bulls.jpg", // Fairchild PT-19B/M-62A Cornell
-  "N68RW": "https://www.flyingbulls.at/static_processed/ea4a837641da777615d9c74de4aa8968/grumman-f8f-2-bearca.jpg", // Grumman F8F-2 Bearcat
-  "N25Y": "https://www.flyingbulls.at/static_processed/feebe5dcf419c583a8723ae3a2c05dfb/00_header_lockheed_p-38_lightning_the_flying_bulls.jpg", // Lockheed P-38L Lightning
-  "N6123C": "https://www.flyingbulls.at/static_processed/65add661c4374d1acec38a8d673a5282/00_header_north_american_b-25j_the_flying_bulls.jpg", // North American B-25J Mitchell
-  "OE-EFB": "https://www.flyingbulls.at/static_processed/2c014237bbeabcfb99492f7edc886d8f/00_header_north_american_p-51d_mustang_the_flying_bulls.jpg", // P-51D Mustang "Nooky Booky IV"
-  "F-AZSB": "https://www.flyingbulls.at/static_processed/2c014237bbeabcfb99492f7edc886d8f/00_header_north_american_p-51d_mustang_the_flying_bulls.jpg", // P-51D Mustang "Nooky Booky IV" (ex-franz. Kennung derselben Maschine wie OE-EFB)
-  "OE-EMM": "https://www.flyingbulls.at/static_processed/cdb718fdf574a9e490cf1d7bcb8cfda5/00_header_north_american_t-28b_the_flying_bulls_photo_by_mirja_geh_2024.jpg", // North American T-28B Trojan
-  "OE-ERB": "https://www.flyingbulls.at/static_processed/ab71c9214eba65d1dd5824c0e320c7e1/00_header_north_american_t-6_the_flying_bulls_photo_by_zajcmaster.jpg", // North American Harvard IIB (T-6 Texan)
-  "OE-FSE": "https://www.flyingbulls.at/static_processed/9d66e174f6020336f628ab1921f66c74/00_header_p-68tc_observer_the_flying_bulls.jpg", // Partenavia/Vulcanair P.68TC Observer (Foto-/Begleitflugzeug)
-  "OE-EMD": "https://www.flyingbulls.at/static_processed/5849a4cc4408b067f249edc565a24aa3/00_header_pilatus_porter_pc-6_the_flying_bulls.jpg", // Pilatus PC-6/B2-H4 Turbo Porter
+  "OE-CKW": "https://www.flyingbulls.at/assets/7ba4eb46-1e19-45a4-bbc0-435699534a80?width=640", // Aviat Husky
+  "OE-ADM": "https://www.flyingbulls.at/assets/2bccec9f-e849-450e-beb7-bc43654711e1?width=640", // Beechcraft T-34A Mentor
+  "OE-AMM": "https://www.flyingbulls.at/assets/bd182667-6974-467c-a3a9-58951d02eba6?width=640", // Boeing-Stearman Model 75
+  "F-AYSB": "https://www.flyingbulls.at/assets/b2c8e3af-56fe-4dd9-be55-6afd1e126868?width=640", // Canadair Sabre Mk.6
+  "N991DM": "https://www.flyingbulls.at/assets/b86fcc51-3208-4e6a-a7f6-56f849ec0718?width=640", // Cessna 337D Super Skymaster
+  "OE-EDM": "https://www.flyingbulls.at/assets/95e0a25f-5fc3-4deb-91f1-b16310887876?width=640", // Cessna 208 Caravan I (Amphibium)
+  "OE-EAS": "https://www.flyingbulls.at/assets/754839c0-77aa-44d3-b605-0cac158b63f0?width=640", // Chance Vought F4U-4 Corsair
+  "OE-LDM": "https://www.flyingbulls.at/assets/91122321-b025-4930-90a7-7fd69aba4777?width=640", // Douglas DC-6B
+  "N996DM": "https://www.flyingbulls.at/assets/91122321-b025-4930-90a7-7fd69aba4777?width=640", // Douglas DC-6B (ex-US-Kennung derselben Maschine wie OE-LDM)
+  "OE-ARN": "https://www.flyingbulls.at/assets/d6aa63ce-be58-415a-9825-a17d83354987?width=640", // Extra EA-300LX
+  "OE-ARO": "https://www.flyingbulls.at/assets/d6aa63ce-be58-415a-9825-a17d83354987?width=640", // Extra EA-300LX
+  "N50429": "https://www.flyingbulls.at/assets/ad78425a-a2fb-4b03-afc2-38a3d5b3599c?width=640", // Fairchild PT-19B/M-62A Cornell
+  "N68RW": "https://www.flyingbulls.at/assets/ac45c138-d596-4fb3-b9e3-85ffa3cc7d7d?width=640", // Grumman F8F-2 Bearcat
+  "N25Y": "https://www.flyingbulls.at/assets/1093d1f2-3daa-4dfa-91dd-83adbd59ea09?width=640", // Lockheed P-38L Lightning
+  "N6123C": "https://www.flyingbulls.at/assets/bbc3a2a2-1459-4b7d-8e68-d1f7a9eba90b?width=640", // North American B-25J Mitchell
+  "OE-EFB": "https://www.flyingbulls.at/assets/6e81c7a4-4565-43bd-9a07-a5b4220b7d2c?width=640", // P-51D Mustang "Nooky Booky IV"
+  "F-AZSB": "https://www.flyingbulls.at/assets/6e81c7a4-4565-43bd-9a07-a5b4220b7d2c?width=640", // P-51D Mustang "Nooky Booky IV" (ex-franz. Kennung derselben Maschine wie OE-EFB)
+  "OE-EMM": "https://www.flyingbulls.at/assets/6d60c8dc-fa92-42bf-8ca4-b9efbe47effa?width=640", // North American T-28B Trojan
+  "OE-ERB": "https://www.flyingbulls.at/assets/fe901656-3c0c-4c3e-940e-2e5bcefc63a3?width=640", // North American Harvard IIB (T-6 Texan)
+  "OE-FSE": "https://www.flyingbulls.at/assets/e78597b1-5e32-43ce-8919-003bb54bd99b?width=640", // Partenavia/Vulcanair P.68TC Observer (Foto-/Begleitflugzeug)
+  "OE-EMD": "https://www.flyingbulls.at/assets/9efec4e0-ee70-401d-bdc6-1cb39948a324?width=640", // Pilatus PC-6/B2-H4 Turbo Porter
   "OE-FAS": "https://upload.wikimedia.org/wikipedia/commons/8/80/Dornier_Alpha_Jet_%28cn_90%2C_OE-FAS%29_2018-07-08_Andre_Gerwing_Collection_ID_006895.jpg", // Alpha Jet A -- keine Seite auf flyingbulls.at, Wikimedia-Fallback
   "OE-FRB": "https://upload.wikimedia.org/wikipedia/commons/0/08/Dornier_Alpha_Jet_%28cn_130%2C_OE-FRB%29_2018-04-28_Andre_Gerwing_Collection_ID_006906.jpg", // Alpha Jet A -- keine Seite auf flyingbulls.at, Wikimedia-Fallback
   "OE-FDM": "https://upload.wikimedia.org/wikipedia/commons/8/80/Dornier_Alpha_Jet_%28cn_90%2C_OE-FAS%29_2018-07-08_Andre_Gerwing_Collection_ID_006895.jpg", // Alpha Jet A -- keine Seite auf flyingbulls.at, Wikimedia-Fallback (Foto des Flottenkollegen OE-FAS)
   "D-ICDM": "https://upload.wikimedia.org/wikipedia/commons/0/08/Dornier_Alpha_Jet_%28cn_130%2C_OE-FRB%29_2018-04-28_Andre_Gerwing_Collection_ID_006906.jpg", // Alpha Jet A -- keine Seite auf flyingbulls.at, Wikimedia-Fallback (Foto des Flottenkollegen OE-FRB)
-  "OE-XTV": "https://www.flyingbulls.at/static_processed/0156353bacce31891ca4ce0c3b61a430/00_header_as_350_b3_ecureuil_the_flying_bulls.jpg", // Airbus Helicopters AS350 B3+ Écureuil
-  "OE-XKF": "https://www.flyingbulls.at/static_processed/0320eb57282ae4d0f8bddc3f98ef63f9/zm_tfb_alhouette_iii_091226-2.jpg", // Aérospatiale SA.316B Alouette III (Foto © Zajcmaster, flyingbulls.at)
-  "N11FX": "https://www.flyingbulls.at/static_processed/149804d1542893c8dc07a34ff9a417a8/00_header_bell_cobra_209ah-1f_the_flying_bulls.jpg", // Bell 209/TAH-1F Cobra
-  "OE-XDM": "https://www.flyingbulls.at/static_processed/bce2ef010783ed915acbb098bb209898/00_header_bell_47_g-3b-1_soloy_the_flying_bulls.jpg", // Bell 47G-3B-1
-  "OE-XSY": "https://www.flyingbulls.at/static_processed/b4001ddcb9685a9b6d7c5f6d3243b223/00_header_bristol_171_sycamore_the_flying_bulls.jpg", // Bristol 171 Sycamore Mk.52
-  "D-HSDM": "https://www.flyingbulls.at/static_processed/580d8cc15541979c0ee886201917d418/00_header_bo_105_c_the_flying_bulls.jpg", // MBB Bo 105 CB
-  "D-HTDM": "https://www.flyingbulls.at/static_processed/580d8cc15541979c0ee886201917d418/00_header_bo_105_c_the_flying_bulls.jpg", // MBB Bo 105 CBS-4 (teilt sich die Flotten-Seite mit D-HSDM)
-  "D-HUDM": "https://www.flyingbulls.at/static_processed/8980a7f762b652e09cf85c3b9667c77d/00_header_bo_105_s_the_flying_bulls_photo_by_zajcmaster.jpg", // Bo 105S "Media"
-  "OE-XFB": "https://www.flyingbulls.at/static_processed/42024b5c2899a5da47ee63f7c89d7687/00_header_eurocopter_ec135_the_flying_bulls.jpg", // Eurocopter EC135 T2
+  "OE-XTV": "https://www.flyingbulls.at/assets/1179e73c-9c1d-4d0c-ab49-1f70d76411f3?width=640", // Airbus Helicopters AS350 B3+ Écureuil
+  "OE-XKF": "https://www.flyingbulls.at/assets/d51cff65-2cc8-4869-9035-48a93958e219?width=640", // Aérospatiale SA.316B Alouette III (Foto © Zajcmaster, flyingbulls.at)
+  "N11FX": "https://www.flyingbulls.at/assets/43d0dde4-4984-4f15-8774-9f25a38237ba?width=640", // Bell 209/TAH-1F Cobra
+  "OE-XDM": "https://www.flyingbulls.at/assets/25ebe3f9-4514-46c1-adab-5b26c8e7c47f?width=640", // Bell 47G-3B-1
+  "OE-XSY": "https://www.flyingbulls.at/assets/5d117b87-affe-49ce-a54d-3417dd77b478?width=640", // Bristol 171 Sycamore Mk.52
+  "D-HSDM": "https://www.flyingbulls.at/assets/f06f2908-1ccb-4ee1-8376-8bb90b69158a?width=640", // MBB Bo 105 CB
+  "D-HTDM": "https://www.flyingbulls.at/assets/f06f2908-1ccb-4ee1-8376-8bb90b69158a?width=640", // MBB Bo 105 CBS-4 (teilt sich die Flotten-Seite mit D-HSDM)
+  "D-HUDM": "https://www.flyingbulls.at/assets/ac73b893-77f7-4d6e-a253-0d2d18d6d214?width=640", // Bo 105S "Media"
+  "OE-XFB": "https://www.flyingbulls.at/assets/3dcf3d49-d58d-43d2-a737-15c29b887dee?width=640", // Eurocopter EC135 T2
   "N69KL": "https://upload.wikimedia.org/wikipedia/commons/c/c2/Sukhoi_Su-29_%28cn_90-04%2C_N69KL%29_2018-07-08_Andre_Gerwing_Collection_ID_016578.jpg", // Sukhoi Su-29 -- keine Seite auf flyingbulls.at, Wikimedia-Fallback
   // Ergänzt 22.12.2026 (auf Nutzerwunsch "Bilder für die Red-Bull-Jets"): nur
-  // offizielle Bilder von flyingbulls.at, kleine Fassung (static_processed,
-  // 640 px, ohne Hotlink-Schutz geprüft). Ohne Bild zeigt die Seite ein Icon
+  // offizielle Bilder von flyingbulls.at. Ohne Bild zeigt die Seite ein Icon
   // des Typs; Wikimedia Commons hatte zu den Jets keine passenden Fotos.
-  "OE-FAA": "https://www.flyingbulls.at/static_processed/2e227181cb2cdefd22b82a094b036461/00_header_hondajet_ha-420_elite_the_flying_bulls_philip_platzer.jpg", // HondaJet HA-420 Elite (Story "Neues Mitglied", Foto © Philip Platzer, flyingbulls.at)
-  "OE-0758": "https://www.flyingbulls.at/static_processed/28d61604e65ea875d79443657eb832d5/00_header_blanix_photo_by_luidolt_werner.jpg", // Blanix-Team (Foto © Werner Luidolt, flyingbulls.at)
-  "OE-0759": "https://www.flyingbulls.at/static_processed/28d61604e65ea875d79443657eb832d5/00_header_blanix_photo_by_luidolt_werner.jpg", // Blanix-Team (Foto © Werner Luidolt, flyingbulls.at)
-  "OE-0739": "https://www.flyingbulls.at/static_processed/28d61604e65ea875d79443657eb832d5/00_header_blanix_photo_by_luidolt_werner.jpg", // Blaník, Foto des Blanix-Teams
-  "OE-5733": "https://www.flyingbulls.at/static_processed/28d61604e65ea875d79443657eb832d5/00_header_blanix_photo_by_luidolt_werner.jpg", // Blaník, Foto des Blanix-Teams
-  "OK-FBA": "https://www.flyingbulls.at/static_processed/0c6ce14c71f142a6ced788ea9b2100ff/00_header_czech_aerobatics_team.jpg", // Red Bull Aerobatic Team, XtremeAir XA42 (flyingbulls.at/friends)
-  "OK-FBB": "https://www.flyingbulls.at/static_processed/0c6ce14c71f142a6ced788ea9b2100ff/00_header_czech_aerobatics_team.jpg", // Red Bull Aerobatic Team
-  "OK-FBC": "https://www.flyingbulls.at/static_processed/0c6ce14c71f142a6ced788ea9b2100ff/00_header_czech_aerobatics_team.jpg", // Red Bull Aerobatic Team
-  "OK-FBD": "https://www.flyingbulls.at/static_processed/0c6ce14c71f142a6ced788ea9b2100ff/00_header_czech_aerobatics_team.jpg", // Red Bull Aerobatic Team
+  // Seit 30.12.2026 Originaldateien von api.flyingbulls.at (die verkleinerte
+  // static_processed-Fassung liefert nur noch einen Fehler, siehe oben);
+  // für die Teams die kleinsten passenden Fotos ihrer Seiten (12_blanix.jpg
+  // 0,76 MB, 04_czech_aerobatics_team.jpg 0,14 MB, HondaJet 0,59 MB).
+  "OE-FAA": "https://api.flyingbulls.at/fileadmin/content/stories/2020/neues_mitglied_-_honda_jet/00_header_hondajet_ha-420_elite_the_flying_bulls_philip_platzer.jpg", // HondaJet HA-420 Elite (Story "Neues Mitglied", Foto © Philip Platzer, flyingbulls.at)
+  "OE-0758": "https://api.flyingbulls.at/fileadmin/content/friends/blanix/2024-02_fotos/12_blanix.jpg", // Blanix-Team (flyingbulls.at/friends/blanix-team)
+  "OE-0759": "https://api.flyingbulls.at/fileadmin/content/friends/blanix/2024-02_fotos/12_blanix.jpg", // Blanix-Team (flyingbulls.at/friends/blanix-team)
+  "OE-0739": "https://api.flyingbulls.at/fileadmin/content/friends/blanix/2024-02_fotos/12_blanix.jpg", // Blaník, Foto des Blanix-Teams
+  "OE-5733": "https://api.flyingbulls.at/fileadmin/content/friends/blanix/2024-02_fotos/12_blanix.jpg", // Blaník, Foto des Blanix-Teams
+  "OK-FBA": "https://api.flyingbulls.at/fileadmin/content/friends/the_flying_bulls_aerobatics_team/2023-11/04_czech_aerobatics_team.jpg", // Red Bull Aerobatic Team, XtremeAir XA42 (flyingbulls.at/friends, Foto © Miloš Jenčík laut Wasserzeichen)
+  "OK-FBB": "https://api.flyingbulls.at/fileadmin/content/friends/the_flying_bulls_aerobatics_team/2023-11/04_czech_aerobatics_team.jpg", // Red Bull Aerobatic Team
+  "OK-FBC": "https://api.flyingbulls.at/fileadmin/content/friends/the_flying_bulls_aerobatics_team/2023-11/04_czech_aerobatics_team.jpg", // Red Bull Aerobatic Team
+  "OK-FBD": "https://api.flyingbulls.at/fileadmin/content/friends/the_flying_bulls_aerobatics_team/2023-11/04_czech_aerobatics_team.jpg", // Red Bull Aerobatic Team
 };
 
 // Obergrenze für flyingbulls:archive (siehe checkForFlyingBulls) -- bei
